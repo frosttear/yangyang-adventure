@@ -16,13 +16,18 @@ const MOUTH_POSITIONS := {
 
 var sprite := AnimatedSprite2D.new()
 var landing_time := 0.0
+var touch_direction := 0.0
+var touch_running := false
+var touch_jump_requested := false
+var touch_swat_requested := false
 var scarf_anchor := Node2D.new()
 
 
 func _ready() -> void:
 	var shape := CollisionShape2D.new()
 	var rectangle := RectangleShape2D.new()
-	rectangle.size = Vector2(49, 34)
+	# Platform support should follow the center of the paws, not the full sprite.
+	rectangle.size = Vector2(11, 34)
 	shape.position.y = -17
 	shape.shape = rectangle
 	add_child(shape)
@@ -81,13 +86,20 @@ static func add_animation(
 
 func _physics_process(delta: float) -> void:
 	var grounded := is_on_floor()
-	if grounded and Input.is_action_just_pressed(&"swat") and not _swatting():
+	var jump_requested := touch_jump_requested or Input.is_action_just_pressed(&"jump")
+	var swat_requested := touch_swat_requested or Input.is_action_just_pressed(&"swat")
+	touch_jump_requested = false
+	touch_swat_requested = false
+	if grounded and swat_requested and not _swatting():
 		sprite.stop()
 		sprite.play(&"swat")
 		landing_time = 0.0
 
 	var direction := Input.get_axis(&"left", &"right")
 	var running := Input.is_action_pressed(&"run")
+	if touch_direction != 0.0:
+		direction = touch_direction
+		running = touch_running
 	if _swatting():
 		direction = 0.0
 
@@ -99,7 +111,7 @@ func _physics_process(delta: float) -> void:
 		sprite.flip_h = direction < 0.0
 
 	velocity.y += GRAVITY * delta
-	if grounded and Input.is_action_just_pressed(&"jump") and not _swatting():
+	if grounded and jump_requested and not _swatting():
 		velocity.y = -JUMP_SPEED
 	move_and_slide()
 
