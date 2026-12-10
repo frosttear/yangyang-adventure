@@ -1,0 +1,321 @@
+extends Node2D
+
+enum Room { STREET, ATTIC, ROOF }
+
+const MAIN := &"market_bell"
+const CLIP := &"rope_clip"
+const HATCH := &"rope_hatch"
+const ATTIC_X := 1500.0
+const ROOF_X := 3000.0
+const STREET_WINDOW := Vector2(1100, 310)
+const MAPLE := Vector2(676, 486)
+const WINDOW := Vector2(1143, 367)
+const CLIP_SPOT := Vector2(514, 405)
+const HATCH_SPOT := Vector2(823, 470)
+const RING_SPOT := Vector2(1038, 470)
+const PANDA := Vector2(429, 471)
+const BROWN := Color("#6d4831")
+
+var town: Node2D
+var room := Room.STREET
+var started := false
+var met_maple := false
+var opened_window := false
+var roof_visited := false
+var clip_free := false
+var hatch_free := false
+var bell_rung := false
+var finished := false
+var window_sprite: Sprite2D
+var maple: AnimatedSprite2D
+var mouse: AnimatedSprite2D
+var rope: Sprite2D
+var clip: Sprite2D
+var hatch: Sprite2D
+var ring: Sprite2D
+var bell: Sprite2D
+var street_door: Sprite2D
+var opening_decor := Node2D.new()
+var bell_audio := AudioStreamPlayer.new()
+
+
+func _ready() -> void:
+	_build_attic()
+	_build_roof()
+	_build_street()
+	add_child(bell_audio)
+
+
+func begin() -> void:
+	started = true
+	street_door.show()
+	town.journal.add_task(MAIN, "屋顶集市开张啦", "从雨棚旁的窗户进阁楼")
+
+
+func heading() -> String:
+	match room:
+		Room.ATTIC: return "枫叶的阁楼"
+		Room.ROOF: return "晾衣架屋顶"
+		_: return "屋顶集市"
+
+
+func swat_hint() -> String:
+	match room:
+		Room.ATTIC:
+			if met_maple and not opened_window and _near(WINDOW):
+				return "拨开侧窗"
+		Room.ROOF:
+			if not clip_free and _near(CLIP_SPOT):
+				return "拨掉木夹"
+			if not hatch_free and _near(HATCH_SPOT):
+				return "掀开挡板"
+			if clip_free and hatch_free and not bell_rung and _near(RING_SPOT):
+				return "拨动拉环"
+	return ""
+
+
+func interact_hint() -> String:
+	match room:
+		Room.STREET:
+			if started and _near(STREET_WINDOW):
+				return "进入阁楼"
+			if bell_rung and _near(PANDA, 100):
+				return "和熊猫说话"
+		Room.ATTIC:
+			if _near(Vector2(130, 486), 85):
+				return "回到街面"
+			if _near(MAPLE, 90):
+				return "和枫叶说话"
+			if opened_window and _near(WINDOW, 72):
+				return "走到屋顶"
+		Room.ROOF:
+			if _near(Vector2(190, 470), 84):
+				return "回到阁楼"
+			if bell_rung and _near(Vector2(1165, 470), 66):
+				return "回到集市"
+	return ""
+
+
+func interact() -> bool:
+	var action := interact_hint()
+	match action:
+		"进入阁楼":
+			_enter(Room.ATTIC, Vector2(208, 486))
+			if not met_maple:
+				town.journal.update_task(MAIN, "去纸箱旁找枫叶")
+		"回到街面":
+			_enter(Room.STREET, Vector2(1042, 310))
+		"和枫叶说话":
+			if not met_maple:
+				met_maple = true
+				maple.play(&"peek")
+				town.journal.update_task(MAIN, "从木箱跳上窗台，拨开右侧窗户")
+			town._say(town.Speaker.MAPLE, "右边那扇窗通向屋顶。跳上窗台，把插销拨开就能过去。")
+		"走到屋顶":
+			_enter(Room.ROOF, Vector2(263, 470))
+			if not roof_visited:
+				roof_visited = true
+				town.journal.update_task(MAIN, "解开屋顶上卡住铃绳的两处地方")
+				town.journal.add_task(CLIP, "晾衣架上的绳圈", "跳上木桥，拨掉夹住绳圈的木夹")
+				town.journal.add_task(HATCH, "格栅里的绳头", "贴着地面钻过格栅，掀开木挡板")
+		"回到阁楼":
+			_enter(Room.ATTIC, Vector2(1100, 367))
+		"回到集市":
+			_enter(Room.STREET, Vector2(570, 471))
+		"和熊猫说话":
+			if not finished:
+				finished = true
+				town.journal.complete_task(MAIN, "敲响了开张铃，屋顶集市开张了")
+			town._say(town.Speaker.PANDA, "第一盘点心留给敲铃的朋友。今天是你呀，羊羊！")
+		_: return false
+	return true
+
+
+func swat() -> bool:
+	var action := swat_hint()
+	match action:
+		"拨开侧窗":
+			opened_window = true
+			window_sprite.texture = preload("res://assets/chapter/window_open.png")
+			town.journal.update_task(MAIN, "穿过侧窗，到晾衣架屋顶")
+		"拨掉木夹":
+			clip_free = true
+			clip.hide()
+			rope.texture = preload("res://assets/chapter/rope_loose.png")
+			rope.offset.x = -rope.texture.get_width() / 2.0
+			town.journal.complete_task(CLIP, "木夹拨开了，绳圈已经松开")
+			_check_rope()
+		"掀开挡板":
+			hatch_free = true
+			hatch.texture = preload("res://assets/chapter/hatch_open.png")
+			hatch.offset = Vector2(-69, -156)
+			mouse.position.y -= 23.0
+			mouse.play(&"peek")
+			town._say(town.Speaker.MOUSE, "我抓到绳头了！两边都松开，拉环就能垂下去啦。")
+			town.journal.complete_task(HATCH, "小鼠从挡板后推出了绳头")
+			_check_rope()
+		"拨动拉环":
+			_ring_bell()
+		_: return false
+	return true
+
+
+func should_crawl() -> bool:
+	if room != Room.ROOF:
+		return false
+	var point := _local_cat()
+	return point.x > 650.0 and point.x < 800.0 and point.y > 456.0
+
+
+func _check_rope() -> void:
+	if not clip_free or not hatch_free:
+		return
+	ring.show()
+	town.journal.update_task(MAIN, "到外檐下方，拨动已经垂下的拉环")
+
+
+func _ring_bell() -> void:
+	bell_rung = true
+	town.journal.update_task(MAIN, "集市开张了！回街面找熊猫")
+	opening_decor.show()
+	bell_audio.stream = _bell_sound()
+	bell_audio.play()
+	var swing := create_tween()
+	for angle in [0.19, -0.16, 0.10, -0.06, 0.0]:
+		swing.tween_property(bell, "rotation", angle, 0.18).set_trans(Tween.TRANS_SINE)
+	town._say(town.Speaker.YANGYANG, "响啦！从右边的楼梯回集市看看吧。")
+
+
+func _enter(target: Room, spawn: Vector2) -> void:
+	room = target
+	var x := _room_x()
+	get_viewport().canvas_transform = Transform2D(0.0, Vector2(-x, 0))
+	town.cat.position = spawn + Vector2(x, 0)
+	town.cat.velocity = Vector2.ZERO
+	town.dialogue_panel.hide()
+
+
+func _room_x() -> float:
+	match room:
+		Room.ATTIC: return ATTIC_X
+		Room.ROOF: return ROOF_X
+		_: return 0.0
+
+
+func _local_cat() -> Vector2:
+	return town.cat.position - Vector2(_room_x(), 0)
+
+
+func _near(point: Vector2, distance := 61.0) -> bool:
+	var cat_position := _local_cat()
+	return absf(cat_position.x - point.x) < distance and absf(cat_position.y - point.y) < 23.0
+
+
+func _sprite(name: String, at: Vector2, width: float, parent: Node = self) -> Sprite2D:
+	var texture: Texture2D = load("res://assets/chapter/" + name)
+	var image := Sprite2D.new()
+	image.texture = texture
+	image.centered = false
+	image.position = at
+	image.scale = Vector2.ONE * (width / texture.get_width())
+	parent.add_child(image)
+	return image
+
+
+func _peek(name: String, at: Vector2, size: float) -> AnimatedSprite2D:
+	var actor := AnimatedSprite2D.new()
+	actor.sprite_frames = SpriteFrames.new()
+	actor.sprite_frames.add_animation(&"peek")
+	actor.sprite_frames.set_animation_speed(&"peek", 6)
+	actor.sprite_frames.set_animation_loop(&"peek", false)
+	for i in 5:
+		actor.sprite_frames.add_frame(&"peek", load("res://assets/chapter/%s_%d.png" % [name, i]))
+	actor.animation = &"peek"
+	actor.position = at
+	actor.scale = Vector2.ONE * size
+	add_child(actor)
+	return actor
+
+
+func _room_floor(x: float, y: float) -> void:
+	town._solid(Vector2(x + 640, y + 31), Vector2(1280, 62))
+	town._solid(Vector2(x + 5, 274), Vector2(28, 548))
+	town._solid(Vector2(x + 1275, 274), Vector2(28, 548))
+
+
+func _build_attic() -> void:
+	var x := ATTIC_X
+	_sprite("attic.jpg", Vector2(x, 0), 1280)
+	_room_floor(x, 486)
+	_sprite("box_back.png", Vector2(x + 595, 400), 143)
+	maple = _peek("maple", Vector2(x + 667, 394), 0.36)
+	_sprite("box_front.png", Vector2(x + 595, 400), 143)
+	# The bright inset remains visible through the open casement.
+	var outside := _sprite("rooftop.jpg", Vector2(x + 1104, 186), 235)
+	outside.region_enabled = true
+	outside.region_rect = Rect2(15, 28, 310, 524)
+	outside.scale = Vector2(0.25, 0.32)
+	window_sprite = _sprite("window_closed.png", Vector2(x + 1058, 147), 170)
+	window_sprite.scale.y *= 1.87
+	town._picture(preload("res://assets/crate.png"), Vector2(x + 927, 419), 102, self)
+	town._platform(Vector2(x + 936, 430), x + 1020)
+	town._platform(Vector2(x + 1076, 367), x + 1209)
+	town.portraits[town.Speaker.MAPLE] = town._portrait(
+		preload("res://assets/chapter/maple_4.png"), Rect2(54, 17, 142, 142))
+
+
+func _build_roof() -> void:
+	var x := ROOF_X
+	_sprite("rooftop.jpg", Vector2(x, 0), 1280)
+	_room_floor(x, 470)
+	_sprite("rack.png", Vector2(x + 453, 319), 153)
+	rope = _sprite("rope_tight.png", Vector2(x + 528, 352), 32)
+	rope.offset.x = -rope.texture.get_width() / 2.0
+	clip = _sprite("clip.png", Vector2(x + 500, 365), 36)
+	_sprite("bridge.png", Vector2(x + 302, 363), 254)
+	town._platform(Vector2(x + 335, 405), x + 535)
+
+	var grate := _sprite("grate.png", Vector2(x + 675, 380), 105)
+	grate.scale.y *= 1.38
+	town._solid(Vector2(x + 727, 376), Vector2(98, 135))
+	mouse = _peek("mouse", Vector2(x + 822, 419), 0.27)
+	hatch = _sprite("hatch_closed.png", Vector2(x + 793, 443), 67)
+	town.portraits[town.Speaker.MOUSE] = town._portrait(
+		preload("res://assets/chapter/mouse_4.png"), Rect2(62, 15, 142, 142))
+
+	_sprite("eave.png", Vector2(x + 928, 344), 222)
+	town._platform(Vector2(x + 947, 364), x + 1132)
+	_sprite("bracket.png", Vector2(x + 1012, 104), 114)
+	ring = _sprite("pull.png", Vector2(x + 1018, 219), 48)
+	ring.hide()
+	bell = _sprite("bell.png", Vector2(x + 1038, 148), 77)
+	bell.offset = Vector2(-bell.texture.get_width() / 2.0, -32)
+
+
+func _build_street() -> void:
+	street_door = _sprite("window_open.png", Vector2(1033, 206), 132)
+	street_door.hide()
+	add_child(opening_decor)
+	_sprite("flags.png", Vector2(243, 218), 330, opening_decor)
+	_sprite("panda.png", Vector2(404, 344), 109, opening_decor)
+	_sprite("counter.png", Vector2(350, 396), 202, opening_decor)
+	_sprite("pastries.png", Vector2(398, 408), 48, opening_decor)
+	opening_decor.hide()
+	town.portraits[town.Speaker.PANDA] = town._portrait(
+		preload("res://assets/chapter/panda.png"), Rect2(74, 0, 258, 258))
+
+
+func _bell_sound() -> AudioStreamWAV:
+	var sound := AudioStreamWAV.new()
+	sound.format = AudioStreamWAV.FORMAT_16_BITS
+	sound.mix_rate = 22050
+	var data := PackedByteArray()
+	data.resize(22050 * 4)
+	for i in 44100:
+		var time := float(i) / sound.mix_rate
+		var wave := sin(TAU * 498.0 * time) * exp(-3.4 * time)
+		wave += 0.47 * sin(TAU * 1267.0 * time) * exp(-8.5 * time)
+		wave += 0.22 * sin(TAU * 2039.0 * time) * exp(-14.0 * time)
+		data.encode_s16(i * 2, int(clampf(wave * 0.57, -1.0, 1.0) * 18000.0))
+	sound.data = data
+	return sound

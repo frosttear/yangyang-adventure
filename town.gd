@@ -3,6 +3,7 @@ extends Node2D
 const Cat := preload("res://cat.gd")
 const TouchControls := preload("res://touch_controls.gd")
 const TaskJournal := preload("res://task_journal.gd")
+const MarketChapter := preload("res://market_chapter.gd")
 const SCARF_TASK := &"zaizai_scarf"
 const GROUND_Y := 471.0
 const SCARF_ON_AWNING := Vector2(1088, 305)
@@ -14,7 +15,8 @@ const INK := Color("#35251d")
 const UI_FONT := preload("res://assets/town-ui.otf")
 
 enum ScarfState { HUNG, FALLING, ON_STREET, CARRIED, RETURNED }
-enum Speaker { YANGYANG, ZAIZAI }
+enum Speaker { YANGYANG, ZAIZAI, MAPLE, MOUSE, PANDA }
+const SPEAKER_NAMES := ["羊羊", "仔仔", "枫叶", "小鼠", "熊猫"]
 
 var cat := Cat.new()
 var dog := AnimatedSprite2D.new()
@@ -28,6 +30,8 @@ var hint_panel: PanelContainer
 var controls_panel: PanelContainer
 var touch_controls := TouchControls.new()
 var journal := TaskJournal.new()
+var chapter := MarketChapter.new()
+var location_label: Label
 var dialogue: Label
 var dialogue_name: Label
 var dialogue_portrait: TextureRect
@@ -52,11 +56,11 @@ func _ready() -> void:
 	_solid(Vector2(1275, 274), Vector2(28, 548))
 
 	_picture(preload("res://assets/crate.png"), Vector2(590, 408), 117)
-	var crate := _platform(Vector2(599, 424), 699.0)
+	_platform(Vector2(599, 424), 699.0)
 	_picture(preload("res://assets/sill.png"), Vector2(731, 360), 149)
-	var sill := _platform(Vector2(739, 367), 872.0, crate)
+	_platform(Vector2(739, 367), 872.0)
 	_picture(preload("res://assets/awning.png"), Vector2(890, 263), 224)
-	_platform(Vector2(946, AWNING_FLOOR_Y), 1098.0, sill)
+	_platform(Vector2(946, AWNING_FLOOR_Y), 1098.0)
 
 	scarf.texture = preload("res://assets/scarf_hung.png")
 	scarf.position = SCARF_ON_AWNING
@@ -65,6 +69,8 @@ func _ready() -> void:
 
 	dog.sprite_frames = SpriteFrames.new()
 	Cat.add_animation(dog.sprite_frames, &"point", 5, 8.0, false, [1.0, 1.0, 3.0, 5.0, 1.0])
+	Cat.add_animation(dog.sprite_frames, &"look", 6, 8.0, false, [1.0, 1.0, 3.0, 3.0, 1.0, 1.0], "chapter/")
+	Cat.add_animation(dog.sprite_frames, &"receive", 7, 8.0, false, [1.0, 2.0, 2.0, 3.0, 2.0, 1.0, 2.0], "chapter/")
 	dog.sprite_frames.add_animation(&"idle")
 	dog.sprite_frames.add_frame(&"idle", dog.sprite_frames.get_frame_texture(&"point", 0))
 	dog.scale = Vector2.ONE * 0.43
@@ -72,17 +78,30 @@ func _ready() -> void:
 	add_child(dog)
 	dog.play(&"idle")
 	dog.animation_finished.connect(_on_dog_animation_finished)
+	dog.frame_changed.connect(_on_dog_frame_changed)
 	_build_dog_scarf()
 
 	cat.position = Vector2(104, GROUND_Y)
 	cat.paw_contact.connect(_on_paw_contact)
 	add_child(cat)
+	cat.z_index = 2
 	_build_hud()
+	chapter.town = self
+	add_child(chapter)
+	var look_timer := Timer.new()
+	look_timer.wait_time = 5.0
+	look_timer.timeout.connect(_dog_look_around)
+	add_child(look_timer)
+	look_timer.start()
 	journal.add_task(SCARF_TASK, "仔仔的围巾", "去找集市入口的仔仔")
 	dialogue_timer.one_shot = true
 	dialogue_timer.timeout.connect(func() -> void: dialogue_panel.hide())
 	add_child(dialogue_timer)
 	_update_hud()
+
+
+func _physics_process(_delta: float) -> void:
+	cat.crawl_requested = chapter.should_crawl()
 
 
 func _process(_delta: float) -> void:
@@ -97,6 +116,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _interact() -> void:
+	if chapter.interact():
+		return
 	if _can_pick_up():
 		scarf_state = ScarfState.CARRIED
 		journal.update_task(SCARF_TASK, "把围巾还给仔仔")
@@ -108,6 +129,8 @@ func _interact() -> void:
 
 
 func _on_paw_contact() -> void:
+	if chapter.swat():
+		return
 	if scarf_state != ScarfState.HUNG or not _can_reach_scarf():
 		return
 	scarf_state = ScarfState.FALLING
@@ -140,11 +163,15 @@ func _talk_to_dog() -> void:
 		ScarfState.CARRIED:
 			scarf_state = ScarfState.RETURNED
 			journal.complete_task(SCARF_TASK, "已把围巾还给仔仔")
-			cat.set_carrying_scarf(false)
-			dog_scarf.show()
-			_say(Speaker.ZAIZAI, "找回来啦！谢谢你，羊羊。")
+			dog.stop()
+			dog.play(&"receive")
+			chapter.begin()
+			_say(Speaker.ZAIZAI, "找回来啦！谢谢你，羊羊。怎么还没响开张铃？从雨棚旁的窗户上去看看吧。")
 		ScarfState.RETURNED:
-			_say(Speaker.ZAIZAI, "下次起风，我可要把围巾系紧一点。")
+			if chapter.bell_rung:
+				_say(Speaker.ZAIZAI, "铃声传到街上啦。我的围巾这回也系紧了。")
+			else:
+				_say(Speaker.ZAIZAI, "雨棚旁的窗户通往阁楼，枫叶也许知道怎么去屋顶。")
 
 
 func _build_dog_scarf() -> void:
@@ -174,8 +201,26 @@ func _build_dog_scarf() -> void:
 
 
 func _on_dog_animation_finished() -> void:
-	if dog.animation == &"point":
-		dog.play(&"idle")
+	dog.play(&"idle")
+
+
+func _dog_look_around() -> void:
+	if scarf_state != ScarfState.RETURNED and dog.animation == &"idle":
+		dog.play(&"look")
+
+
+func _on_dog_frame_changed() -> void:
+	if dog.animation != &"receive":
+		return
+	if dog.frame == 3:
+		cat.set_carrying_scarf(false)
+		scarf.position = Vector2(247, 430)
+		scarf.texture = preload("res://assets/scarf_ground.png")
+		scarf.scale = Vector2.ONE * 0.032
+		scarf.show()
+	elif dog.frame == 4:
+		scarf.hide()
+		dog_scarf.show()
 
 
 func _near_dog() -> bool:
@@ -193,10 +238,18 @@ func _can_reach_scarf() -> bool:
 
 
 func _update_hud() -> void:
-	objective.text = journal.tasks[SCARF_TASK].progress
+	location_label.text = chapter.heading()
+	var task_id := MarketChapter.MAIN if chapter.started else SCARF_TASK
+	objective.text = journal.tasks[task_id].progress
 
-	var prompt := ""
-	if _can_pick_up():
+	var prompt := chapter.swat_hint()
+	var key := "F"
+	if prompt.is_empty():
+		prompt = chapter.interact_hint()
+		key = "E"
+	if not prompt.is_empty():
+		prompt = prompt if touch_controls.visible else key + "  " + prompt
+	elif _can_pick_up():
 		prompt = "捡起围巾" if touch_controls.visible else "E  捡起围巾"
 	elif _near_dog():
 		prompt = "归还围巾" if scarf_state == ScarfState.CARRIED else "和仔仔说话"
@@ -210,7 +263,7 @@ func _update_hud() -> void:
 
 func _say(speaker: Speaker, line: String) -> void:
 	dialogue_portrait.texture = portraits[speaker]
-	dialogue_name.text = "羊羊" if speaker == Speaker.YANGYANG else "仔仔"
+	dialogue_name.text = SPEAKER_NAMES[speaker]
 	dialogue.text = line
 	dialogue_panel.show()
 	dialogue_timer.start(4.7)
@@ -223,11 +276,10 @@ func _build_hud() -> void:
 	var panel := _panel(hud, Vector2(18, 15), Color("#fff4dd"))
 	var column := VBoxContainer.new()
 	panel.add_child(column)
-	var title := Label.new()
-	title.text = "屋顶集市"
-	title.add_theme_font_size_override("font_size", 24)
-	title.add_theme_color_override("font_color", INK)
-	column.add_child(title)
+	location_label = Label.new()
+	location_label.add_theme_font_size_override("font_size", 24)
+	location_label.add_theme_color_override("font_color", INK)
+	column.add_child(location_label)
 	objective = Label.new()
 	objective.add_theme_font_size_override("font_size", 17)
 	objective.add_theme_color_override("font_color", INK)
@@ -341,22 +393,21 @@ func _panel(parent: Node, at: Vector2, color: Color) -> PanelContainer:
 	return panel
 
 
-func _picture(texture: Texture2D, at: Vector2, width: float) -> void:
+func _picture(texture: Texture2D, at: Vector2, width: float, parent: Node = self) -> void:
 	var sprite := Sprite2D.new()
 	sprite.texture = texture
 	sprite.centered = false
 	sprite.position = at
 	sprite.scale = Vector2.ONE * width / texture.get_width()
-	add_child(sprite)
+	parent.add_child(sprite)
 
 
-func _platform(left: Vector2, right_x: float, lower := Rect2()) -> Rect2:
+func _platform(left: Vector2, right_x: float) -> void:
 	var width := right_x - left.x
 	var body := _solid(left + Vector2(width / 2, 4), Vector2(width, 8), true)
-	body.set_meta(&"drop_to", lower)
+	body.add_to_group(&"drop_through")
 	_platform_mark(left, 1.0)
 	_platform_mark(Vector2(right_x, left.y), -1.0)
-	return Rect2(left, Vector2(width, 8))
 
 
 func _platform_mark(edge: Vector2, direction: float) -> void:
