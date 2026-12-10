@@ -24,6 +24,7 @@ var opened_window := false
 var roof_visited := false
 var clip_free := false
 var hatch_free := false
+var ring_ready := false
 var bell_rung := false
 var finished := false
 var window_sprite: Sprite2D
@@ -72,7 +73,7 @@ func swat_hint() -> String:
 				return "拨掉木夹"
 			if not hatch_free and _near(HATCH_SPOT):
 				return "掀开挡板"
-			if clip_free and hatch_free and not bell_rung and _near(RING_SPOT):
+			if ring_ready and not bell_rung and _near(RING_SPOT):
 				return "拨动拉环"
 	return ""
 
@@ -179,9 +180,45 @@ func _check_rope() -> void:
 	_update_rope_illustration()
 	if not clip_free or not hatch_free:
 		return
+
+	var reel := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	reel.tween_interval(0.18)
+	reel.tween_method(_reel_rope, 0.0, 1.0, 0.46)
+	reel.tween_callback(_show_released_ring)
+	reel.tween_method(_lower_ring, 0.1, 1.0, 0.52)
+	reel.tween_property(ring, "rotation", -0.10, 0.13)
+	reel.tween_property(ring, "rotation", 0.055, 0.13)
+	reel.tween_property(ring, "rotation", 0.0, 0.12)
+	reel.tween_callback(_make_ring_ready)
+
+
+func _reel_rope(progress: float) -> void:
+	var attachment := Vector2(1040, 235)
+	var remaining := 1.0 - progress
+	for strand in [upper_rope, lower_rope, rope_tail]:
+		strand.position = Vector2(ROOF_X, 0.0) + attachment * progress
+		strand.scale = Vector2.ONE * maxf(remaining, 0.001)
+	rope.position = Vector2(ROOF_X, 0.0) + Vector2(528, 348).lerp(attachment, progress)
+	rope.scale = Vector2.ONE * (38.0 / preload("res://assets/chapter/rope_tight.png").get_width()) * remaining
+
+
+func _show_released_ring() -> void:
+	for sprite in [upper_rope, lower_rope, rope_tail, rope]:
+		sprite.hide()
+	_lower_ring(0.1)
+	ring.rotation = 0.19
 	ring.show()
-	ring.position.y -= 32.0
-	create_tween().tween_property(ring, "position:y", ring.position.y + 32.0, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+func _lower_ring(progress: float) -> void:
+	# Reveal more rope above the wooden ring without stretching the ring itself.
+	var texture_size := ring.texture.get_size()
+	var visible_height := maxf(texture_size.y * progress, texture_size.x)
+	ring.region_rect = Rect2(0.0, texture_size.y - visible_height, texture_size.x, visible_height)
+
+
+func _make_ring_ready() -> void:
+	ring_ready = true
 	town.journal.update_task(MAIN, "到外檐下方，拨动已经垂下的拉环")
 
 
@@ -302,7 +339,9 @@ func _build_roof() -> void:
 	_sprite("eave.png", Vector2(x + 928, 344), 222)
 	town._platform(Vector2(x + 947, 364), x + 1132)
 	_sprite("bracket.png", Vector2(x + 1012, 104), 114)
-	ring = _sprite("pull.png", Vector2(x + 1018, 219), 48)
+	ring = _sprite("pull.png", Vector2(x + 1042, 219), 48)
+	ring.offset.x = -ring.texture.get_width() / 2.0
+	ring.region_enabled = true
 	ring.hide()
 	bell = _sprite("bell.png", Vector2(x + 1038, 148), 77)
 	bell.offset = Vector2(-bell.texture.get_width() / 2.0, -32)
@@ -338,13 +377,6 @@ func _rope_curve(line: Line2D, knots: Array[Vector2]) -> void:
 
 
 func _update_rope_illustration() -> void:
-	var released := clip_free and hatch_free
-	upper_rope.visible = not released
-	lower_rope.visible = not released
-	rope_tail.visible = not released
-	rope.visible = not released
-	if released:
-		return
 	if clip_free:
 		_rope_curve(upper_rope, [Vector2(1040, 235), Vector2(905, 275), Vector2(692, 329), Vector2(570, 305), Vector2(528, 348)])
 	else:

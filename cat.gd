@@ -9,6 +9,9 @@ const JUMP_SPEED := 474.0
 const BODY_HEIGHT := 34.0
 const CRAWL_HEIGHT := 19.0
 const CRAWL_SPEED := 125.0
+const POSTURE_SECONDS := 0.15
+const SPRITE_SCALE := 0.40
+const FEET_FROM_CENTER := 80.0
 const DROP_SPEED := 100.0
 const MOUTH_POSITIONS := {
 	&"idle": [Vector2(202, 99), Vector2(207, 98), Vector2(202, 96), Vector2(201, 96), Vector2(204, 99), Vector2(205, 98)],
@@ -30,6 +33,7 @@ var skipped_surface_y := 0.0
 var dropping := false
 var crawl_requested := false
 var crawling := false
+var posture_blend := 0.0
 var shape := CollisionShape2D.new()
 var rectangle := RectangleShape2D.new()
 var scarf_anchor := Node2D.new()
@@ -49,8 +53,8 @@ func _ready() -> void:
 	add_animation(sprite.sprite_frames, &"jump", 6, 10.0, false)
 	add_animation(sprite.sprite_frames, &"swat", 6, 15.0, false)
 	add_animation(sprite.sprite_frames, &"crawl", 6, 10.0, true, [], "chapter/")
-	sprite.scale = Vector2.ONE * 0.40
-	sprite.position.y = -32
+	sprite.scale = Vector2.ONE * SPRITE_SCALE
+	sprite.position.y = -FEET_FROM_CENTER * SPRITE_SCALE
 	sprite.frame_changed.connect(_on_frame_changed)
 	add_child(sprite)
 	sprite.play(&"idle")
@@ -139,6 +143,8 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		dropping = false
 
+	posture_blend = move_toward(posture_blend, 1.0 if crawling else 0.0, delta / POSTURE_SECONDS)
+	_set_sprite_height(1.0)
 	if _swatting():
 		return
 	if not is_on_floor():
@@ -150,6 +156,12 @@ func _physics_process(delta: float) -> void:
 	if landing_time > 0.0:
 		landing_time -= delta
 		_show_jump_frame(4)
+	elif posture_blend > 0.0 and posture_blend < 1.0:
+		# The fixed floor anchor keeps the paws planted through the posture change.
+		sprite.animation = &"idle"
+		sprite.pause()
+		sprite.set_frame_and_progress(0, 0.0)
+		_set_sprite_height(lerpf(1.0, 0.70, smoothstep(0.0, 1.0, posture_blend)))
 	elif crawling:
 		sprite.play(&"crawl")
 		if absf(velocity.x) < 10.0:
@@ -158,6 +170,11 @@ func _physics_process(delta: float) -> void:
 		sprite.play(&"run" if running else &"walk")
 	else:
 		sprite.play(&"idle")
+
+
+func _set_sprite_height(height: float) -> void:
+	sprite.scale.y = SPRITE_SCALE * height
+	sprite.position.y = -FEET_FROM_CENTER * sprite.scale.y
 
 
 func _start_drop() -> bool:
