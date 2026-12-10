@@ -5,20 +5,27 @@ const GROUND_Y := 471.0
 const SCARF_ON_AWNING := Vector2(1088, 305)
 const SCARF_ON_STREET := Vector2(1138, GROUND_Y)
 const DOG_POSITION := Vector2(219, GROUND_Y)
+const LANDING_COLOR := Color("#a9e9d1")
+const LANDING_OUTLINE := Color("#28594f")
 const INK := Color("#35251d")
 const UI_FONT := preload("res://assets/town-ui.otf")
 
 enum ScarfState { HUNG, FALLING, ON_STREET, CARRIED, RETURNED }
+enum Speaker { YANGYANG, ZAIZAI }
 
 var cat := Cat.new()
 var dog := AnimatedSprite2D.new()
 var scarf := Sprite2D.new()
+var dog_scarf := Node2D.new()
 var scarf_state := ScarfState.HUNG
 var met_dog := false
 var objective: Label
 var hint: Label
 var hint_panel: PanelContainer
 var dialogue: Label
+var dialogue_name: Label
+var dialogue_portrait: TextureRect
+var portraits: Dictionary[Speaker, AtlasTexture]
 var dialogue_panel: PanelContainer
 var hud_theme := Theme.new()
 var dialogue_timer := Timer.new()
@@ -51,9 +58,14 @@ func _ready() -> void:
 
 	dog.sprite_frames = SpriteFrames.new()
 	Cat.add_animation(dog.sprite_frames, &"point", 5, 8.0, false, [1.0, 1.0, 3.0, 5.0, 1.0])
+	dog.sprite_frames.add_animation(&"idle")
+	dog.sprite_frames.add_frame(&"idle", dog.sprite_frames.get_frame_texture(&"point", 0))
 	dog.scale = Vector2.ONE * 0.43
 	dog.position = DOG_POSITION + Vector2(0, -35)
 	add_child(dog)
+	dog.play(&"idle")
+	dog.animation_finished.connect(_on_dog_animation_finished)
+	_build_dog_scarf()
 
 	cat.position = Vector2(104, GROUND_Y)
 	cat.paw_contact.connect(_on_paw_contact)
@@ -75,7 +87,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _can_pick_up():
 		scarf_state = ScarfState.CARRIED
 		scarf.hide()
-		_say("羊羊  捡到围巾啦。拿回去给仔仔吧。")
+		cat.set_carrying_scarf(true)
+		_say(Speaker.YANGYANG, "捡到围巾啦。拿回去给仔仔吧。")
 	elif _near_dog():
 		_talk_to_dog()
 	get_viewport().set_input_as_handled()
@@ -106,14 +119,47 @@ func _talk_to_dog() -> void:
 		ScarfState.HUNG:
 			dog.stop()
 			dog.play(&"point")
-			_say("仔仔  一阵风把我的围巾吹到那边的雨棚上啦！")
+			_say(Speaker.ZAIZAI, "一阵风把我的围巾吹到那边的雨棚上啦！")
 		ScarfState.FALLING, ScarfState.ON_STREET:
-			_say("仔仔  下来啦！看看它落在哪块石板上了。")
+			_say(Speaker.ZAIZAI, "下来啦！看看它落在哪块石板上了。")
 		ScarfState.CARRIED:
 			scarf_state = ScarfState.RETURNED
-			_say("仔仔  找回来啦！谢谢你，羊羊。")
+			cat.set_carrying_scarf(false)
+			dog_scarf.show()
+			_say(Speaker.ZAIZAI, "找回来啦！谢谢你，羊羊。")
 		ScarfState.RETURNED:
-			_say("仔仔  下次起风，我可要把围巾系紧一点。")
+			_say(Speaker.ZAIZAI, "下次起风，我可要把围巾系紧一点。")
+
+
+func _build_dog_scarf() -> void:
+	# A front-facing neck wrap and hanging end reuse the original knit texture.
+	var knit := preload("res://assets/scarf_ground.png")
+	var ends := Sprite2D.new()
+	ends.texture = knit
+	ends.region_enabled = true
+	ends.region_rect = Rect2(492, 270, 370, 365)
+	ends.position = Vector2(50, 28)
+	ends.scale = Vector2(0.11, 0.16)
+	dog_scarf.add_child(ends)
+
+	var wrap := Polygon2D.new()
+	wrap.texture = knit
+	wrap.polygon = PackedVector2Array([
+		Vector2(22, -17), Vector2(33, -11), Vector2(59, -9), Vector2(75, -18),
+		Vector2(70, 1), Vector2(61, 11), Vector2(39, 9), Vector2(25, 1),
+	])
+	wrap.uv = PackedVector2Array([
+		Vector2(173, 160), Vector2(225, 188), Vector2(355, 231), Vector2(469, 213),
+		Vector2(448, 282), Vector2(403, 327), Vector2(302, 318), Vector2(208, 253),
+	])
+	dog_scarf.add_child(wrap)
+	dog_scarf.hide()
+	dog.add_child(dog_scarf)
+
+
+func _on_dog_animation_finished() -> void:
+	if dog.animation == &"point":
+		dog.play(&"idle")
 
 
 func _near_dog() -> bool:
@@ -152,7 +198,9 @@ func _update_hud() -> void:
 	hint_panel.visible = not prompt.is_empty()
 
 
-func _say(line: String) -> void:
+func _say(speaker: Speaker, line: String) -> void:
+	dialogue_portrait.texture = portraits[speaker]
+	dialogue_name.text = "羊羊" if speaker == Speaker.YANGYANG else "仔仔"
 	dialogue.text = line
 	dialogue_panel.show()
 	dialogue_timer.start(4.7)
@@ -189,12 +237,59 @@ func _build_hud() -> void:
 	hint_panel.add_child(hint)
 	hint_panel.hide()
 
+	var landing_key := _panel(hud, Vector2(1050, 15), Color("#fff4dd"))
+	var key_row := HBoxContainer.new()
+	key_row.add_theme_constant_override("separation", 8)
+	landing_key.add_child(key_row)
+	var swatch := ColorRect.new()
+	swatch.color = LANDING_OUTLINE
+	swatch.custom_minimum_size = Vector2(24, 6)
+	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	key_row.add_child(swatch)
+	var stripe := ColorRect.new()
+	stripe.color = LANDING_COLOR
+	stripe.position = Vector2(2, 2)
+	stripe.size = Vector2(20, 2)
+	swatch.add_child(stripe)
+	var key_text := Label.new()
+	key_text.text = "青色标线可落脚"
+	key_text.add_theme_font_size_override("font_size", 17)
+	key_text.add_theme_color_override("font_color", INK)
+	key_row.add_child(key_text)
+
+	portraits = {
+		Speaker.YANGYANG: _portrait(preload("res://assets/idle_0.png"), Rect2(123, 37, 97, 97)),
+		Speaker.ZAIZAI: _portrait(preload("res://assets/point_0.png"), Rect2(111, 10, 112, 112)),
+	}
 	dialogue_panel = _panel(hud, Vector2(18, 108), Color("#fff4dd"))
+	var dialogue_row := HBoxContainer.new()
+	dialogue_row.add_theme_constant_override("separation", 12)
+	dialogue_panel.add_child(dialogue_row)
+	dialogue_portrait = TextureRect.new()
+	dialogue_portrait.custom_minimum_size = Vector2(64, 64)
+	dialogue_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dialogue_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	dialogue_row.add_child(dialogue_portrait)
+	var speech := VBoxContainer.new()
+	speech.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dialogue_row.add_child(speech)
+	dialogue_name = Label.new()
+	dialogue_name.add_theme_font_size_override("font_size", 17)
+	dialogue_name.add_theme_color_override("font_color", LANDING_OUTLINE)
+	speech.add_child(dialogue_name)
 	dialogue = Label.new()
 	dialogue.add_theme_font_size_override("font_size", 19)
 	dialogue.add_theme_color_override("font_color", INK)
-	dialogue_panel.add_child(dialogue)
+	speech.add_child(dialogue)
 	dialogue_panel.hide()
+
+
+func _portrait(texture: Texture2D, region: Rect2) -> AtlasTexture:
+	var portrait := AtlasTexture.new()
+	portrait.atlas = texture
+	portrait.region = region
+	portrait.filter_clip = true
+	return portrait
 
 
 func _panel(parent: Node, at: Vector2, color: Color) -> PanelContainer:
@@ -224,6 +319,19 @@ func _picture(texture: Texture2D, at: Vector2, width: float) -> void:
 
 func _platform(at: Vector2, width: float) -> void:
 	_solid(at + Vector2(0, 4), Vector2(width, 8), true)
+	var edge := Line2D.new()
+	edge.position = at
+	edge.points = PackedVector2Array([Vector2(-width / 2, 0), Vector2(width / 2, 0)])
+	edge.width = 6.0
+	edge.default_color = LANDING_OUTLINE
+	edge.antialiased = true
+	add_child(edge)
+	var stripe := Line2D.new()
+	stripe.points = PackedVector2Array([Vector2(-width / 2 + 2, 0), Vector2(width / 2 - 2, 0)])
+	stripe.width = 2.5
+	stripe.default_color = LANDING_COLOR
+	stripe.antialiased = true
+	edge.add_child(stripe)
 
 
 func _solid(at: Vector2, dimensions: Vector2, one_way := false) -> void:

@@ -6,9 +6,17 @@ const SPEED := 210.0
 const RUN_SPEED := 320.0
 const GRAVITY := 1090.0
 const JUMP_SPEED := 474.0
+const MOUTH_POSITIONS := {
+	&"idle": [Vector2(202, 99), Vector2(207, 98), Vector2(202, 96), Vector2(201, 96), Vector2(204, 99), Vector2(205, 98)],
+	&"walk": [Vector2(204, 102), Vector2(201, 102), Vector2(204, 98), Vector2(202, 102), Vector2(204, 99)],
+	&"run": [Vector2(208, 105), Vector2(198, 111), Vector2(216, 114), Vector2(210, 106), Vector2(207, 110)],
+	&"jump": [Vector2(204, 120), Vector2(205, 77), Vector2(209, 94), Vector2(213, 111), Vector2(209, 107), Vector2(206, 103)],
+	&"swat": [Vector2(201, 99), Vector2(204, 102), Vector2(203, 110), Vector2(204, 118), Vector2(202, 101), Vector2(205, 99)],
+}
 
 var sprite := AnimatedSprite2D.new()
 var landing_time := 0.0
+var scarf_anchor := Node2D.new()
 
 
 func _ready() -> void:
@@ -30,6 +38,34 @@ func _ready() -> void:
 	sprite.frame_changed.connect(_on_frame_changed)
 	add_child(sprite)
 	sprite.play(&"idle")
+
+	var carried_scarf := Sprite2D.new()
+	carried_scarf.texture = preload("res://assets/scarf_falling.png")
+	carried_scarf.centered = false
+	carried_scarf.offset = Vector2(-210, -275)
+	carried_scarf.scale = Vector2.ONE * 0.11
+	carried_scarf.rotation = 0.48
+	scarf_anchor.hide()
+	scarf_anchor.add_child(carried_scarf)
+	sprite.add_child(scarf_anchor)
+
+
+func set_carrying_scarf(carrying: bool) -> void:
+	scarf_anchor.visible = carrying
+	if carrying:
+		_update_scarf_anchor()
+
+
+func _process(_delta: float) -> void:
+	if scarf_anchor.visible:
+		_update_scarf_anchor()
+
+
+func _update_scarf_anchor() -> void:
+	var facing := -1.0 if sprite.flip_h else 1.0
+	var mouth: Vector2 = MOUTH_POSITIONS[sprite.animation][sprite.frame]
+	scarf_anchor.position = (mouth - Vector2(125, 105)) * Vector2(facing, 1.0)
+	scarf_anchor.scale.x = facing
 
 
 static func add_animation(

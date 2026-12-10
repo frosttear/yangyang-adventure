@@ -39,3 +39,11 @@ python3 -m http.server 8000 --directory build/web
 ```
 
 浏览器打开 `http://localhost:8000`，点击游戏画面后使用键盘。界面字体随游戏打包，新增中文文案时需更新字形子集。
+
+### EdgeOne Pages
+
+导入 GitHub 仓库，生产分支选 `main`，框架选自定义，根目录为 `./`。[edgeone.json](edgeone.json) 已配置安装命令 `true`、构建命令 `bash scripts/build-edgeone.sh` 和输出目录 `build/edgeone`。
+
+关联仓库后，EdgeOne 会在 `main` 更新时运行构建脚本并发布输出目录。脚本默认使用 Godot 4.7.2，自动下载编辑器和缺失的 Web 导出模板。本地可设置 `GODOT_BIN` 使用已安装的同版本编辑器。
+
+EdgeOne 产物以 gzip 形式发布引擎，由浏览器流式解压。引擎和加载脚本按内容哈希命名，可长期缓存。打包时递归检查全部发布文件，任一文件达到 25,000,000 字节即中止构建。
