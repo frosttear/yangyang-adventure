@@ -30,6 +30,9 @@ var window_sprite: Sprite2D
 var maple: AnimatedSprite2D
 var mouse: AnimatedSprite2D
 var rope: Sprite2D
+var upper_rope: Line2D
+var lower_rope: Line2D
+var rope_tail: Line2D
 var clip: Sprite2D
 var hatch: Sprite2D
 var ring: Sprite2D
@@ -140,9 +143,14 @@ func swat() -> bool:
 			town.journal.update_task(MAIN, "穿过侧窗，到晾衣架屋顶")
 		"拨掉木夹":
 			clip_free = true
-			clip.hide()
+			var falling_clip := create_tween().set_parallel()
+			falling_clip.tween_property(clip, "position", clip.position + Vector2(34, 68), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			falling_clip.tween_property(clip, "rotation", 1.15, 0.34)
+			falling_clip.finished.connect(clip.hide)
 			rope.texture = preload("res://assets/chapter/rope_loose.png")
 			rope.offset.x = -rope.texture.get_width() / 2.0
+			rope.rotation = -0.09
+			create_tween().tween_property(rope, "rotation", 0.0, 0.65).set_trans(Tween.TRANS_SINE)
 			town.journal.complete_task(CLIP, "木夹拨开了，绳圈已经松开")
 			_check_rope()
 		"掀开挡板":
@@ -168,9 +176,12 @@ func should_crawl() -> bool:
 
 
 func _check_rope() -> void:
+	_update_rope_illustration()
 	if not clip_free or not hatch_free:
 		return
 	ring.show()
+	ring.position.y -= 32.0
+	create_tween().tween_property(ring, "position:y", ring.position.y + 32.0, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	town.journal.update_task(MAIN, "到外檐下方，拨动已经垂下的拉环")
 
 
@@ -268,18 +279,23 @@ func _build_roof() -> void:
 	var x := ROOF_X
 	_sprite("rooftop.jpg", Vector2(x, 0), 1280)
 	_room_floor(x, 470)
-	_sprite("rack.png", Vector2(x + 453, 319), 153)
-	rope = _sprite("rope_tight.png", Vector2(x + 528, 352), 32)
-	rope.offset.x = -rope.texture.get_width() / 2.0
-	clip = _sprite("clip.png", Vector2(x + 500, 365), 36)
 	_sprite("bridge.png", Vector2(x + 302, 363), 254)
 	town._platform(Vector2(x + 335, 405), x + 535)
+	_sprite("rack.png", Vector2(x + 453, 319), 153)
+	upper_rope = _rope_line()
+	lower_rope = _rope_line()
+	rope = _sprite("rope_tight.png", Vector2(x + 528, 348), 38)
+	rope.offset.x = -rope.texture.get_width() / 2.0
+	clip = _sprite("clip.png", Vector2(x + 505, 375), 47)
+	clip.rotation = -0.25
 
 	var grate := _sprite("grate.png", Vector2(x + 675, 380), 105)
 	grate.scale.y *= 1.38
 	town._solid(Vector2(x + 727, 376), Vector2(98, 135))
 	mouse = _peek("mouse", Vector2(x + 822, 419), 0.27)
 	hatch = _sprite("hatch_closed.png", Vector2(x + 793, 443), 67)
+	rope_tail = _rope_line()
+	_update_rope_illustration()
 	town.portraits[town.Speaker.MOUSE] = town._portrait(
 		preload("res://assets/chapter/mouse_4.png"), Rect2(62, 15, 142, 142))
 
@@ -290,6 +306,55 @@ func _build_roof() -> void:
 	ring.hide()
 	bell = _sprite("bell.png", Vector2(x + 1038, 148), 77)
 	bell.offset = Vector2(-bell.texture.get_width() / 2.0, -32)
+
+
+func _rope_line() -> Line2D:
+	var rope_line := Line2D.new()
+	rope_line.position.x = ROOF_X
+	rope_line.width = 8.0
+	rope_line.default_color = Color("#563725")
+	rope_line.antialiased = true
+	rope_line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	rope_line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	add_child(rope_line)
+	var highlight := rope_line.duplicate() as Line2D
+	highlight.position = Vector2(0, -0.7)
+	highlight.width = 4.5
+	highlight.default_color = Color("#d7a36b")
+	rope_line.add_child(highlight)
+	return rope_line
+
+
+func _rope_curve(line: Line2D, knots: Array[Vector2]) -> void:
+	var curve := Curve2D.new()
+	for i in knots.size():
+		var tangent := Vector2.ZERO
+		if i > 0 and i < knots.size() - 1:
+			tangent = (knots[i + 1] - knots[i - 1]) * 0.16
+		curve.add_point(knots[i], -tangent, tangent)
+	line.points = curve.get_baked_points()
+	var highlight := line.get_child(0) as Line2D
+	highlight.points = line.points
+
+
+func _update_rope_illustration() -> void:
+	var released := clip_free and hatch_free
+	upper_rope.visible = not released
+	lower_rope.visible = not released
+	rope_tail.visible = not released
+	rope.visible = not released
+	if released:
+		return
+	if clip_free:
+		_rope_curve(upper_rope, [Vector2(1040, 235), Vector2(905, 275), Vector2(692, 329), Vector2(570, 305), Vector2(528, 348)])
+	else:
+		_rope_curve(upper_rope, [Vector2(1040, 235), Vector2(918, 268), Vector2(703, 278), Vector2(565, 294), Vector2(528, 348)])
+	if hatch_free:
+		_rope_curve(lower_rope, [Vector2(537, 460), Vector2(607, 465), Vector2(695, 460), Vector2(779, 464), Vector2(825, 461)])
+		_rope_curve(rope_tail, [Vector2(825, 461), Vector2(855, 465), Vector2(878, 460), Vector2(892, 464)])
+	else:
+		_rope_curve(lower_rope, [Vector2(537, 460), Vector2(603, 465), Vector2(688, 453), Vector2(766, 454), Vector2(825, 449)])
+		_rope_curve(rope_tail, [Vector2(827, 451), Vector2(850, 458), Vector2(869, 463)])
 
 
 func _build_street() -> void:
