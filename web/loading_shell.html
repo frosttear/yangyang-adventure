@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+	<title>$GODOT_PROJECT_NAME</title>
+	<link rel="preload" as="image" href="loading.webp">
+	<style>
+		html, body {
+			margin: 0; height: 100%; overflow: hidden; background: #2c211a;
+			touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none;
+		}
+		body { font: 16px system-ui, sans-serif; }
+		#canvas { display: block; outline: none; touch-action: none; }
+		#status { position: fixed; inset: 0; display: grid; place-items: end center; }
+		#status-splash {
+			position: absolute; width: 100%; height: 100%; object-fit: cover;
+			object-position: 50% 54%;
+		}
+		#status-panel {
+			z-index: 1; box-sizing: border-box; width: min(440px, calc(100% - 32px));
+			margin-bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px), 6vh);
+			padding: 13px 18px 15px; color: #3f2b20;
+			background: #fff3dcf2; border: 1px solid #ab8662; border-radius: 10px;
+			box-shadow: 0 5px 20px #30211740;
+		}
+		#status-line { display: flex; justify-content: space-between; gap: 12px; }
+		#status-percent { font-variant-numeric: tabular-nums; }
+		#status-progress { width: 100%; height: 10px; margin-top: 8px; accent-color: #805734; }
+		#status-notice { margin: 8px 0 0; overflow-wrap: anywhere; }
+	</style>
+	$GODOT_HEAD_INCLUDE
+</head>
+<body>
+	<canvas id="canvas">此浏览器无法显示游戏画面。</canvas>
+	<div id="status">
+		<img id="status-splash" src="loading.webp" alt="" draggable="false" fetchpriority="high">
+		<div id="status-panel">
+			<div id="status-line">
+				<span id="status-label" role="status">正在加载屋顶集市</span>
+				<span id="status-percent"></span>
+			</div>
+			<progress id="status-progress" aria-label="加载进度"></progress>
+			<p id="status-notice" hidden></p>
+			<noscript>请启用 JavaScript 后刷新页面。</noscript>
+		</div>
+	</div>
+	<script src="$GODOT_URL"></script>
+	<script>
+		(() => {
+			// Safari can still dispatch browser gestures on a non-scalable viewport.
+			const preventGesture = event => event.preventDefault();
+			for (const name of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'dragstart']) {
+				document.addEventListener(name, preventGesture, { passive: false });
+			}
+			const status = document.querySelector('#status');
+			const label = document.querySelector('#status-label');
+			const progress = document.querySelector('#status-progress');
+			const percent = document.querySelector('#status-percent');
+			const notice = document.querySelector('#status-notice');
+
+			function showError(error) {
+				console.error(error);
+				label.textContent = '加载失败';
+				progress.hidden = true;
+				percent.textContent = '';
+				notice.textContent = error instanceof Error ? error.message : String(error);
+				notice.hidden = false;
+			}
+
+			if (typeof Engine === 'undefined') {
+				showError('游戏引擎下载失败，请刷新重试。');
+				return;
+			}
+			const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+			if (missing.length) {
+				showError('浏览器缺少游戏运行所需的功能：' + missing.join('、'));
+				return;
+			}
+
+			const engine = new Engine($GODOT_CONFIG);
+			engine.startGame({
+				onProgress(current, total) {
+					if (total <= 0) return;
+					progress.max = total;
+					progress.value = current;
+					const loaded = Math.min(100, Math.floor(100 * current / total));
+					percent.textContent = loaded + '%';
+					if (loaded === 100) label.textContent = '正在进入屋顶集市';
+				},
+			}).then(() => status.remove(), showError);
+		})();
+	</script>
+</body>
+</html>

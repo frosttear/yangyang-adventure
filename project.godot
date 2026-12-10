@@ -1,8 +1,8 @@
 config_version=5
 
 [application]
-config/name="羊羊小猫探险"
-run/main_scene="res://town.tscn"
+config/name="羊羊大冒险"
+run/main_scene="res://title_screen.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]

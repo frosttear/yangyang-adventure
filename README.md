@@ -1,4 +1,4 @@
-# 羊羊小猫探险（暂名）
+# 羊羊大冒险（暂名）
 
 基于《羊羊大闯关》背景设定的独立 2D 横版探索游戏。
 
@@ -8,7 +8,7 @@
 
 ## 屋顶集市原型
 
-用 Godot 4 打开 [project.godot](project.godot)，按 F5 运行。和仔仔说话，经木箱和窗台跳上雨棚，把围巾拨到街上，再捡起来还给仔仔。
+用 Godot 4 打开 [project.godot](project.godot)，按 F5 运行，在标题画面选择「开始游戏」。和仔仔说话，经木箱和窗台跳上雨棚，把围巾拨到街上，再捡起来还给仔仔。
 
 | 按键 | 操作 |
 |---|---|
@@ -41,6 +41,7 @@
 mkdir -p build/web
 godot --headless --path . --editor --import --quit
 godot --headless --path . --export-release Web build/web/index.html
+cp web/loading.webp build/web/
 python3 -m http.server 8000 --directory build/web
 ```
 
