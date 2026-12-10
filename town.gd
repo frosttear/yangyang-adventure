@@ -2,6 +2,8 @@ extends Node2D
 
 const Cat := preload("res://cat.gd")
 const TouchControls := preload("res://touch_controls.gd")
+const TaskJournal := preload("res://task_journal.gd")
+const SCARF_TASK := &"zaizai_scarf"
 const GROUND_Y := 471.0
 const SCARF_ON_AWNING := Vector2(1088, 305)
 const SCARF_ON_STREET := Vector2(1138, GROUND_Y)
@@ -25,6 +27,7 @@ var hint: Label
 var hint_panel: PanelContainer
 var controls_panel: PanelContainer
 var touch_controls := TouchControls.new()
+var journal := TaskJournal.new()
 var dialogue: Label
 var dialogue_name: Label
 var dialogue_portrait: TextureRect
@@ -74,6 +77,7 @@ func _ready() -> void:
 	cat.paw_contact.connect(_on_paw_contact)
 	add_child(cat)
 	_build_hud()
+	journal.add_task(SCARF_TASK, "仔仔的围巾", "去找集市入口的仔仔")
 	dialogue_timer.one_shot = true
 	dialogue_timer.timeout.connect(func() -> void: dialogue_panel.hide())
 	add_child(dialogue_timer)
@@ -94,6 +98,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _interact() -> void:
 	if _can_pick_up():
 		scarf_state = ScarfState.CARRIED
+		journal.update_task(SCARF_TASK, "把围巾还给仔仔")
 		scarf.hide()
 		cat.set_carrying_scarf(true)
 		_say(Speaker.YANGYANG, "捡到围巾啦。拿回去给仔仔吧。")
@@ -105,6 +110,7 @@ func _on_paw_contact() -> void:
 	if scarf_state != ScarfState.HUNG or not _can_reach_scarf():
 		return
 	scarf_state = ScarfState.FALLING
+	journal.update_task(SCARF_TASK, "到街上捡起围巾")
 	scarf.texture = preload("res://assets/scarf_falling.png")
 	var fall := create_tween().set_parallel()
 	fall.tween_property(scarf, "position:x", SCARF_ON_STREET.x, 0.66)
@@ -124,6 +130,7 @@ func _talk_to_dog() -> void:
 	met_dog = true
 	match scarf_state:
 		ScarfState.HUNG:
+			journal.update_task(SCARF_TASK, "跳上雨棚，拨下仔仔的围巾")
 			dog.stop()
 			dog.play(&"point")
 			_say(Speaker.ZAIZAI, "一阵风把我的围巾吹到那边的雨棚上啦！")
@@ -131,6 +138,7 @@ func _talk_to_dog() -> void:
 			_say(Speaker.ZAIZAI, "下来啦！看看它落在哪块石板上了。")
 		ScarfState.CARRIED:
 			scarf_state = ScarfState.RETURNED
+			journal.complete_task(SCARF_TASK, "已把围巾还给仔仔")
 			cat.set_carrying_scarf(false)
 			dog_scarf.show()
 			_say(Speaker.ZAIZAI, "找回来啦！谢谢你，羊羊。")
@@ -184,15 +192,7 @@ func _can_reach_scarf() -> bool:
 
 
 func _update_hud() -> void:
-	match scarf_state:
-		ScarfState.HUNG:
-			objective.text = "去找集市入口的仔仔" if not met_dog else "跳上雨棚，拨下仔仔的围巾"
-		ScarfState.FALLING, ScarfState.ON_STREET:
-			objective.text = "到街上捡起围巾"
-		ScarfState.CARRIED:
-			objective.text = "把围巾还给仔仔"
-		ScarfState.RETURNED:
-			objective.text = "已把围巾还给仔仔"
+	objective.text = journal.tasks[SCARF_TASK].progress
 
 	var prompt := ""
 	if _can_pick_up():
@@ -277,6 +277,9 @@ func _build_hud() -> void:
 	touch_controls.activated.connect(_enable_touch_controls)
 	touch_controls.movement_changed.connect(_on_touch_movement)
 	touch_controls.action_requested.connect(_on_touch_action)
+	journal.theme = hud_theme
+	hud.add_child(journal)
+	journal.visibility_toggled.connect(_on_journal_toggled)
 	if TouchControls.device_has_touch():
 		_enable_touch_controls()
 
@@ -285,6 +288,14 @@ func _enable_touch_controls() -> void:
 	get_window().content_scale_size = Vector2i(1280, 710)
 	controls_panel.hide()
 	touch_controls.show()
+	journal.use_touch_label()
+
+
+func _on_journal_toggled(open: bool) -> void:
+	if open:
+		touch_controls.reset_input()
+		cat.touch_jump_requested = false
+		cat.touch_swat_requested = false
 
 
 func _on_touch_movement(direction: float, running: bool) -> void:

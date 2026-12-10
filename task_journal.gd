@@ -1,0 +1,186 @@
+extends Control
+
+signal visibility_toggled(open: bool)
+
+const INK := Color("#35251d")
+const MUTED_INK := Color("#786047")
+
+class Task:
+	var title: String
+	var progress: String
+	var completed := false
+
+	func _init(task_title: String, first_step: String) -> void:
+		title = task_title
+		progress = first_step
+
+
+var tasks: Dictionary[StringName, Task] = {}
+var open_button := Button.new()
+var overlay := ColorRect.new()
+var active_list: VBoxContainer
+var completed_list: VBoxContainer
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	open_button.text = "任务日志  J"
+	_style_button(open_button)
+	open_button.focus_mode = Control.FOCUS_NONE
+	open_button.position = Vector2(1089, 15)
+	open_button.size = Vector2(172, 57)
+	open_button.pressed.connect(_toggle)
+	add_child(open_button)
+
+	overlay.color = Color("#21181199")
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(980, 410)
+	panel.add_theme_stylebox_override("panel", _paper(Color("#fff4dd"), 20))
+	center.add_child(panel)
+
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	panel.add_child(body)
+	var header := HBoxContainer.new()
+	body.add_child(header)
+	var title := _label("任务日志", 30, INK)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var close := Button.new()
+	close.text = "关闭"
+	close.custom_minimum_size = Vector2(122, 58)
+	_style_button(close)
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(_toggle)
+	header.add_child(close)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 18)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(columns)
+	active_list = _section(columns, "进行中")
+	completed_list = _section(columns, "已完成")
+	overlay.hide()
+
+
+func add_task(id: StringName, title: String, first_step: String) -> void:
+	if tasks.has(id):
+		return
+	tasks[id] = Task.new(title, first_step)
+	_refresh_if_open()
+
+
+func update_task(id: StringName, progress: String) -> void:
+	var task: Task = tasks.get(id)
+	if task == null or task.completed or task.progress == progress:
+		return
+	task.progress = progress
+	_refresh_if_open()
+
+
+func complete_task(id: StringName, summary: String) -> void:
+	var task: Task = tasks.get(id)
+	if task == null or task.completed:
+		return
+	task.completed = true
+	task.progress = summary
+	_refresh_if_open()
+
+
+func use_touch_label() -> void:
+	open_button.text = "任务日志"
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.physical_keycode == KEY_J or (overlay.visible and event.physical_keycode == KEY_ESCAPE):
+		_toggle()
+		get_viewport().set_input_as_handled()
+
+
+func _toggle() -> void:
+	overlay.visible = not overlay.visible
+	open_button.visible = not overlay.visible
+	get_tree().paused = overlay.visible
+	_refresh_if_open()
+	visibility_toggled.emit(overlay.visible)
+
+
+func _refresh_if_open() -> void:
+	if not overlay.visible:
+		return
+	for list in [active_list, completed_list]:
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
+	for task in tasks.values():
+		var list := completed_list if task.completed else active_list
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _paper(Color("#fff4dd"), 10))
+		list.add_child(card)
+		var text := VBoxContainer.new()
+		card.add_child(text)
+		text.add_child(_label(task.title, 26, INK))
+		text.add_child(_label(task.progress, 22, MUTED_INK))
+	if active_list.get_child_count() == 0:
+		active_list.add_child(_label("暂无进行中的任务", 18, MUTED_INK))
+	if completed_list.get_child_count() == 0:
+		completed_list.add_child(_label("暂无已完成的任务", 18, MUTED_INK))
+
+
+func _section(parent: HBoxContainer, title: String) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", _paper(Color("#efe0c6"), 12))
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	panel.add_child(column)
+	column.add_child(_label(title, 25, INK))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+	return list
+
+
+func _label(text: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _style_button(button: Button) -> void:
+	button.add_theme_stylebox_override("normal", _paper(Color("#fff4dd"), 9))
+	button.add_theme_stylebox_override("hover", _paper(Color("#fffaf0"), 9))
+	button.add_theme_stylebox_override("pressed", _paper(Color("#efe0c6"), 9))
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		button.add_theme_color_override(state, INK)
+	button.add_theme_font_size_override("font_size", 20)
+
+
+func _paper(color: Color, padding: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = Color("#b99b78")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(9)
+	style.set_content_margin_all(padding)
+	return style

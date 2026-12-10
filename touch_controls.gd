@@ -54,9 +54,13 @@ func _input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		movement_finger = -1
-		action_fingers.clear()
-		_update_movement(MOVE_CENTER.x)
+		reset_input()
+
+
+func reset_input() -> void:
+	movement_finger = -1
+	action_fingers.clear()
+	_update_movement(MOVE_CENTER.x)
 
 
 func _update_movement(x: float) -> void:
