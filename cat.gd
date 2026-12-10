@@ -6,6 +6,9 @@ const SPEED := 210.0
 const RUN_SPEED := 320.0
 const GRAVITY := 1090.0
 const JUMP_SPEED := 474.0
+const BODY_HEIGHT := 34.0
+const DROP_HOP_SPEED := 235.0
+const DROP_GUIDE_SPEED := 485.0
 const MOUTH_POSITIONS := {
 	&"idle": [Vector2(202, 99), Vector2(207, 98), Vector2(202, 96), Vector2(201, 96), Vector2(204, 99), Vector2(205, 98)],
 	&"walk": [Vector2(204, 102), Vector2(201, 102), Vector2(204, 98), Vector2(202, 102), Vector2(204, 99)],
@@ -20,6 +23,11 @@ var touch_direction := 0.0
 var touch_running := false
 var touch_jump_requested := false
 var touch_swat_requested := false
+var touch_drop_requested := false
+var skipped_platform: StaticBody2D
+var skipped_surface_y := 0.0
+var guiding_drop := false
+var drop_target_x := 0.0
 var scarf_anchor := Node2D.new()
 
 
@@ -27,8 +35,8 @@ func _ready() -> void:
 	var shape := CollisionShape2D.new()
 	var rectangle := RectangleShape2D.new()
 	# Platform support should follow the center of the paws, not the full sprite.
-	rectangle.size = Vector2(11, 34)
-	shape.position.y = -17
+	rectangle.size = Vector2(11, BODY_HEIGHT)
+	shape.position.y = -BODY_HEIGHT / 2.0
 	shape.shape = rectangle
 	add_child(shape)
 
@@ -88,9 +96,12 @@ func _physics_process(delta: float) -> void:
 	var grounded := is_on_floor()
 	var jump_requested := touch_jump_requested or Input.is_action_just_pressed(&"jump")
 	var swat_requested := touch_swat_requested or Input.is_action_just_pressed(&"swat")
+	var drop_requested := touch_drop_requested or Input.is_action_just_pressed(&"drop")
 	touch_jump_requested = false
+	touch_drop_requested = false
 	touch_swat_requested = false
-	if grounded and swat_requested and not _swatting():
+	var starting_drop := grounded and drop_requested and not _swatting() and _start_drop()
+	if grounded and swat_requested and not starting_drop and not _swatting():
 		sprite.stop()
 		sprite.play(&"swat")
 		landing_time = 0.0
@@ -100,20 +111,29 @@ func _physics_process(delta: float) -> void:
 	if touch_direction != 0.0:
 		direction = touch_direction
 		running = touch_running
-	if _swatting():
+	if guiding_drop:
+		direction = signf(drop_target_x - global_position.x)
+	elif _swatting():
 		direction = 0.0
 
 	var target_speed := direction * (RUN_SPEED if running else SPEED)
 	velocity.x = move_toward(velocity.x, target_speed, 1950.0 * delta)
-	if _swatting():
+	if guiding_drop:
+		velocity.x = clampf((drop_target_x - global_position.x) / delta, -DROP_GUIDE_SPEED, DROP_GUIDE_SPEED)
+	elif _swatting():
 		velocity.x = 0.0
 	if direction != 0.0:
 		sprite.flip_h = direction < 0.0
 
 	velocity.y += GRAVITY * delta
-	if grounded and jump_requested and not _swatting():
+	if grounded and jump_requested and not starting_drop and not _swatting():
 		velocity.y = -JUMP_SPEED
 	move_and_slide()
+	if is_instance_valid(skipped_platform) and global_position.y > skipped_surface_y + BODY_HEIGHT + 2.0:
+		remove_collision_exception_with(skipped_platform)
+		skipped_platform = null
+	if is_on_floor():
+		guiding_drop = false
 
 	if _swatting():
 		return
@@ -130,6 +150,26 @@ func _physics_process(delta: float) -> void:
 		sprite.play(&"run" if running else &"walk")
 	else:
 		sprite.play(&"idle")
+
+
+func _start_drop() -> bool:
+	for i in get_slide_collision_count():
+		var contact := get_slide_collision(i)
+		var platform := contact.get_collider() as StaticBody2D
+		if platform == null or not platform.has_meta(&"drop_to") or contact.get_normal().dot(up_direction) < 0.7:
+			continue
+		skipped_platform = platform
+		skipped_surface_y = contact.get_position().y
+		add_collision_exception_with(platform)
+		var lower: Rect2 = platform.get_meta(&"drop_to")
+		if lower.has_area():
+			drop_target_x = clampf(global_position.x, lower.position.x + 16.0, lower.end.x - 16.0)
+			guiding_drop = true
+			velocity.y = -DROP_HOP_SPEED
+		else:
+			velocity.y = 100.0
+		return true
+	return false
 
 
 func _swatting() -> bool:

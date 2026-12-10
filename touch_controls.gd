@@ -8,9 +8,9 @@ const FONT := preload("res://assets/town-ui.otf")
 const MOVE_AREA := Rect2(28, 570, 296, 118)
 const MOVE_CENTER := Vector2(176, 629)
 const ACTION_Y := 629.0
-const ACTION_RADIUS := 68.0
-const ACTIONS: Array[StringName] = [&"interact", &"swat", &"jump"]
-const ACTION_LABELS := ["互动", "拨爪", "跳跃"]
+const ACTION_RADIUS := 64.0
+const ACTIONS: Array[StringName] = [&"interact", &"swat", &"drop", &"jump"]
+const ACTION_LABELS := ["互动", "拨爪", "下跳", "跳跃"]
 
 var movement_finger := -1
 var movement_offset := 0.0
@@ -71,7 +71,7 @@ func _update_movement(x: float) -> void:
 
 
 func _action_center(index: int) -> Vector2:
-	return Vector2(849 + index * 161, ACTION_Y)
+	return Vector2(741 + index * 143, ACTION_Y)
 
 
 func _draw() -> void:
@@ -86,7 +86,7 @@ func _draw() -> void:
 	draw_circle(MOVE_CENTER + Vector2(movement_offset * 87, 0), 46, Color("#a97d55"), true, -1, true)
 	_draw_caption(Vector2(66, ACTION_Y), "←")
 	_draw_caption(Vector2(286, ACTION_Y), "→")
-	_draw_caption(Vector2(515, ACTION_Y), "拖动移动，推到底奔跑")
+	_draw_caption(Vector2(501, ACTION_Y), "拖动移动，推到底奔跑")
 	for i in ACTIONS.size():
 		var center := _action_center(i)
 		var fill := Color("#a97d55") if i in action_fingers.values() else Color("#594332")

@@ -41,6 +41,7 @@ func _ready() -> void:
 	_bind_keys(&"left", [KEY_A, KEY_LEFT])
 	_bind_keys(&"right", [KEY_D, KEY_RIGHT])
 	_bind_keys(&"jump", [KEY_SPACE])
+	_bind_keys(&"drop", [KEY_DOWN, KEY_S])
 	_bind_keys(&"run", [KEY_SHIFT])
 	_bind_keys(&"interact", [KEY_E])
 	_bind_keys(&"swat", [KEY_F])
@@ -51,11 +52,11 @@ func _ready() -> void:
 	_solid(Vector2(1275, 274), Vector2(28, 548))
 
 	_picture(preload("res://assets/crate.png"), Vector2(590, 408), 117)
-	_platform(Vector2(599, 424), 699.0)
+	var crate := _platform(Vector2(599, 424), 699.0)
 	_picture(preload("res://assets/sill.png"), Vector2(731, 360), 149)
-	_platform(Vector2(739, 367), 872.0)
+	var sill := _platform(Vector2(739, 367), 872.0, crate)
 	_picture(preload("res://assets/awning.png"), Vector2(890, 263), 224)
-	_platform(Vector2(946, AWNING_FLOOR_Y), 1098.0)
+	_platform(Vector2(946, AWNING_FLOOR_Y), 1098.0, sill)
 
 	scarf.texture = preload("res://assets/scarf_hung.png")
 	scarf.position = SCARF_ON_AWNING
@@ -234,7 +235,7 @@ func _build_hud() -> void:
 
 	controls_panel = _panel(hud, Vector2(18, 497), Color("#fff4dd"))
 	var controls := Label.new()
-	controls.text = "← → / A D  移动     Shift  跑     空格  跳     E  互动     F  拨爪"
+	controls.text = "← → / A D  移动     Shift  跑     空格  跳     E  互动     F  拨爪     ↓ / S  下跳"
 	controls.add_theme_font_size_override("font_size", 16)
 	controls.add_theme_color_override("font_color", INK)
 	controls_panel.add_child(controls)
@@ -296,6 +297,7 @@ func _on_journal_toggled(open: bool) -> void:
 		touch_controls.reset_input()
 		cat.touch_jump_requested = false
 		cat.touch_swat_requested = false
+		cat.touch_drop_requested = false
 
 
 func _on_touch_movement(direction: float, running: bool) -> void:
@@ -309,6 +311,8 @@ func _on_touch_action(action: StringName) -> void:
 			cat.touch_jump_requested = true
 		&"swat":
 			cat.touch_swat_requested = true
+		&"drop":
+			cat.touch_drop_requested = true
 		&"interact":
 			_interact()
 
@@ -346,11 +350,13 @@ func _picture(texture: Texture2D, at: Vector2, width: float) -> void:
 	add_child(sprite)
 
 
-func _platform(left: Vector2, right_x: float) -> void:
+func _platform(left: Vector2, right_x: float, lower := Rect2()) -> Rect2:
 	var width := right_x - left.x
-	_solid(left + Vector2(width / 2, 4), Vector2(width, 8), true)
+	var body := _solid(left + Vector2(width / 2, 4), Vector2(width, 8), true)
+	body.set_meta(&"drop_to", lower)
 	_platform_mark(left, 1.0)
 	_platform_mark(Vector2(right_x, left.y), -1.0)
+	return Rect2(left, Vector2(width, 8))
 
 
 func _platform_mark(edge: Vector2, direction: float) -> void:
@@ -372,7 +378,7 @@ func _platform_mark(edge: Vector2, direction: float) -> void:
 	mark.add_child(highlight)
 
 
-func _solid(at: Vector2, dimensions: Vector2, one_way := false) -> void:
+func _solid(at: Vector2, dimensions: Vector2, one_way := false) -> StaticBody2D:
 	var body := StaticBody2D.new()
 	body.position = at
 	var collision := CollisionShape2D.new()
@@ -382,6 +388,7 @@ func _solid(at: Vector2, dimensions: Vector2, one_way := false) -> void:
 	collision.one_way_collision = one_way
 	body.add_child(collision)
 	add_child(body)
+	return body
 
 
 func _bind_keys(action: StringName, keys: Array[int]) -> void:
