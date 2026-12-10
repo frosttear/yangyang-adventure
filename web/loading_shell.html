@@ -28,6 +28,19 @@
 		#status-percent { font-variant-numeric: tabular-nums; }
 		#status-progress { width: 100%; height: 10px; margin-top: 8px; accent-color: #805734; }
 		#status-notice { margin: 8px 0 0; overflow-wrap: anywhere; }
+		#rotate-prompt {
+			position: fixed; inset: 0; z-index: 2; box-sizing: border-box;
+			display: grid; place-items: center; padding: 24px;
+			color: #fff3dc; background: #2c211aea; text-align: center;
+		}
+		#rotate-prompt[hidden] { display: none; }
+		#rotate-heading { margin: 0 0 12px; font-size: 25px; }
+		#rotate-prompt p { margin: 0; line-height: 1.65; }
+		#rotate-fullscreen {
+			margin-top: 20px; min-height: 46px; padding: 8px 20px;
+			border: 1px solid #bc916a; border-radius: 9px; background: #fff3dc;
+			color: #3f2b20; font: inherit;
+		}
 	</style>
 	$GODOT_HEAD_INCLUDE
 </head>
@@ -45,6 +58,13 @@
 			<noscript>请启用 JavaScript 后刷新页面。</noscript>
 		</div>
 	</div>
+	<div id="rotate-prompt" role="dialog" aria-modal="true" aria-labelledby="rotate-heading" hidden>
+		<div>
+			<h1 id="rotate-heading">请横过手机游玩</h1>
+			<p>转回横屏后，游戏会自动继续。</p>
+			<button id="rotate-fullscreen" type="button" hidden>尝试全屏横屏</button>
+		</div>
+	</div>
 	<script src="$GODOT_URL"></script>
 	<script>
 		(() => {
@@ -53,6 +73,60 @@
 			for (const name of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'dragstart']) {
 				document.addEventListener(name, preventGesture, { passive: false });
 			}
+			const canvas = document.querySelector('#canvas');
+			const rotatePrompt = document.querySelector('#rotate-prompt');
+			const fullscreenButton = document.querySelector('#rotate-fullscreen');
+			const portrait = matchMedia('(orientation: portrait)');
+			const coarsePointer = matchMedia('(any-pointer: coarse)');
+			const hasTouch = () => navigator.maxTouchPoints > 0 || coarsePointer.matches;
+			const canLock = () => hasTouch() && !!document.fullscreenEnabled &&
+				typeof screen.orientation?.lock === 'function';
+			window.yangyangPortraitBlocked = false;
+
+			function syncOrientation() {
+				const blocked = hasTouch() && portrait.matches;
+				if (blocked === window.yangyangPortraitBlocked) return;
+				window.yangyangPortraitBlocked = blocked;
+				rotatePrompt.hidden = !blocked;
+				fullscreenButton.hidden = !canLock();
+				if (blocked) {
+					canvas.blur();
+					if (!fullscreenButton.hidden) fullscreenButton.focus();
+				} else {
+					canvas.focus();
+				}
+				window.yangyangOrientationChanged?.(blocked);
+			}
+
+			let locking = false;
+			window.yangyangTryLandscape = async () => {
+				if (!canLock() || locking) return;
+				locking = true;
+				const enteredFullscreen = !document.fullscreenElement;
+				try {
+					if (enteredFullscreen) await document.documentElement.requestFullscreen();
+					await screen.orientation.lock('landscape');
+				} catch {
+					if (enteredFullscreen && document.fullscreenElement) {
+						await document.exitFullscreen().catch(() => {});
+					}
+					fullscreenButton.hidden = true;
+				} finally {
+					locking = false;
+				}
+			};
+
+			fullscreenButton.addEventListener('click', window.yangyangTryLandscape);
+			portrait.addEventListener('change', syncOrientation);
+			coarsePointer.addEventListener('change', syncOrientation);
+			document.addEventListener('keydown', event => {
+				if (window.yangyangPortraitBlocked && event.target !== fullscreenButton) {
+					event.preventDefault();
+					event.stopImmediatePropagation();
+				}
+			}, true);
+			syncOrientation();
+
 			const status = document.querySelector('#status');
 			const label = document.querySelector('#status-label');
 			const progress = document.querySelector('#status-progress');

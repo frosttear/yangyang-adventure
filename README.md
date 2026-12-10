@@ -45,7 +45,7 @@ cp web/loading.webp build/web/
 python3 -m http.server 8000 --directory build/web
 ```
 
-浏览器打开 `http://localhost:8000`，点击游戏画面后使用键盘。界面字体随游戏打包，新增中文文案时需更新字形子集。
+浏览器打开 `http://localhost:8000`，点击游戏画面后使用键盘。触屏设备横屏游玩，转回竖屏时会暂停并显示转屏提示。界面字体随游戏打包，新增中文文案时需更新字形子集。
 
 ### EdgeOne Pages
 

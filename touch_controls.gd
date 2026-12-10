@@ -17,6 +17,10 @@ var movement_offset := 0.0
 var action_fingers: Dictionary[int, int] = {}
 
 
+func _ready() -> void:
+	add_to_group(&"web_touch_input")
+
+
 static func device_has_touch() -> bool:
 	if DisplayServer.is_touchscreen_available():
 		return true

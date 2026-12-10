@@ -48,6 +48,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _start_game() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.yangyangTryLandscape?.()")
 	get_window().content_scale_size = Vector2i(1280, 548)
 	get_tree().change_scene_to_file(STREET)
 
