@@ -31,6 +31,7 @@ const RING_SPOT := Vector2(1038, 470)
 const MARKET_STAIRS := Vector2(1165, 470)
 const MARKET_STAIRS_FOOT := Vector2(1165, 471)
 const PANDA := Vector2(333, 471)
+const ENDING_TREAT := Vector2(375, 471)
 const RABBIT := Vector2(553, 471)
 const STREET_BLUE_WINDOW := Vector2(776, 471)
 const STREET_LOOKOUT := Vector2(798, 367)
@@ -90,6 +91,7 @@ var roof_light: Polygon2D
 var street_lantern: Node2D
 var lantern_guest: Sprite2D
 var lantern_guest_pending := false
+var ending_treat: Sprite2D
 var evening_tint := CanvasModulate.new()
 var street_service_door := Node2D.new()
 var courtyard_service_door := Node2D.new()
@@ -232,6 +234,8 @@ func interact_hint() -> String:
 				return "进入阁楼"
 			if delivery >= Delivery.WINDOW_FOUND and _near(MARKET_ARCH, 32):
 				return "穿过拱门"
+			if night == Night.FINISHED and _near(ENDING_TREAT, 21):
+				return "吃点心"
 			if bell_rung and _near(PANDA, 66):
 				return "和熊猫说话"
 			if rabbit_ready and _near(RABBIT, 55):
@@ -332,6 +336,8 @@ func interact() -> bool:
 				town._say(town.Speaker.PANDA, "第一盘点心留给敲铃的朋友。今天是你呀，羊羊！")
 		"和兔子说话":
 			_talk_to_rabbit()
+		"吃点心":
+			town.show_market_ending()
 		"抬头找蓝窗":
 			delivery = Delivery.VIEW_BLOCKED
 			town.journal.update_task(LETTER, "换个高处，看清蓝窗边的木牌")
@@ -526,7 +532,8 @@ func _light_market(animate_guest: bool) -> void:
 
 func _finish_lantern_chapter() -> void:
 	night = Night.FINISHED
-	town.journal.complete_task(LANTERN, "点亮巷口，和街坊一起吃点心")
+	ending_treat.show()
+	town.journal.complete_task(LANTERN, "巷口亮了，去吃熊猫留的点心")
 
 
 func _welcome_lantern_guest() -> void:
@@ -935,6 +942,8 @@ func _build_street() -> void:
 	_sprite("panda.png", Vector2(303, 349), 98, opening_decor)
 	_sprite("counter.png", Vector2(259, 405), 150, opening_decor)
 	_sprite("pastries.png", Vector2(306, 414), 42, opening_decor)
+	ending_treat = _sprite("pastries.png", Vector2(358, 414), 32, opening_decor)
+	ending_treat.hide()
 	var left := MARKET_STAIRS_FOOT + Vector2(-16, 0)
 	var right := MARKET_STAIRS_FOOT + Vector2(16, 0)
 	var rise := Vector2(0, -210)

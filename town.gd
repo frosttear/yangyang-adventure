@@ -386,16 +386,27 @@ func _build_hud() -> void:
 
 
 func _show_opening() -> void:
-	cat.set_physics_process(false)
-	journal.set_process_unhandled_key_input(false)
-	hud_layer.hide()
-	opening_layer = CanvasLayer.new()
-	opening_layer.layer = 5
-	add_child(opening_layer)
-	var shade := ColorRect.new()
-	shade.color = Color("#241913aa")
-	opening_layer.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_show_story_text(
+		"石板集市开张前",
+		"羊羊住在一座红瓦小镇。每逢集市日，街坊们就到石板街上摆摊，等屋顶的开张铃一响，再掀开摊布。\n\n今天离开张还有一会儿。羊羊刚走到街口，就看见仔仔在街边东张西望。",
+		"走进小镇",
+		_close_opening
+	)
+
+
+func show_market_ending() -> void:
+	dialogue_timer.stop()
+	dialogue_panel.hide()
+	_show_story_text(
+		"石板集市的第一个傍晚",
+		"这一天从仔仔丢了围巾开始。羊羊帮仔仔找回围巾，又在枫叶和小鼠的帮助下解开铃绳。铃声一响，熊猫掀开了点心摊的布。\n\n兔子托羊羊送的信，让蓝窗后的小熊赶上了集市。羊羊打开小门、铺好木板，小熊终于把一车苹果推过排水沟。\n\n天黑前，羊羊给巷口挂了一盏灯。小鼠循着灯光走进来时，熊猫还留着那盘答应过的点心。羊羊和伙伴们围坐在一起，看着石板街上的灯一盏盏亮起来。",
+		"看结局图",
+		_show_market_ending_illustration
+	)
+
+
+func _show_story_text(title: String, body: String, button_label: String, action: Callable) -> void:
+	var shade := _open_story_layer()
 	var center := CenterContainer.new()
 	shade.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -405,24 +416,82 @@ func _show_opening() -> void:
 	page.add_theme_constant_override("separation", 16)
 	panel.add_child(page)
 	var heading := Label.new()
-	heading.text = "石板集市开张前"
+	heading.text = title
 	heading.add_theme_font_size_override("font_size", 31)
 	heading.add_theme_color_override("font_color", INK)
 	page.add_child(heading)
 	var story := Label.new()
-	story.text = "羊羊住在一座红瓦小镇。每逢集市日，街坊们就到石板街上摆摊，等屋顶的开张铃一响，再掀开摊布。\n\n今天离开张还有一会儿。羊羊刚走到街口，就看见仔仔在街边东张西望。"
+	story.text = body
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story.add_theme_font_size_override("font_size", 22)
 	story.add_theme_color_override("font_color", INK)
 	page.add_child(story)
-	var proceed := Button.new()
-	proceed.text = "走进小镇"
-	proceed.custom_minimum_size = Vector2(170, 55)
+	var proceed := _story_button(button_label, action)
 	proceed.size_flags_horizontal = Control.SIZE_SHRINK_END
-	proceed.add_theme_font_size_override("font_size", 21)
-	proceed.pressed.connect(_close_opening)
 	page.add_child(proceed)
 	proceed.grab_focus()
+
+
+func _show_market_ending_illustration() -> void:
+	var shade := _open_story_layer()
+	shade.color = Color("#241913")
+	var illustration := TextureRect.new()
+	illustration.texture = preload("res://assets/chapter/market-ending.webp")
+	illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.add_child(illustration)
+	illustration.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var footer := HBoxContainer.new()
+	shade.add_child(footer)
+	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	footer.offset_left = 24
+	footer.offset_right = -24
+	footer.offset_top = -76
+	footer.offset_bottom = -21
+	var resume := _story_button("回到集市", _close_opening)
+	footer.add_child(resume)
+	resume.grab_focus()
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(spacer)
+	var continuation := Label.new()
+	continuation.text = "未完待续"
+	continuation.theme = hud_theme
+	continuation.add_theme_font_size_override("font_size", 32)
+	continuation.add_theme_color_override("font_color", Color("#fff3db"))
+	continuation.add_theme_color_override("font_outline_color", Color("#38251c"))
+	continuation.add_theme_constant_override("outline_size", 10)
+	continuation.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	footer.add_child(continuation)
+
+
+func _open_story_layer() -> ColorRect:
+	if opening_layer:
+		opening_layer.hide()
+		opening_layer.queue_free()
+	cat.set_physics_process(false)
+	journal.set_process_unhandled_key_input(false)
+	touch_controls.reset_input()
+	hud_layer.hide()
+	opening_layer = CanvasLayer.new()
+	opening_layer.layer = 5
+	add_child(opening_layer)
+	var shade := ColorRect.new()
+	shade.color = Color("#241913aa")
+	opening_layer.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return shade
+
+
+func _story_button(label: String, action: Callable) -> Button:
+	var proceed := Button.new()
+	proceed.text = label
+	proceed.theme = hud_theme
+	proceed.custom_minimum_size = Vector2(170, 55)
+	proceed.add_theme_font_size_override("font_size", 21)
+	proceed.pressed.connect(action)
+	return proceed
 
 
 func _close_opening() -> void:
