@@ -3,11 +3,14 @@ extends Node2D
 enum Room { STREET, ATTIC, ROOF, BLUE_WINDOW_ROOF }
 enum Delivery { WAITING, INVITED, WINDOW_FOUND, DELIVERED }
 
+const ChapterSave := preload("res://chapter_save.gd")
 const MAIN := &"market_bell"
 const CLIP := &"rope_clip"
 const HATCH := &"rope_hatch"
 const LETTER := &"blue_window_letter"
 const DELIVERY_TITLE := "送到蓝窗的信"
+const CLIP_COMPLETE := "木夹拨开了，绳圈已经松开"
+const HATCH_COMPLETE := "小鼠从挡板后推出了绳头"
 const INVITATION := preload("res://assets/chapter/delivery/invitation.png")
 const BLUE_WINDOW_CLOSED := preload("res://assets/chapter/delivery/blue-window-closed.png")
 const ATTIC_X := 1500.0
@@ -22,10 +25,11 @@ const RING_SPOT := Vector2(1038, 470)
 const MARKET_STAIRS := Vector2(1165, 470)
 const PANDA := Vector2(429, 471)
 const RABBIT := Vector2(553, 471)
-const STREET_BLUE_WINDOW := Vector2(1150, 471)
+const STREET_BLUE_WINDOW := Vector2(776, 471)
 const BLUE_ROOF_ENTRANCE := Vector2(1244, 470)
 const BLUE_ROOF_RETURN := Vector2(193, 485)
 const BEAR_WINDOW := Vector2(1004, 395)
+const BLUE_ROOF_WALL_X := 1020.0
 const BROWN := Color("#6d4831")
 
 var town: Node2D
@@ -73,6 +77,36 @@ func begin() -> void:
 	started = true
 	street_door.show()
 	town.journal.add_task(MAIN, "屋顶集市开张啦", "从雨棚旁的窗户进阁楼")
+
+
+func restore_market(letter_delivered: bool) -> void:
+	met_maple = true
+	opened_window = true
+	window_sprite.texture = preload("res://assets/chapter/window_open.png")
+	roof_visited = true
+	clip_free = true
+	clip.hide()
+	hatch_free = true
+	hatch.texture = preload("res://assets/chapter/hatch_open.png")
+	hatch.offset = Vector2(-69, -156)
+	mouse.position.y -= 23.0
+	mouse.frame = mouse.sprite_frames.get_frame_count(&"peek") - 1
+	_add_rope_tasks()
+	town.journal.complete_task(CLIP, CLIP_COMPLETE)
+	town.journal.complete_task(HATCH, HATCH_COMPLETE)
+	_show_released_ring()
+	_lower_ring(1.0)
+	ring.rotation = 0.0
+	ring_ready = true
+	_open_market()
+	_finish_market()
+	if letter_delivered:
+		town.journal.add_task(LETTER, DELIVERY_TITLE, "")
+		blue_roof_sign.show()
+		_finish_delivery()
+		_enter(Room.BLUE_WINDOW_ROOF, BEAR_WINDOW)
+	else:
+		_enter(Room.STREET, Vector2(570, 471))
 
 
 func heading() -> String:
@@ -151,17 +185,15 @@ func interact() -> bool:
 			if not roof_visited:
 				roof_visited = true
 				town.journal.update_task(MAIN, "解开屋顶上卡住铃绳的两处地方")
-				town.journal.add_task(CLIP, "晾衣架上的绳圈", "跳上木桥，拨掉夹住绳圈的木夹")
-				town.journal.add_task(HATCH, "格栅里的绳头", "贴着地面钻过格栅，掀开木挡板")
+				_add_rope_tasks()
 		"回到阁楼":
 			_enter(Room.ATTIC, Vector2(1100, 367))
 		"回到集市":
 			_enter(Room.STREET, Vector2(570, 471))
 		"和熊猫说话":
 			if not finished:
-				finished = true
-				town.journal.complete_task(MAIN, "敲响了开张铃，屋顶集市开张了")
-				delivery_decor.show()
+				_finish_market()
+				ChapterSave.save_checkpoint(ChapterSave.Checkpoint.MARKET_OPENED)
 			town._say(town.Speaker.PANDA, "第一盘点心留给敲铃的朋友。今天是你呀，羊羊！")
 		"和兔子说话":
 			_talk_to_rabbit()
@@ -178,6 +210,17 @@ func interact() -> bool:
 			_talk_to_bear()
 		_: return false
 	return true
+
+
+func _add_rope_tasks() -> void:
+	town.journal.add_task(CLIP, "晾衣架上的绳圈", "跳上木桥，拨掉夹住绳圈的木夹")
+	town.journal.add_task(HATCH, "格栅里的绳头", "贴着地面钻过格栅，掀开木挡板")
+
+
+func _finish_market() -> void:
+	finished = true
+	town.journal.complete_task(MAIN, "敲响了开张铃，屋顶集市开张了")
+	delivery_decor.show()
 
 
 func _talk_to_rabbit() -> void:
@@ -198,14 +241,19 @@ func _talk_to_bear() -> void:
 	if delivery == Delivery.DELIVERED:
 		town._say(town.Speaker.BEAR, "等小门打开，我就把这篮苹果带去集市。")
 		return
-	delivery = Delivery.DELIVERED
-	blue_window.texture = preload("res://assets/chapter/delivery/blue-window-open.png")
+	_finish_delivery()
+	ChapterSave.save_checkpoint(ChapterSave.Checkpoint.LETTER_DELIVERED)
 	bear.texture = preload("res://assets/chapter/delivery/bear-receiving.png")
-	bear.show()
 	get_tree().create_timer(2.0, false).timeout.connect(func() -> void:
 		bear.texture = preload("res://assets/chapter/delivery/bear-idle.png"))
-	town.journal.complete_task(LETTER, "已把集市邀请函交给蓝窗后的小熊")
 	town._say(town.Speaker.BEAR, "苹果都装好啦。你听，楼下的小门只能推开一条缝，连苹果都过不去。")
+
+
+func _finish_delivery() -> void:
+	delivery = Delivery.DELIVERED
+	blue_window.texture = preload("res://assets/chapter/delivery/blue-window-open.png")
+	bear.show()
+	town.journal.complete_task(LETTER, "已把集市邀请函交给蓝窗后的小熊")
 
 
 func swat() -> bool:
@@ -225,7 +273,7 @@ func swat() -> bool:
 			rope.offset.x = -rope.texture.get_width() / 2.0
 			rope.rotation = -0.09
 			create_tween().tween_property(rope, "rotation", 0.0, 0.65).set_trans(Tween.TRANS_SINE)
-			town.journal.complete_task(CLIP, "木夹拨开了，绳圈已经松开")
+			town.journal.complete_task(CLIP, CLIP_COMPLETE)
 			_check_rope()
 		"掀开挡板":
 			hatch_free = true
@@ -234,7 +282,7 @@ func swat() -> bool:
 			mouse.position.y -= 23.0
 			mouse.play(&"peek")
 			town._say(town.Speaker.MOUSE, "我抓到绳头了！两边都松开，拉环就能垂下去啦。")
-			town.journal.complete_task(HATCH, "小鼠从挡板后推出了绳头")
+			town.journal.complete_task(HATCH, HATCH_COMPLETE)
 			_check_rope()
 		"拨动拉环":
 			_ring_bell()
@@ -296,16 +344,20 @@ func _make_ring_ready() -> void:
 
 
 func _ring_bell() -> void:
-	bell_rung = true
+	_open_market()
 	town.journal.update_task(MAIN, "集市开张了！回街面找熊猫")
-	opening_decor.show()
-	market_stairs.show()
 	bell_audio.stream = _bell_sound()
 	bell_audio.play()
 	var swing := create_tween()
 	for angle in [0.19, -0.16, 0.10, -0.06, 0.0]:
 		swing.tween_property(bell, "rotation", angle, 0.18).set_trans(Tween.TRANS_SINE)
 	town._say(town.Speaker.YANGYANG, "响啦！从右边的木梯回集市看看吧。")
+
+
+func _open_market() -> void:
+	bell_rung = true
+	opening_decor.show()
+	market_stairs.show()
 
 
 func _enter(target: Room, spawn: Vector2) -> void:
@@ -523,7 +575,8 @@ func _build_delivery() -> void:
 	add_child(delivery_decor)
 	var rabbit := _sprite("delivery/rabbit-idle.png", RABBIT, 60, delivery_decor)
 	rabbit.position += Vector2(-30, -rabbit.texture.get_height() * rabbit.scale.y)
-	_sprite("delivery/blue-window-closed.png", Vector2(1050, 77), 191, delivery_decor)
+	var distant_window := _sprite("delivery/blue-window-closed.png", Vector2(749, 103), 56, delivery_decor)
+	distant_window.modulate = Color("#e2d4bf")
 	delivery_decor.hide()
 
 	blue_roof_sign = town._panel(self, Vector2(ROOF_X + 1136, 408), Color("#fff4dd"))
@@ -537,24 +590,28 @@ func _build_delivery() -> void:
 	var roof_background := _sprite("delivery/roof.jpg", Vector2(x, 0), 1280)
 	roof_background.scale.y = 548.0 / roof_background.texture.get_height()
 	_room_floor(x, BLUE_ROOF_RETURN.y)
+	town._solid(Vector2(x + (BLUE_ROOF_WALL_X + 1280.0) / 2.0, 274), Vector2(1280.0 - BLUE_ROOF_WALL_X, 548))
+
+	# Follow the painted sill's downward angle while keeping the jambs upright.
+	var casement := Node2D.new()
+	casement.transform = Transform2D(Vector2(1, 0.17), Vector2.DOWN, Vector2(x + 1017, 246))
+	add_child(casement)
 	var window_interior := Polygon2D.new()
-	# Fit the casement to the opening already painted in the right-hand wall.
-	window_interior.position = Vector2(x + 1032, 292)
 	window_interior.polygon = PackedVector2Array([
-		Vector2(0, 0), Vector2(78, 0), Vector2(78, 94), Vector2(0, 94),
+		Vector2(22, 34), Vector2(85, 34), Vector2(85, 108), Vector2(22, 108),
 	])
 	window_interior.color = Color("#524036")
-	add_child(window_interior)
-	bear = _sprite("delivery/bear-idle.png", Vector2(x + 1032, 313), 61)
+	casement.add_child(window_interior)
+	bear = _sprite("delivery/bear-idle.png", Vector2(22, 48), 49, casement)
 	bear.hide()
-	_sprite("delivery/apple-basket.png", Vector2(x + 1081, 355), 25)
-	blue_window = _sprite("delivery/blue-window-closed.png", Vector2(x + 1006, 251), 137)
-	blue_window.scale.y = 157.0 / blue_window.texture.get_height()
-	var walkway := _sprite("delivery/wooden-platform.png", Vector2(x + 491, 394), 545)
+	_sprite("delivery/apple-basket.png", Vector2(63, 82), 20, casement)
+	blue_window = _sprite("delivery/blue-window-closed.png", Vector2.ZERO, 112, casement)
+	blue_window.scale.y = 128.0 / blue_window.texture.get_height()
+	var walkway := _sprite("delivery/wooden-platform.png", Vector2(x + 491, 394), 529)
 	walkway.scale.y = 0.51
 	town._platform(Vector2(x + 534, 456), x + 569)
 	town._platform(Vector2(x + 591, 430), x + 628)
-	town._platform(Vector2(x + 666, BEAR_WINDOW.y), x + 1032)
+	town._platform(Vector2(x + 666, BEAR_WINDOW.y), x + BLUE_ROOF_WALL_X)
 
 	town.portraits[town.Speaker.RABBIT] = town._portrait(rabbit.texture, Rect2(35, 90, 178, 178))
 	town.portraits[town.Speaker.BEAR] = town._portrait(bear.texture, Rect2(105, 0, 212, 212))

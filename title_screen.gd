@@ -1,8 +1,9 @@
 extends Control
 
 const Logo := preload("res://title_logo.gd")
+const ChapterSave := preload("res://chapter_save.gd")
 const FONT := preload("res://assets/town-ui.otf")
-const STREET := "res://town.tscn"
+const STREET := preload("res://town.tscn")
 
 
 func _ready() -> void:
@@ -20,9 +21,22 @@ func _ready() -> void:
 	logo.size = Vector2(516, 144)
 	add_child(logo)
 
+	var checkpoint := ChapterSave.load_checkpoint()
+	var start := _menu_button("新的开始", 291)
+	start.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
+	var resume := _menu_button("加载存档", 382)
+	resume.disabled = checkpoint == ChapterSave.Checkpoint.NONE
+	resume.pressed.connect(_start_game.bind(checkpoint))
+	if resume.disabled:
+		start.grab_focus()
+	else:
+		resume.grab_focus()
+
+
+func _menu_button(label: String, y: float) -> Button:
 	var start := Button.new()
-	start.text = "开始游戏"
-	start.position = Vector2(119, 291)
+	start.text = label
+	start.position = Vector2(119, y)
 	start.size = Vector2(255, 76)
 	start.add_theme_font_override("font", FONT)
 	start.add_theme_font_size_override("font_size", 31)
@@ -33,25 +47,22 @@ func _ready() -> void:
 	start.add_theme_stylebox_override("normal", _button_style(Color("#fff0ce")))
 	start.add_theme_stylebox_override("hover", _button_style(Color("#ffe1a2")))
 	start.add_theme_stylebox_override("pressed", _button_style(Color("#edbe85")))
+	start.add_theme_stylebox_override("disabled", _button_style(Color("#e9d6b7")))
 	var focus := _button_style(Color("#ffffff00"))
 	focus.draw_center = false
 	focus.border_color = Color("#965a3a")
 	start.add_theme_stylebox_override("focus", focus)
-	start.pressed.connect(_start_game)
 	add_child(start)
+	return start
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_accept") and not event.is_echo():
-		get_viewport().set_input_as_handled()
-		_start_game()
-
-
-func _start_game() -> void:
+func _start_game(checkpoint: ChapterSave.Checkpoint) -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.yangyangTryLandscape?.()")
 	get_window().content_scale_size = Vector2i(1280, 548)
-	get_tree().change_scene_to_file(STREET)
+	var street := STREET.instantiate()
+	street.checkpoint = checkpoint
+	get_tree().change_scene_to_node(street)
 
 
 func _button_style(color: Color) -> StyleBoxFlat:

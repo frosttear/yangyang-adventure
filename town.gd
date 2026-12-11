@@ -4,7 +4,9 @@ const Cat := preload("res://cat.gd")
 const TouchControls := preload("res://touch_controls.gd")
 const TaskJournal := preload("res://task_journal.gd")
 const MarketChapter := preload("res://market_chapter.gd")
+const ChapterSave := preload("res://chapter_save.gd")
 const SCARF_TASK := &"zaizai_scarf"
+const SCARF_COMPLETE := "已把围巾还给仔仔"
 const GROUND_Y := 471.0
 const SCARF_ON_AWNING := Vector2(1088, 305)
 const SCARF_ON_STREET := Vector2(1138, GROUND_Y)
@@ -23,6 +25,7 @@ var dog := AnimatedSprite2D.new()
 var scarf := Sprite2D.new()
 var dog_scarf := Node2D.new()
 var scarf_state := ScarfState.HUNG
+var checkpoint := ChapterSave.Checkpoint.NONE
 var met_dog := false
 var objective: Label
 var hint: Label
@@ -98,7 +101,22 @@ func _ready() -> void:
 	dialogue_timer.one_shot = true
 	dialogue_timer.timeout.connect(func() -> void: dialogue_panel.hide())
 	add_child(dialogue_timer)
+	if checkpoint != ChapterSave.Checkpoint.NONE:
+		_restore_checkpoint()
 	_update_hud()
+
+
+func _restore_checkpoint() -> void:
+	met_dog = true
+	scarf_state = ScarfState.RETURNED
+	scarf.hide()
+	dog_scarf.show()
+	journal.complete_task(SCARF_TASK, SCARF_COMPLETE)
+	chapter.begin()
+	if checkpoint == ChapterSave.Checkpoint.PROLOGUE:
+		cat.position = Vector2(320, GROUND_Y)
+	else:
+		chapter.restore_market(checkpoint == ChapterSave.Checkpoint.LETTER_DELIVERED)
 
 
 func _physics_process(_delta: float) -> void:
@@ -163,10 +181,11 @@ func _talk_to_dog() -> void:
 			_say(Speaker.ZAIZAI, "下来啦！看看它落在哪块石板上了。")
 		ScarfState.CARRIED:
 			scarf_state = ScarfState.RETURNED
-			journal.complete_task(SCARF_TASK, "已把围巾还给仔仔")
+			journal.complete_task(SCARF_TASK, SCARF_COMPLETE)
 			dog.stop()
 			dog.play(&"receive")
 			chapter.begin()
+			ChapterSave.save_checkpoint(ChapterSave.Checkpoint.PROLOGUE)
 			_say(Speaker.ZAIZAI, "找回来啦！谢谢你，羊羊。怎么还没响开张铃？从雨棚旁的窗户上去看看吧。")
 		ScarfState.RETURNED:
 			if chapter.bell_rung:
