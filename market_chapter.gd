@@ -15,7 +15,9 @@ const INVITATION := preload("res://assets/chapter/delivery/invitation.png")
 const BLUE_WINDOW_CLOSED := preload("res://assets/chapter/delivery/blue-window-closed.png")
 const ATTIC_X := 1500.0
 const ROOF_X := 3000.0
-const BLUE_ROOF_X := 4500.0
+const ROOF_JOIN_X := ROOF_X + 1280.0
+const BLUE_ROOF_CROP := 245.0
+const BLUE_ROOF_X := ROOF_JOIN_X - BLUE_ROOF_CROP
 const STREET_WINDOW := Vector2(1100, 310)
 const MAPLE := Vector2(676, 486)
 const WINDOW := Vector2(1143, 367)
@@ -26,8 +28,6 @@ const MARKET_STAIRS := Vector2(1165, 470)
 const PANDA := Vector2(429, 471)
 const RABBIT := Vector2(553, 471)
 const STREET_BLUE_WINDOW := Vector2(776, 471)
-const BLUE_ROOF_ENTRANCE := Vector2(1244, 470)
-const BLUE_ROOF_RETURN := Vector2(193, 485)
 const BEAR_WINDOW := Vector2(1004, 395)
 const BLUE_ROOF_WALL_X := 1020.0
 const BROWN := Color("#6d4831")
@@ -46,6 +46,8 @@ var finished := false
 var delivery := Delivery.WAITING
 var delivery_decor := Node2D.new()
 var blue_roof_sign: PanelContainer
+var roof_gate: StaticBody2D
+var roof_crossing: Sprite2D
 var bear: Sprite2D
 var blue_window: Sprite2D
 var window_sprite: Sprite2D
@@ -102,11 +104,26 @@ func restore_market(letter_delivered: bool) -> void:
 	_finish_market()
 	if letter_delivered:
 		town.journal.add_task(LETTER, DELIVERY_TITLE, "")
-		blue_roof_sign.show()
+		_open_roof_crossing()
 		_finish_delivery()
 		_enter(Room.BLUE_WINDOW_ROOF, BEAR_WINDOW)
 	else:
 		_enter(Room.STREET, Vector2(570, 471))
+
+
+func update_rooftop_view() -> void:
+	if delivery < Delivery.WINDOW_FOUND or room not in [Room.ROOF, Room.BLUE_WINDOW_ROOF]:
+		return
+	var cat_x: float = town.cat.position.x
+	room = Room.BLUE_WINDOW_ROOF if cat_x >= ROOF_JOIN_X else Room.ROOF
+	var view_x := clampf(cat_x - 880.0, ROOF_X, BLUE_ROOF_X)
+	get_viewport().canvas_transform = Transform2D(0.0, Vector2(-view_x, 0))
+
+
+func _open_roof_crossing() -> void:
+	roof_gate.get_child(0).set_deferred("disabled", true)
+	roof_crossing.show()
+	blue_roof_sign.show()
 
 
 func heading() -> String:
@@ -153,13 +170,9 @@ func interact_hint() -> String:
 		Room.ROOF:
 			if _near(Vector2(190, 470), 84):
 				return "回到阁楼"
-			if delivery >= Delivery.WINDOW_FOUND and _near(BLUE_ROOF_ENTRANCE, 31):
-				return "前往蓝窗屋顶"
 			if bell_rung and _near(MARKET_STAIRS, 55):
 				return "回到集市"
 		Room.BLUE_WINDOW_ROOF:
-			if _near(BLUE_ROOF_RETURN, 60):
-				return "回到晾衣架屋顶"
 			if _near(BEAR_WINDOW, 54):
 				return "把信交给小熊" if delivery == Delivery.WINDOW_FOUND else "和小熊说话"
 	return ""
@@ -199,13 +212,9 @@ func interact() -> bool:
 			_talk_to_rabbit()
 		"比对月亮图案":
 			delivery = Delivery.WINDOW_FOUND
-			blue_roof_sign.show()
+			_open_roof_crossing()
 			town.journal.update_task(LETTER, "经阁楼上屋顶，沿屋顶右侧去蓝窗")
 			town._say(town.Speaker.YANGYANG, "蓝窗旁的木牌也缺了一角。就是这扇窗！", INVITATION)
-		"前往蓝窗屋顶":
-			_enter(Room.BLUE_WINDOW_ROOF, Vector2(259, BLUE_ROOF_RETURN.y))
-		"回到晾衣架屋顶":
-			_enter(Room.ROOF, Vector2(1192, 470))
 		"把信交给小熊", "和小熊说话":
 			_talk_to_bear()
 		_: return false
@@ -442,7 +451,10 @@ func _build_attic() -> void:
 func _build_roof() -> void:
 	var x := ROOF_X
 	_sprite("rooftop.jpg", Vector2(x, 0), 1280)
-	_room_floor(x, 470)
+	# The east boundary opens into the next roof when the blue window is found.
+	town._solid(Vector2(x + 640, 501), Vector2(1280, 62))
+	town._solid(Vector2(x + 5, 274), Vector2(28, 548))
+	roof_gate = town._solid(Vector2(x + 1275, 274), Vector2(28, 548))
 	_sprite("bridge.png", Vector2(x + 302, 363), 254)
 	town._platform(Vector2(x + 335, 405), x + 535)
 	_sprite("rack.png", Vector2(x + 453, 319), 153)
@@ -587,26 +599,38 @@ func _build_delivery() -> void:
 	blue_roof_sign.hide()
 
 	var x := BLUE_ROOF_X
-	var roof_background := _sprite("delivery/roof.jpg", Vector2(x, 0), 1280)
+	var roof_background := _sprite("delivery/roof.jpg", Vector2(ROOF_JOIN_X, 0), 1280)
+	roof_background.region_enabled = true
+	roof_background.region_rect = Rect2(BLUE_ROOF_CROP, 0, 1280 - BLUE_ROOF_CROP, roof_background.texture.get_height())
 	roof_background.scale.y = 548.0 / roof_background.texture.get_height()
-	_room_floor(x, BLUE_ROOF_RETURN.y)
+	var extension_width := 1280.0 - BLUE_ROOF_CROP
+	town._solid(Vector2(ROOF_JOIN_X + extension_width / 2.0, 501), Vector2(extension_width, 62))
 	town._solid(Vector2(x + (BLUE_ROOF_WALL_X + 1280.0) / 2.0, 274), Vector2(1280.0 - BLUE_ROOF_WALL_X, 548))
+
+	roof_crossing = _sprite("delivery/wooden-platform.png", Vector2(ROOF_JOIN_X - 64, 468), 545)
+	roof_crossing.region_enabled = true
+	roof_crossing.region_rect = Rect2(185, 6, 300, 43)
+	roof_crossing.scale = Vector2(0.58, 0.54)
+	roof_crossing.hide()
 
 	# Follow the painted sill's downward angle while keeping the jambs upright.
 	var casement := Node2D.new()
-	casement.transform = Transform2D(Vector2(1, 0.17), Vector2.DOWN, Vector2(x + 1017, 246))
+	casement.transform = Transform2D(Vector2(1, 0.15), Vector2.DOWN, Vector2(x + 1027, 282))
 	add_child(casement)
 	var window_interior := Polygon2D.new()
 	window_interior.polygon = PackedVector2Array([
-		Vector2(22, 34), Vector2(85, 34), Vector2(85, 108), Vector2(22, 108),
+		Vector2(17, 3), Vector2(72, 3), Vector2(72, 90), Vector2(17, 90),
 	])
 	window_interior.color = Color("#524036")
 	casement.add_child(window_interior)
-	bear = _sprite("delivery/bear-idle.png", Vector2(22, 48), 49, casement)
+	bear = _sprite("delivery/bear-idle.png", Vector2(16, 27), 45, casement)
 	bear.hide()
-	_sprite("delivery/apple-basket.png", Vector2(63, 82), 20, casement)
-	blue_window = _sprite("delivery/blue-window-closed.png", Vector2.ZERO, 112, casement)
-	blue_window.scale.y = 128.0 / blue_window.texture.get_height()
+	_sprite("delivery/apple-basket.png", Vector2(54, 62), 19, casement)
+	blue_window = _sprite("delivery/blue-window-closed.png", Vector2.ZERO, 96, casement)
+	# The background already includes the tile awning.
+	blue_window.region_enabled = true
+	blue_window.region_rect = Rect2(0, 70, 460, 265)
+	blue_window.scale.y = 100.0 / blue_window.region_rect.size.y
 	var walkway := _sprite("delivery/wooden-platform.png", Vector2(x + 491, 394), 529)
 	walkway.scale.y = 0.51
 	town._platform(Vector2(x + 534, 456), x + 569)

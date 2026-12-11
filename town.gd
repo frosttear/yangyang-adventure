@@ -124,6 +124,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	chapter.update_rooftop_view()
 	_update_hud()
 
 
