@@ -25,7 +25,7 @@ const RABBIT := Vector2(553, 471)
 const STREET_BLUE_WINDOW := Vector2(1150, 471)
 const BLUE_ROOF_ENTRANCE := Vector2(1244, 470)
 const BLUE_ROOF_RETURN := Vector2(193, 485)
-const BEAR_WINDOW := Vector2(977, 310)
+const BEAR_WINDOW := Vector2(1004, 395)
 const BROWN := Color("#6d4831")
 
 var town: Node2D
@@ -538,20 +538,23 @@ func _build_delivery() -> void:
 	roof_background.scale.y = 548.0 / roof_background.texture.get_height()
 	_room_floor(x, BLUE_ROOF_RETURN.y)
 	var window_interior := Polygon2D.new()
-	window_interior.position = Vector2(x + 1005, 220)
+	# Fit the casement to the opening already painted in the right-hand wall.
+	window_interior.position = Vector2(x + 1032, 292)
 	window_interior.polygon = PackedVector2Array([
-		Vector2(0, 0), Vector2(117, 0), Vector2(117, 79), Vector2(0, 79),
+		Vector2(0, 0), Vector2(78, 0), Vector2(78, 94), Vector2(0, 94),
 	])
 	window_interior.color = Color("#524036")
 	add_child(window_interior)
-	bear = _sprite("delivery/bear-idle.png", Vector2(x + 1011, 228), 73)
+	bear = _sprite("delivery/bear-idle.png", Vector2(x + 1032, 313), 61)
 	bear.hide()
-	_sprite("delivery/apple-basket.png", Vector2(x + 1073, 270), 34)
-	blue_window = _sprite("delivery/blue-window-closed.png", Vector2(x + 968, 185), 183)
-	_sprite("delivery/wooden-platform.png", Vector2(x + 478, 309), 545)
-	town._platform(Vector2(x + 521, 431), x + 556)
-	town._platform(Vector2(x + 578, 380), x + 615)
-	town._platform(Vector2(x + 653, BEAR_WINDOW.y), x + 1019)
+	_sprite("delivery/apple-basket.png", Vector2(x + 1081, 355), 25)
+	blue_window = _sprite("delivery/blue-window-closed.png", Vector2(x + 1006, 251), 137)
+	blue_window.scale.y = 157.0 / blue_window.texture.get_height()
+	var walkway := _sprite("delivery/wooden-platform.png", Vector2(x + 491, 394), 545)
+	walkway.scale.y = 0.51
+	town._platform(Vector2(x + 534, 456), x + 569)
+	town._platform(Vector2(x + 591, 430), x + 628)
+	town._platform(Vector2(x + 666, BEAR_WINDOW.y), x + 1032)
 
 	town.portraits[town.Speaker.RABBIT] = town._portrait(rabbit.texture, Rect2(35, 90, 178, 178))
 	town.portraits[town.Speaker.BEAR] = town._portrait(bear.texture, Rect2(105, 0, 212, 212))
