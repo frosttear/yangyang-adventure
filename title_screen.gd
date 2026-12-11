@@ -62,6 +62,7 @@ func _start_game(checkpoint: ChapterSave.Checkpoint) -> void:
 	get_window().content_scale_size = Vector2i(1280, 548)
 	var street := STREET.instantiate()
 	street.checkpoint = checkpoint
+	street.show_opening = checkpoint == ChapterSave.Checkpoint.NONE
 	get_tree().change_scene_to_node(street)
 
 

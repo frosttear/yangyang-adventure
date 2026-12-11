@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hx8avte357ry"
-path="res://.godot/imported/roof.jpg-f8df34ffed3b4a83f1bb84ecc3cf9742.ctex"
+uid="uid://cd1ruoewhp225"
+path="res://.godot/imported/courtyard.jpg-d7e110f0ff7ca9b25adfc025130453b5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/chapter/delivery/roof.jpg"
-dest_files=["res://.godot/imported/roof.jpg-f8df34ffed3b4a83f1bb84ecc3cf9742.ctex"]
+source_file="res://assets/chapter/delivery/courtyard.jpg"
+dest_files=["res://.godot/imported/courtyard.jpg-d7e110f0ff7ca9b25adfc025130453b5.ctex"]
 
 [params]
 

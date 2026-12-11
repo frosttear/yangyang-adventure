@@ -26,6 +26,9 @@ var scarf := Sprite2D.new()
 var dog_scarf := Node2D.new()
 var scarf_state := ScarfState.HUNG
 var checkpoint := ChapterSave.Checkpoint.NONE
+var show_opening := false
+var opening_layer: CanvasLayer
+var hud_layer: CanvasLayer
 var met_dog := false
 var objective: Label
 var hint: Label
@@ -103,6 +106,8 @@ func _ready() -> void:
 	add_child(dialogue_timer)
 	if checkpoint != ChapterSave.Checkpoint.NONE:
 		_restore_checkpoint()
+	elif show_opening:
+		_show_opening()
 	_update_hud()
 
 
@@ -135,6 +140,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _interact() -> void:
+	if opening_layer:
+		return
 	if chapter.interact():
 		return
 	if _can_pick_up():
@@ -296,6 +303,7 @@ func _say(speaker: Speaker, line: String, item: Texture2D = null) -> void:
 func _build_hud() -> void:
 	hud_theme.default_font = UI_FONT
 	var hud := CanvasLayer.new()
+	hud_layer = hud
 	add_child(hud)
 	var panel := _panel(hud, Vector2(18, 15), Color("#fff4dd"))
 	var column := VBoxContainer.new()
@@ -364,6 +372,54 @@ func _build_hud() -> void:
 	journal.visibility_toggled.connect(_on_journal_toggled)
 	if TouchControls.device_has_touch():
 		_enable_touch_controls()
+
+
+func _show_opening() -> void:
+	cat.set_physics_process(false)
+	journal.set_process_unhandled_key_input(false)
+	hud_layer.hide()
+	opening_layer = CanvasLayer.new()
+	opening_layer.layer = 5
+	add_child(opening_layer)
+	var shade := ColorRect.new()
+	shade.color = Color("#241913aa")
+	opening_layer.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	shade.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := _panel(center, Vector2.ZERO, Color("#fff4dd"))
+	var page := VBoxContainer.new()
+	page.custom_minimum_size.x = 675
+	page.add_theme_constant_override("separation", 16)
+	panel.add_child(page)
+	var heading := Label.new()
+	heading.text = "石板集市开张前"
+	heading.add_theme_font_size_override("font_size", 31)
+	heading.add_theme_color_override("font_color", INK)
+	page.add_child(heading)
+	var story := Label.new()
+	story.text = "羊羊住在一座红瓦小镇。每逢集市日，街坊们就到石板街上摆摊，等屋顶的开张铃一响，再掀开摊布。\n\n今天离开张还有一会儿。羊羊刚走到街口，就看见仔仔在街边东张西望。"
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story.add_theme_font_size_override("font_size", 22)
+	story.add_theme_color_override("font_color", INK)
+	page.add_child(story)
+	var proceed := Button.new()
+	proceed.text = "走进小镇"
+	proceed.custom_minimum_size = Vector2(170, 55)
+	proceed.size_flags_horizontal = Control.SIZE_SHRINK_END
+	proceed.add_theme_font_size_override("font_size", 21)
+	proceed.pressed.connect(_close_opening)
+	page.add_child(proceed)
+	proceed.grab_focus()
+
+
+func _close_opening() -> void:
+	opening_layer.queue_free()
+	opening_layer = null
+	hud_layer.show()
+	journal.set_process_unhandled_key_input(true)
+	cat.set_physics_process(true)
 
 
 func _enable_touch_controls() -> void:

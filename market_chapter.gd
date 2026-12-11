@@ -23,11 +23,13 @@ const CLIP_SPOT := Vector2(514, 405)
 const HATCH_SPOT := Vector2(823, 470)
 const RING_SPOT := Vector2(1038, 470)
 const MARKET_STAIRS := Vector2(1165, 470)
+const MARKET_STAIRS_FOOT := Vector2(1165, 471)
 const PANDA := Vector2(429, 471)
 const RABBIT := Vector2(553, 471)
 const STREET_BLUE_WINDOW := Vector2(776, 471)
 const MARKET_ARCH := Vector2(438, 471)
 const BACK_LANE_DOOR := Vector2(193, 470)
+const RESET_LEVER := Vector2(264, 470)
 const BEAR_WINDOW := Vector2(1004, 395)
 const BLUE_ROOF_WALL_X := 1020.0
 const PRESSURE_PLATE_X := 350.0
@@ -35,7 +37,9 @@ const CRATE_START_X := 470.0
 const CRATE_STEP := 60.0
 const CRATE_TOP := 416.0
 const GATE_LATCH := Vector2(384, CRATE_TOP)
-const DELIVERY_GATE_X := 641.0
+const DELIVERY_GATE_X := 893.0
+const DELIVERY_GATE_WIDTH := 86.0
+const DELIVERY_GATE_LIFT := 160.0
 const BROWN := Color("#6d4831")
 
 var town: Node2D
@@ -51,13 +55,18 @@ var bell_rung := false
 var finished := false
 var delivery := Delivery.WAITING
 var delivery_decor := Node2D.new()
+var rabbit: Sprite2D
+var rabbit_ready := false
 var back_lane_sign: PanelContainer
 var bear: Sprite2D
 var blue_window: Sprite2D
 var delivery_crate: StaticBody2D
 var crate_moving := false
+var crate_slide: Tween
 var pressure_plate: Line2D
 var latch_bar: Line2D
+var reset_lever_bar: Line2D
+var reset_sign: PanelContainer
 var delivery_gate: StaticBody2D
 var gate_slats: Node2D
 var gate_open := false
@@ -89,7 +98,7 @@ func _ready() -> void:
 func begin() -> void:
 	started = true
 	street_door.show()
-	town.journal.add_task(MAIN, "屋顶集市开张啦", "从雨棚旁的窗户进阁楼")
+	town.journal.add_task(MAIN, "石板集市开张啦", "从雨棚旁的窗户进阁楼")
 
 
 func restore_market(letter_delivered: bool) -> void:
@@ -112,7 +121,7 @@ func restore_market(letter_delivered: bool) -> void:
 	ring.rotation = 0.0
 	ring_ready = true
 	_open_market()
-	_finish_market()
+	_finish_market(false)
 	if letter_delivered:
 		town.journal.add_task(LETTER, DELIVERY_TITLE, "")
 		back_lane_sign.show()
@@ -129,8 +138,8 @@ func heading() -> String:
 	match room:
 		Room.ATTIC: return "枫叶的阁楼"
 		Room.ROOF: return "晾衣架屋顶"
-		Room.BLUE_WINDOW_ROOF: return "蓝窗屋顶"
-		_: return "屋顶集市"
+		Room.BLUE_WINDOW_ROOF: return "蓝窗后院"
+		_: return "石板集市"
 
 
 func swat_hint() -> String:
@@ -162,7 +171,7 @@ func interact_hint() -> String:
 				return "穿过拱门"
 			if bell_rung and _near(PANDA, 100):
 				return "和熊猫说话"
-			if finished and _near(RABBIT, 55):
+			if rabbit_ready and _near(RABBIT, 55):
 				return "和兔子说话"
 			if delivery == Delivery.INVITED and _near(STREET_BLUE_WINDOW, 77):
 				return "比对月亮图案"
@@ -179,9 +188,11 @@ func interact_hint() -> String:
 			if bell_rung and _near(MARKET_STAIRS, 55):
 				return "回到集市"
 		Room.BLUE_WINDOW_ROOF:
-			if _near(BACK_LANE_DOOR, 58):
+			if not gate_open and not crate_moving and _near(RESET_LEVER, 34):
+				return "重置木箱"
+			if _near(BACK_LANE_DOOR, 42):
 				return "回到集市"
-			if not gate_open and _near(Vector2(DELIVERY_GATE_X, 470), 42):
+			if not gate_open and _near(Vector2(DELIVERY_GATE_X, 470), 65):
 				return "查看挡门"
 			if gate_open and _near(BEAR_WINDOW, 54):
 				return "把信交给小熊" if delivery == Delivery.WINDOW_FOUND else "和小熊说话"
@@ -212,11 +223,14 @@ func interact() -> bool:
 		"回到阁楼":
 			_enter(Room.ATTIC, Vector2(1100, 367))
 		"回到集市":
-			var street_spawn := Vector2(480, 471) if room == Room.BLUE_WINDOW_ROOF else Vector2(570, 471)
+			var from_roof := room == Room.ROOF
+			var street_spawn := MARKET_STAIRS_FOOT if from_roof else Vector2(480, 471)
 			_enter(Room.STREET, street_spawn)
+			if from_roof and not finished:
+				town.journal.update_task(MAIN, "沿石板街往左走，到点心摊找熊猫")
 		"和熊猫说话":
 			if not finished:
-				_finish_market()
+				_finish_market(true)
 				ChapterSave.save_checkpoint(ChapterSave.Checkpoint.MARKET_OPENED)
 			town._say(town.Speaker.PANDA, "第一盘点心留给敲铃的朋友。今天是你呀，羊羊！")
 		"和兔子说话":
@@ -227,9 +241,12 @@ func interact() -> bool:
 			town.journal.update_task(LETTER, "穿过集市拱门，去里面的蓝窗")
 			town._say(town.Speaker.YANGYANG, "就是那扇蓝窗！从集市的拱门进去，就能到里面那排房子。", INVITATION)
 		"穿过拱门":
-			_enter(Room.BLUE_WINDOW_ROOF, Vector2(260, BACK_LANE_DOOR.y))
 			if not gate_open:
-				town.journal.update_task(LETTER, "看看木箱、铜踏板和挡门的横闩")
+				_reset_delivery_crate()
+			_enter(Room.BLUE_WINDOW_ROOF, Vector2(242, BACK_LANE_DOOR.y))
+		"重置木箱":
+			_reset_delivery_crate()
+			town._say(town.Speaker.YANGYANG, "木箱回到起点了，可以再试一次。")
 		"查看挡门":
 			town._say(town.Speaker.YANGYANG, "铜线从踏板连到横闩。踏板得一直压着，我才拨得动它。")
 		"把信交给小熊", "和小熊说话":
@@ -243,10 +260,29 @@ func _add_rope_tasks() -> void:
 	town.journal.add_task(HATCH, "格栅里的绳头", "贴着地面钻过格栅，掀开木挡板")
 
 
-func _finish_market() -> void:
+func _finish_market(animate_rabbit: bool) -> void:
 	finished = true
-	town.journal.complete_task(MAIN, "敲响了开张铃，屋顶集市开张了")
+	town.journal.complete_task(MAIN, "敲响了开张铃，石板集市开张了")
 	delivery_decor.show()
+	rabbit.show()
+	if not animate_rabbit:
+		rabbit_ready = true
+		return
+
+	var destination := rabbit.position
+	rabbit.position = destination + Vector2(-111, -13)
+	rabbit.flip_h = true
+	rabbit.modulate.a = 0.0
+	var arrival := create_tween()
+	arrival.tween_property(rabbit, "modulate:a", 1.0, 0.18)
+	var origin := rabbit.position
+	arrival.tween_method(func(progress: float) -> void:
+		rabbit.position = origin.lerp(destination, progress)
+		rabbit.position.y -= absf(sin(progress * PI * 3.0)) * 11.0
+	, 0.0, 1.0, 1.15)
+	arrival.tween_callback(func() -> void:
+		rabbit.flip_h = false
+		rabbit_ready = true)
 
 
 func _talk_to_rabbit() -> void:
@@ -335,15 +371,24 @@ func _push_delivery_crate() -> void:
 	var direction := -1.0 if town.cat.sprite.flip_h else 1.0
 	crate_moving = true
 	_update_pressure_plate()
-	var slide := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	slide.tween_property(delivery_crate, "position:x", delivery_crate.position.x + direction * CRATE_STEP, 0.19)
-	slide.tween_callback(func() -> void:
+	crate_slide = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	crate_slide.tween_property(delivery_crate, "position:x", delivery_crate.position.x + direction * CRATE_STEP, 0.19)
+	crate_slide.tween_callback(func() -> void:
 		crate_moving = false
 		_update_pressure_plate()
 		if _plate_pressed():
 			town.journal.update_task(LETTER, "踩上木箱，拨开亮起的横闩")
 		else:
 			town.journal.update_task(LETTER, "让木箱压住铜踏板"))
+
+
+func _reset_delivery_crate() -> void:
+	if crate_slide and crate_slide.is_running():
+		crate_slide.kill()
+	crate_moving = false
+	delivery_crate.position.x = BLUE_ROOF_X + CRATE_START_X
+	_update_pressure_plate()
+	town.journal.update_task(LETTER, "看看木箱、铜踏板和挡门的横闩")
 
 
 func _plate_pressed() -> bool:
@@ -359,14 +404,16 @@ func _update_pressure_plate() -> void:
 
 func _unlock_delivery_gate(animate: bool) -> void:
 	gate_open = true
+	reset_lever_bar.rotation = 0.4
+	reset_sign.hide()
 	latch_bar.rotation = -0.75
 	if not animate:
-		gate_slats.position.y = -148
+		gate_slats.position.y = -DELIVERY_GATE_LIFT
 		delivery_gate.get_child(0).set_deferred("disabled", true)
 		return
 	town.journal.update_task(LETTER, "挡门打开了，去蓝窗交信")
 	var lift := create_tween()
-	lift.tween_property(gate_slats, "position:y", -148.0, 0.46).set_trans(Tween.TRANS_SINE)
+	lift.tween_property(gate_slats, "position:y", -DELIVERY_GATE_LIFT, 0.46).set_trans(Tween.TRANS_SINE)
 	lift.tween_callback(func() -> void: delivery_gate.get_child(0).set_deferred("disabled", true))
 
 
@@ -569,9 +616,9 @@ func _build_market_stairs() -> void:
 	var descent := Vector2(-12, 99)
 	for step in 6:
 		var offset := descent * (0.15 + step * 0.155)
-		_stair_wood(left + offset, right + offset, 8.0)
-	_stair_wood(left, left + descent, 9.0)
-	_stair_wood(right, right + descent, 9.0)
+		_stair_wood(market_stairs, left + offset, right + offset, 8.0)
+	_stair_wood(market_stairs, left, left + descent, 9.0)
+	_stair_wood(market_stairs, right, right + descent, 9.0)
 
 	var sign: PanelContainer = town._panel(market_stairs, Vector2(-108, -105), Color("#fff4dd"))
 	var label := Label.new()
@@ -581,13 +628,13 @@ func _build_market_stairs() -> void:
 	market_stairs.hide()
 
 
-func _stair_wood(from: Vector2, to: Vector2, width: float) -> void:
+func _stair_wood(parent: Node2D, from: Vector2, to: Vector2, width: float) -> void:
 	var plank := Line2D.new()
 	plank.points = PackedVector2Array([from, to])
 	plank.width = width
 	plank.default_color = Color("#513522")
 	plank.antialiased = true
-	market_stairs.add_child(plank)
+	parent.add_child(plank)
 	var face := Line2D.new()
 	face.points = plank.points
 	face.width = width - 3.0
@@ -646,6 +693,14 @@ func _build_street() -> void:
 	_sprite("panda.png", Vector2(404, 344), 109, opening_decor)
 	_sprite("counter.png", Vector2(350, 396), 202, opening_decor)
 	_sprite("pastries.png", Vector2(398, 408), 48, opening_decor)
+	var left := MARKET_STAIRS_FOOT + Vector2(-16, 0)
+	var right := MARKET_STAIRS_FOOT + Vector2(16, 0)
+	var rise := Vector2(0, -210)
+	for rung in 10:
+		var offset := rise * (0.07 + rung * 0.10)
+		_stair_wood(opening_decor, left + offset, right + offset, 7.0)
+	_stair_wood(opening_decor, left, left + rise, 9.0)
+	_stair_wood(opening_decor, right, right + rise, 9.0)
 	opening_decor.hide()
 	town.portraits[town.Speaker.PANDA] = town._portrait(
 		preload("res://assets/chapter/panda.png"), Rect2(74, 0, 258, 258))
@@ -653,28 +708,28 @@ func _build_street() -> void:
 
 func _build_delivery() -> void:
 	add_child(delivery_decor)
-	var rabbit := _sprite("delivery/rabbit-idle.png", RABBIT, 60, delivery_decor)
+	rabbit = _sprite("delivery/rabbit-idle.png", RABBIT, 60, delivery_decor)
 	rabbit.position += Vector2(-30, -rabbit.texture.get_height() * rabbit.scale.y)
+	rabbit.hide()
 	var distant_window := _sprite("delivery/blue-window-closed.png", Vector2(749, 103), 56, delivery_decor)
 	distant_window.modulate = Color("#e2d4bf")
 	delivery_decor.hide()
 
 	back_lane_sign = town._panel(self, Vector2(373, 305), Color("#fff4dd"))
 	var sign := Label.new()
-	sign.text = "蓝窗屋顶 ↑"
+	sign.text = "蓝窗后院 ↑"
 	sign.add_theme_color_override("font_color", BROWN)
 	back_lane_sign.add_child(sign)
 	back_lane_sign.hide()
 
 	var x := BLUE_ROOF_X
-	var roof_background := _sprite("delivery/roof.jpg", Vector2(x, 0), 1280)
-	roof_background.scale.y = 548.0 / roof_background.texture.get_height()
+	_sprite("delivery/courtyard.jpg", Vector2(x, 0), 1280)
 	_room_floor(x, BACK_LANE_DOOR.y)
 	town._solid(Vector2(x + (BLUE_ROOF_WALL_X + 1280.0) / 2.0, 274), Vector2(1280.0 - BLUE_ROOF_WALL_X, 548))
 
 	# Follow the painted sill's downward angle while keeping the jambs upright.
 	var casement := Node2D.new()
-	casement.transform = Transform2D(Vector2(1, 0.15), Vector2.DOWN, Vector2(x + 1027, 282))
+	casement.transform = Transform2D(Vector2(1, 0.15), Vector2.DOWN, Vector2(x + 1027, 253))
 	add_child(casement)
 	var window_interior := Polygon2D.new()
 	window_interior.polygon = PackedVector2Array([
@@ -690,11 +745,11 @@ func _build_delivery() -> void:
 	blue_window.region_enabled = true
 	blue_window.region_rect = Rect2(0, 70, 460, 265)
 	blue_window.scale.y = 100.0 / blue_window.region_rect.size.y
-	var walkway := _sprite("delivery/wooden-platform.png", Vector2(x + 491, 394), 529)
-	walkway.scale.y = 0.51
-	town._platform(Vector2(x + 534, 456), x + 569)
-	town._platform(Vector2(x + 591, 430), x + 628)
-	town._platform(Vector2(x + 666, BEAR_WINDOW.y), x + BLUE_ROOF_WALL_X)
+	var walkway := _sprite("delivery/wooden-platform.png", Vector2(x + 779, 394), 251)
+	walkway.scale.y = 0.43
+	town._platform(Vector2(x + 799, 447), x + 813)
+	town._platform(Vector2(x + 825, 425), x + 842)
+	town._platform(Vector2(x + 861, BEAR_WINDOW.y), x + BLUE_ROOF_WALL_X)
 	_build_delivery_gate()
 
 	town.portraits[town.Speaker.RABBIT] = town._portrait(rabbit.texture, Rect2(35, 90, 178, 178))
@@ -709,28 +764,37 @@ func _build_delivery_gate() -> void:
 	var brass := Color("#a8783d")
 	_mechanism_line(mechanism, [
 		Vector2(318, 465), Vector2(305, 465), Vector2(305, 399), Vector2(384, 399),
-		Vector2(384, 413), Vector2(384, 399), Vector2(400, 380), Vector2(621, 380),
+		Vector2(384, 413), Vector2(384, 399), Vector2(400, 380), Vector2(829, 380),
 	], 3, brass)
 	_mechanism_line(mechanism, [Vector2(312, 471), Vector2(388, 471)], 9, wood)
 	pressure_plate = _mechanism_line(mechanism, [Vector2(312, 0), Vector2(388, 0)], 8, brass)
 	_mechanism_line(mechanism, [Vector2(384, 397), Vector2(384, 470)], 15, wood)
 	latch_bar = _mechanism_line(mechanism, [Vector2(-4, 0), Vector2(20, 0)], 7, brass)
 	latch_bar.position = Vector2(381, 414)
+	_mechanism_line(mechanism, [Vector2(264, 423), Vector2(264, 470)], 13, wood)
+	reset_lever_bar = _mechanism_line(mechanism, [Vector2(-3, 0), Vector2(17, -12)], 8, Color("#975744"))
+	reset_lever_bar.position = Vector2(264, 427)
+	reset_sign = town._panel(mechanism, Vector2(224, 365), Color("#fff4dd"))
+	var reset_label := Label.new()
+	reset_label.text = "重置木箱"
+	reset_label.add_theme_color_override("font_color", BROWN)
+	reset_sign.add_child(reset_label)
 	_build_mechanism_crate()
 	_update_pressure_plate()
 
-	delivery_gate = town._solid(Vector2(BLUE_ROOF_X + DELIVERY_GATE_X, 386), Vector2(24, 168))
-	for side in [-1, 1]:
-		var post_x: float = DELIVERY_GATE_X + side * 22.0
-		_mechanism_line(mechanism, [Vector2(post_x, 135), Vector2(post_x, 470)], 10, wood)
-	_mechanism_line(mechanism, [Vector2(613, 135), Vector2(669, 135)], 13, wood)
+	delivery_gate = town._solid(Vector2(BLUE_ROOF_X + DELIVERY_GATE_X, 370), Vector2(DELIVERY_GATE_WIDTH, 200))
+	var opening := Control.new()
+	opening.position = Vector2(DELIVERY_GATE_X - DELIVERY_GATE_WIDTH / 2, 276)
+	opening.size = Vector2(DELIVERY_GATE_WIDTH, 149)
+	opening.clip_contents = true
+	opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mechanism.add_child(opening)
 	gate_slats = Node2D.new()
-	gate_slats.position.x = DELIVERY_GATE_X
-	mechanism.add_child(gate_slats)
-	for bar_x in [-12, 0, 12]:
-		_mechanism_line(gate_slats, [Vector2(bar_x, 302), Vector2(bar_x, 469)], 9, Color("#9c704a"))
-	for beam_y in [306, 355, 409, 465]:
-		_mechanism_line(gate_slats, [Vector2(-19, beam_y), Vector2(19, beam_y)], 8, wood)
+	opening.add_child(gate_slats)
+	for bar_x in [8, 25, 43, 61, 78]:
+		_mechanism_line(gate_slats, [Vector2(bar_x, 0), Vector2(bar_x, 149)], 9, Color("#9c704a"))
+	for beam_y in [6, 77, 143]:
+		_mechanism_line(gate_slats, [Vector2(3, beam_y), Vector2(83, beam_y)], 8, wood)
 
 
 func _build_mechanism_crate() -> void:
