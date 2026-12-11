@@ -2,12 +2,15 @@ extends Node2D
 
 enum Room { STREET, ATTIC, ROOF, BLUE_WINDOW_ROOF }
 enum Delivery { WAITING, INVITED, WINDOW_FOUND, DELIVERED }
+enum Apples { WAITING, DOOR_OPEN, AT_MARKET, FINISHED }
 
 const ChapterSave := preload("res://chapter_save.gd")
 const MAIN := &"market_bell"
 const CLIP := &"rope_clip"
 const HATCH := &"rope_hatch"
 const LETTER := &"blue_window_letter"
+const APPLES := &"market_apples"
+const APPLES_TITLE := "苹果从哪边来"
 const DELIVERY_TITLE := "送到蓝窗的信"
 const CLIP_COMPLETE := "木夹拨开了，绳圈已经松开"
 const HATCH_COMPLETE := "小鼠从挡板后推出了绳头"
@@ -30,6 +33,9 @@ const STREET_BLUE_WINDOW := Vector2(776, 471)
 const MARKET_ARCH := Vector2(438, 471)
 const BACK_LANE_DOOR := Vector2(193, 470)
 const BEAR_WINDOW := Vector2(994, 252)
+const SERVICE_BOLT := Vector2(986, 326)
+const COURTYARD_SERVICE_DOOR := Vector2(994, 470)
+const STREET_SERVICE_DOOR := Vector2(1220, 471)
 const BLUE_ROOF_WALL_X := 1020.0
 const PRESSURE_PLATE_X := 350.0
 const CRATE_START_X := 470.0
@@ -59,6 +65,13 @@ var rabbit: Sprite2D
 var rabbit_ready := false
 var back_lane_sign: PanelContainer
 var bear: Sprite2D
+var window_apples: Sprite2D
+var apples := Apples.WAITING
+var street_service_door := Node2D.new()
+var courtyard_service_door := Node2D.new()
+var closed_service_doors: Array[Node2D] = []
+var service_bolt: Line2D
+var apple_stall := Node2D.new()
 var blue_window: Sprite2D
 var delivery_crate: StaticBody2D
 var crate_moving := false
@@ -100,7 +113,7 @@ func begin() -> void:
 	town.journal.add_task(MAIN, "石板集市开张啦", "从雨棚跳上阁楼窗台")
 
 
-func restore_market(letter_delivered: bool) -> void:
+func restore_market(checkpoint: ChapterSave.Checkpoint) -> void:
 	met_maple = true
 	opened_window = true
 	window_sprite.texture = preload("res://assets/chapter/window_open.png")
@@ -121,14 +134,20 @@ func restore_market(letter_delivered: bool) -> void:
 	ring_ready = true
 	_open_market()
 	_finish_market(false)
-	if letter_delivered:
+	if checkpoint >= ChapterSave.Checkpoint.LETTER_DELIVERED:
 		town.journal.add_task(LETTER, DELIVERY_TITLE, "")
 		back_lane_sign.show()
 		delivery_crate.position.x = BLUE_ROOF_X + PRESSURE_PLATE_X
 		_update_pressure_plate()
 		_set_delivery_gate(true, false)
 		_finish_delivery()
-		_enter(Room.BLUE_WINDOW_ROOF, BEAR_WINDOW)
+		if checkpoint == ChapterSave.Checkpoint.APPLES_DELIVERED:
+			_open_service_door()
+			_bring_apples_to_market()
+			_finish_apples()
+			_enter(Room.STREET, PANDA + Vector2(58, 0))
+		else:
+			_enter(Room.BLUE_WINDOW_ROOF, BEAR_WINDOW)
 	else:
 		_enter(Room.STREET, Vector2(570, 471))
 
@@ -154,6 +173,8 @@ func swat_hint() -> String:
 			if ring_ready and not bell_rung and _near(RING_SPOT):
 				return "拨动拉环"
 		Room.BLUE_WINDOW_ROOF:
+			if delivery == Delivery.DELIVERED and apples == Apples.WAITING and _near(SERVICE_BOLT, 46):
+				return "拨开小门插销"
 			if delivery != Delivery.DELIVERED and not crate_moving and _can_push_crate():
 				return "推木箱"
 	return ""
@@ -172,6 +193,8 @@ func interact_hint() -> String:
 				return "和兔子说话"
 			if delivery == Delivery.INVITED and _near(STREET_BLUE_WINDOW, 77):
 				return "比对月亮图案"
+			if delivery == Delivery.DELIVERED and _near(STREET_SERVICE_DOOR, 38):
+				return "查看小门" if apples == Apples.WAITING else "从小门进后院"
 		Room.ATTIC:
 			if _near(Vector2(130, 486), 85):
 				return "回到街面"
@@ -189,7 +212,9 @@ func interact_hint() -> String:
 				return "回到集市"
 			if not gate_open and absf(_local_cat().x - DELIVERY_GATE_X) < 65:
 				return "查看挡门"
-			if gate_open and _near(BEAR_WINDOW, 54):
+			if delivery == Delivery.DELIVERED and _near(COURTYARD_SERVICE_DOOR, 47):
+				return "查看小门" if apples == Apples.WAITING else "从小门回集市"
+			if gate_open and apples < Apples.AT_MARKET and _near(BEAR_WINDOW, 54):
 				return "把信交给小熊" if delivery == Delivery.WINDOW_FOUND else "和小熊说话"
 	return ""
 
@@ -227,7 +252,14 @@ func interact() -> bool:
 			if not finished:
 				_finish_market(true)
 				ChapterSave.save_checkpoint(ChapterSave.Checkpoint.MARKET_OPENED)
-			town._say(town.Speaker.PANDA, "第一盘点心留给敲铃的朋友。今天是你呀，羊羊！")
+			if apples == Apples.AT_MARKET:
+				_finish_apples()
+				ChapterSave.save_checkpoint(ChapterSave.Checkpoint.APPLES_DELIVERED)
+				town._say(town.Speaker.PANDA, "苹果到啦！小熊说这是今年第一篮，要分给来赶集的街坊。")
+			elif apples == Apples.FINISHED:
+				town._say(town.Speaker.PANDA, "来吃苹果吧，羊羊。灯还没点，集市还有一会儿才散。")
+			else:
+				town._say(town.Speaker.PANDA, "第一盘点心留给敲铃的朋友。今天是你呀，羊羊！")
 		"和兔子说话":
 			_talk_to_rabbit()
 		"比对月亮图案":
@@ -244,6 +276,20 @@ func interact() -> bool:
 			town._say(town.Speaker.YANGYANG, "门升不起来。门框旁那根铜线是通到哪儿的？")
 		"把信交给小熊", "和小熊说话":
 			_talk_to_bear()
+		"查看小门":
+			if room == Room.STREET:
+				town._say(town.Speaker.YANGYANG, "门从里面闩住了。门缝里吹来的风有苹果味。")
+			else:
+				town._say(town.Speaker.YANGYANG, "门上的拉线绕到了楼梯上面。从窗台往下看看吧。")
+		"从小门进后院":
+			_enter(Room.BLUE_WINDOW_ROOF, COURTYARD_SERVICE_DOOR - Vector2(52, 0))
+		"从小门回集市":
+			var first_trip := apples == Apples.DOOR_OPEN
+			if first_trip:
+				_bring_apples_to_market()
+			_enter(Room.STREET, STREET_SERVICE_DOOR - Vector2(47, 0))
+			if first_trip:
+				town._say(town.Speaker.BEAR, "门开啦，我这就带苹果去摊前。")
 		_: return false
 	return true
 
@@ -309,6 +355,30 @@ func _finish_delivery() -> void:
 	blue_window.texture = preload("res://assets/chapter/delivery/blue-window-open.png")
 	bear.show()
 	town.journal.complete_task(LETTER, "已把集市邀请函交给蓝窗后的小熊")
+	town.journal.add_task(APPLES, APPLES_TITLE, "帮小熊打开楼下的小门")
+	street_service_door.show()
+	courtyard_service_door.show()
+
+
+func _open_service_door() -> void:
+	apples = Apples.DOOR_OPEN
+	for door in closed_service_doors:
+		door.hide()
+	service_bolt.rotation = -0.7
+	town.journal.update_task(APPLES, "从小门回集市")
+
+
+func _bring_apples_to_market() -> void:
+	apples = Apples.AT_MARKET
+	bear.hide()
+	window_apples.hide()
+	apple_stall.show()
+	town.journal.update_task(APPLES, "去点心摊找熊猫")
+
+
+func _finish_apples() -> void:
+	apples = Apples.FINISHED
+	town.journal.complete_task(APPLES, "打开小门，让小熊把苹果带到了集市")
 
 
 func swat() -> bool:
@@ -343,6 +413,9 @@ func swat() -> bool:
 			_ring_bell()
 		"推木箱":
 			_push_delivery_crate()
+		"拨开小门插销":
+			_open_service_door()
+			town._say(town.Speaker.YANGYANG, "听见楼下咔哒一声。小门开了！")
 		_: return false
 	return true
 
@@ -745,7 +818,7 @@ func _build_delivery() -> void:
 	casement.add_child(window_interior)
 	bear = _sprite("delivery/bear-idle.png", Vector2(16, 27), 45, casement)
 	bear.hide()
-	_sprite("delivery/apple-basket.png", Vector2(54, 62), 19, casement)
+	window_apples = _sprite("delivery/apple-basket.png", Vector2(54, 62), 19, casement)
 	blue_window = _sprite("delivery/blue-window-closed.png", Vector2.ZERO, 96, casement)
 	# The background already includes the tile awning.
 	blue_window.region_enabled = true
@@ -759,9 +832,49 @@ func _build_delivery() -> void:
 	_build_upper_landing(Vector2(916, 326))
 	_build_upper_landing(Vector2(954, BEAR_WINDOW.y))
 	_build_delivery_gate()
+	_build_service_shortcut()
 
 	town.portraits[town.Speaker.RABBIT] = town._portrait(rabbit.texture, Rect2(35, 90, 178, 178))
 	town.portraits[town.Speaker.BEAR] = town._portrait(bear.texture, Rect2(105, 0, 212, 212))
+
+
+func _build_service_shortcut() -> void:
+	_build_service_door(street_service_door, Vector2(1191, 373), 59)
+	_build_service_door(courtyard_service_door, Vector2(BLUE_ROOF_X + 1031, 383), 69)
+	var line_x := BLUE_ROOF_X + 1024
+	_mechanism_line(courtyard_service_door, [
+		Vector2(line_x + 18, 408), Vector2(line_x + 18, 306), Vector2(line_x, 306),
+	], 3, Color("#b18b58"))
+	service_bolt = _mechanism_line(courtyard_service_door, [Vector2(-5, 0), Vector2(13, 0)], 7, Color("#d6ab69"))
+	service_bolt.position = Vector2(line_x, 310)
+	add_child(apple_stall)
+	_sprite("delivery/bear-idle.png", Vector2(803, 384), 69, apple_stall)
+	_sprite("delivery/apple-basket.png", Vector2(824, 429), 48, apple_stall)
+	apple_stall.hide()
+
+
+func _build_service_door(art: Node2D, top_left: Vector2, width: float) -> void:
+	add_child(art)
+	var height := 470.0 - top_left.y
+	var opening := Polygon2D.new()
+	opening.position = top_left
+	opening.polygon = PackedVector2Array([
+		Vector2.ZERO, Vector2(width, 0), Vector2(width, height), Vector2(0, height),
+	])
+	opening.color = Color("#433227")
+	art.add_child(opening)
+	var boards := Node2D.new()
+	boards.position = top_left
+	art.add_child(boards)
+	closed_service_doors.append(boards)
+	for board in 5:
+		var stripe_width := width / 5.0
+		var board_x := (float(board) + 0.5) * stripe_width
+		_mechanism_line(boards, [Vector2(board_x, 5), Vector2(board_x, height - 2)], stripe_width - 1, Color("#9d7454"))
+	_mechanism_line(boards, [Vector2(4, 12), Vector2(width - 4, 12)], 6, Color("#72513d"))
+	_mechanism_line(boards, [Vector2(4, height - 15), Vector2(width - 4, height - 15)], 6, Color("#72513d"))
+	_mechanism_line(boards, [Vector2(width - 17, 44), Vector2(width - 8, 44)], 5, Color("#d1af75"))
+	art.hide()
 
 
 func _build_upper_landing(left: Vector2) -> void:

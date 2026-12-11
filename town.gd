@@ -121,7 +121,7 @@ func _restore_checkpoint() -> void:
 	if checkpoint == ChapterSave.Checkpoint.PROLOGUE:
 		cat.position = Vector2(320, GROUND_Y)
 	else:
-		chapter.restore_market(checkpoint == ChapterSave.Checkpoint.LETTER_DELIVERED)
+		chapter.restore_market(checkpoint)
 
 
 func _physics_process(_delta: float) -> void:
@@ -269,6 +269,8 @@ func _update_hud() -> void:
 	var task_id := MarketChapter.MAIN if chapter.started else SCARF_TASK
 	if journal.tasks.has(MarketChapter.LETTER):
 		task_id = MarketChapter.LETTER
+	if journal.tasks.has(MarketChapter.APPLES):
+		task_id = MarketChapter.APPLES
 	objective.text = "去点心摊旁找兔子" if chapter.finished and task_id == MarketChapter.MAIN else journal.tasks[task_id].progress
 
 	var prompt := chapter.swat_hint()

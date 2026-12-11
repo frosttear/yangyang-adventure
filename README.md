@@ -43,7 +43,7 @@
 mkdir -p build/web
 godot --headless --path . --editor --import --quit
 godot --headless --path . --export-release Web build/web/index.html
-cp web/loading.webp build/web/
+cp web/loading.webp web/favicon.svg build/web/
 python3 -m http.server 8000 --directory build/web
 ```
 
