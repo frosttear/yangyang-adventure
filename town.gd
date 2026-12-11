@@ -62,9 +62,16 @@ func _ready() -> void:
 	_bind_keys(&"swat", [KEY_F])
 
 	_picture(preload("res://assets/town.jpg"), Vector2.ZERO, 1280)
-	_solid(Vector2(640, GROUND_Y + 35), Vector2(1280, 70))
+	var east_street := Sprite2D.new()
+	east_street.texture = preload("res://assets/chapter/delivery/courtyard.jpg")
+	east_street.centered = false
+	east_street.position.x = 1280
+	east_street.region_enabled = true
+	east_street.region_rect = Rect2(660, 0, MarketChapter.STREET_WIDTH - 1280, 548)
+	add_child(east_street)
+	_solid(Vector2(MarketChapter.STREET_WIDTH / 2, GROUND_Y + 35), Vector2(MarketChapter.STREET_WIDTH, 70))
 	_solid(Vector2(5, 274), Vector2(28, 548))
-	_solid(Vector2(1275, 274), Vector2(28, 548))
+	_solid(Vector2(MarketChapter.STREET_WIDTH - 5, 274), Vector2(28, 548))
 
 	_picture(preload("res://assets/crate.png"), Vector2(590, 408), 117)
 	_platform(Vector2(599, 424), 699.0)
@@ -72,6 +79,10 @@ func _ready() -> void:
 	_platform(Vector2(739, 367), 872.0)
 	_picture(preload("res://assets/awning.png"), Vector2(890, 263), 224)
 	_platform(Vector2(946, AWNING_FLOOR_Y), 1098.0)
+	_picture(preload("res://assets/crate.png"), Vector2(1449, 412), 103)
+	_platform(Vector2(1457, 424), 1540.0)
+	_picture(preload("res://assets/sill.png"), Vector2(1536, 370), 136)
+	_platform(Vector2(1544, 377), 1662.0)
 
 	scarf.texture = preload("res://assets/scarf_hung.png")
 	scarf.position = SCARF_ON_AWNING
@@ -140,6 +151,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	chapter.update_street_camera()
 	_update_hud()
 
 
@@ -286,7 +298,7 @@ func _update_hud() -> void:
 		task_id = MarketChapter.LANTERN
 	objective.text = "去点心摊旁找兔子" if chapter.finished and task_id == MarketChapter.MAIN else journal.tasks[task_id].progress
 
-	var prompt := chapter.swat_hint()
+	var prompt := _swat_prompt()
 	var key := "F"
 	if prompt.is_empty():
 		prompt = chapter.interact_hint()
@@ -299,8 +311,6 @@ func _update_hud() -> void:
 		prompt = "归还围巾" if scarf_state == ScarfState.CARRIED else "和仔仔说话"
 		if not touch_controls.visible:
 			prompt = "E  " + prompt
-	elif scarf_state == ScarfState.HUNG and _can_reach_scarf():
-		prompt = "拨下围巾" if touch_controls.visible else "F  拨下围巾"
 	hint.text = prompt
 	hint_panel.visible = not prompt.is_empty()
 
@@ -561,11 +571,19 @@ func _close_opening() -> void:
 
 
 func _enable_touch_controls() -> void:
-	get_window().content_scale_size = Vector2i(1280, 710)
+	if not get_window().size_changed.is_connected(_layout_touch_controls):
+		get_window().size_changed.connect(_layout_touch_controls, CONNECT_DEFERRED)
+	_layout_touch_controls()
 	_place_save_notice(151)
 	controls_panel.hide()
 	touch_controls.show()
 	journal.use_touch_label()
+
+
+func _layout_touch_controls() -> void:
+	TouchControls.fit_touch_viewport(get_window(), 710)
+	hint_panel.position = Vector2(394, get_window().content_scale_size.y - 58)
+	touch_controls.queue_redraw()
 
 
 func _on_journal_toggled(open: bool) -> void:
@@ -582,15 +600,25 @@ func _on_touch_movement(direction: float, running: bool) -> void:
 
 
 func _on_touch_action(action: StringName) -> void:
+	if opening_layer:
+		return
 	match action:
 		&"jump":
 			cat.touch_jump_requested = true
-		&"swat":
-			cat.touch_swat_requested = true
 		&"drop":
 			cat.touch_drop_requested = true
-		&"interact":
-			_interact()
+		&"context":
+			if not _swat_prompt().is_empty():
+				cat.touch_swat_requested = true
+			else:
+				_interact()
+
+
+func _swat_prompt() -> String:
+	var prompt := chapter.swat_hint()
+	if prompt.is_empty() and scarf_state == ScarfState.HUNG and _can_reach_scarf():
+		return "拨下围巾"
+	return prompt
 
 
 func _portrait(texture: Texture2D, region: Rect2) -> AtlasTexture:

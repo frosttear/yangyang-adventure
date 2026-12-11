@@ -2,12 +2,16 @@ extends Control
 
 const Logo := preload("res://title_logo.gd")
 const ChapterSave := preload("res://chapter_save.gd")
+const TouchControls := preload("res://touch_controls.gd")
 const FONT := preload("res://assets/town-ui.otf")
 const STREET := preload("res://town.tscn")
 
 
 func _ready() -> void:
 	get_window().content_scale_size = Vector2i(1280, 720)
+	if TouchControls.device_has_touch():
+		_layout_touch_title()
+		get_window().size_changed.connect(_layout_touch_title, CONNECT_DEFERRED)
 	var art := TextureRect.new()
 	art.texture = preload("res://assets/title.webp")
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -60,13 +64,15 @@ func _menu_button(label: String, y: float) -> Button:
 
 
 func _start_game(checkpoint: ChapterSave.Checkpoint) -> void:
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("window.yangyangTryLandscape?.()")
 	get_window().content_scale_size = Vector2i(1280, 548)
 	var street := STREET.instantiate()
 	street.checkpoint = checkpoint
 	street.show_opening = checkpoint == ChapterSave.Checkpoint.NONE
 	get_tree().change_scene_to_node(street)
+
+
+func _layout_touch_title() -> void:
+	TouchControls.fit_touch_viewport(get_window(), 720)
 
 
 func _button_style(color: Color) -> StyleBoxFlat:

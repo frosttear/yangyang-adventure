@@ -5,22 +5,19 @@ signal movement_changed(direction: float, running: bool)
 signal action_requested(action: StringName)
 
 const FONT := preload("res://assets/town-ui.otf")
-const MOVE_AREA := Rect2(14, 560, 400, 138)
-const MOVE_HIT_AREA := Rect2(0, 548, 446, 162)
-const MOVE_CENTER := Vector2(214, 629)
-const ACTION_Y := 629.0
-const ACTION_RADIUS := 70.0
-const ACTION_HIT_RADIUS := 77.0
-const ACTIONS: Array[StringName] = [&"interact", &"swat", &"drop", &"jump"]
-const ACTION_LABELS := ["互动", "拨爪", "下跳", "跳跃"]
+const MOVE_HIT_AREA := Rect2(45, -160, 280, 133)
+const MOVE_CENTER := Vector2(181, -90)
+const MOVE_RADIUS := 63.0
+const DEAD_ZONE := 0.14
+const ACTION_Y := -89.0
+const ACTION_RADIUS := 62.0
+const ACTION_HIT_RADIUS := 68.0
+const ACTIONS: Array[StringName] = [&"speed", &"context", &"jump"]
 
 var movement_finger := -1
-var movement_offset := 0.0
+var movement_offset := Vector2.ZERO
+var running := false
 var action_fingers: Dictionary[int, int] = {}
-
-
-func _ready() -> void:
-	add_to_group(&"web_touch_input")
 
 
 static func device_has_touch() -> bool:
@@ -39,23 +36,23 @@ func _input(event: InputEvent) -> void:
 		if not visible:
 			return
 		if event.pressed and not event.canceled:
-			if movement_finger == -1 and MOVE_HIT_AREA.has_point(event.position):
+			if movement_finger == -1 and MOVE_HIT_AREA.has_point(_control_point(event.position)):
 				movement_finger = event.index
-				_update_movement(event.position.x)
+				_update_movement(_control_point(event.position))
 			else:
 				for i in ACTIONS.size():
-					if event.position.distance_to(_action_center(i)) <= ACTION_HIT_RADIUS:
+					if _control_point(event.position).distance_to(_action_center(i)) <= ACTION_HIT_RADIUS:
 						action_fingers[event.index] = i
-						action_requested.emit(ACTIONS[i])
+						_press_action(ACTIONS[i])
 						break
 		elif event.index == movement_finger:
 			movement_finger = -1
-			_update_movement(MOVE_CENTER.x)
+			_update_movement(MOVE_CENTER)
 		else:
 			action_fingers.erase(event.index)
 		queue_redraw()
 	elif event is InputEventScreenDrag and event.index == movement_finger:
-		_update_movement(event.position.x)
+		_update_movement(_control_point(event.position))
 
 
 func _notification(what: int) -> void:
@@ -66,41 +63,71 @@ func _notification(what: int) -> void:
 func reset_input() -> void:
 	movement_finger = -1
 	action_fingers.clear()
-	_update_movement(MOVE_CENTER.x)
+	_update_movement(MOVE_CENTER)
 
 
-func _update_movement(x: float) -> void:
-	movement_offset = clampf((x - MOVE_CENTER.x) / 151.0, -1.0, 1.0)
-	var direction := signf(movement_offset) if absf(movement_offset) > 0.13 else 0.0
-	movement_changed.emit(direction, absf(movement_offset) > 0.70)
+func _update_movement(point: Vector2) -> void:
+	movement_offset = ((point - MOVE_CENTER) / MOVE_RADIUS).limit_length()
+	_emit_movement()
 	queue_redraw()
 
 
+func _emit_movement() -> void:
+	var x := movement_offset.x
+	var strength := maxf(absf(x) - DEAD_ZONE, 0.0) / (1.0 - DEAD_ZONE)
+	movement_changed.emit(signf(x) * strength, running)
+
+
+func _press_action(action: StringName) -> void:
+	if action == &"speed":
+		running = not running
+		_emit_movement()
+	elif action == &"jump" and movement_offset.y >= 0.48 and absf(movement_offset.x) <= 0.62:
+		action_requested.emit(&"drop")
+	else:
+		action_requested.emit(action)
+
+
 func _action_center(index: int) -> Vector2:
-	return Vector2(704 + index * 163, ACTION_Y)
+	return Vector2(750 + index * 177, ACTION_Y)
+
+
+static func fit_touch_viewport(window: Window, portrait_height: int) -> void:
+	var size := window.size
+	var landscape := size.x > size.y and size.y > 0
+	var height := maxi(548, roundi(1280.0 * size.y / maxi(size.x, 1))) if landscape else portrait_height
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE if landscape else Window.CONTENT_SCALE_ASPECT_KEEP
+	window.content_scale_size = Vector2i(1280, height)
+
+
+func _control_point(point: Vector2) -> Vector2:
+	return point - Vector2(0, get_viewport_rect().size.y)
 
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 548, 1280, 162), Color("#352820"))
-	draw_line(Vector2(0, 548), Vector2(1280, 548), Color("#b99b78"), 2.0)
-	var rail := StyleBoxFlat.new()
-	rail.bg_color = Color("#594332")
-	rail.set_corner_radius_all(69)
-	rail.border_color = Color("#b99b78")
-	rail.set_border_width_all(2)
-	draw_style_box(rail, MOVE_AREA)
-	draw_circle(MOVE_CENTER + Vector2(movement_offset * 128, 0), 53, Color("#a97d55"), true, -1, true)
-	_draw_caption(Vector2(65, ACTION_Y), "←")
-	_draw_caption(Vector2(363, ACTION_Y), "→")
-	_draw_caption(Vector2(507, ACTION_Y), "推到底奔跑")
+	var height := get_viewport_rect().size.y
+	var strip_height := maxf(0.0, height - 548.0)
+	if strip_height > 0.0:
+		draw_rect(Rect2(0, 548, 1280, strip_height), Color("#352820"))
+		draw_line(Vector2(0, 548), Vector2(1280, 548), Color("#b99b78"), 2.0)
+	draw_set_transform(Vector2(0, height))
+	draw_circle(MOVE_CENTER, 67, Color("#594332dd"), true, -1, true)
+	draw_arc(MOVE_CENTER, 67, 0, TAU, 64, Color("#b99b78"), 2, true)
+	_draw_caption(MOVE_CENTER + Vector2(-48, 0), "←", 19)
+	_draw_caption(MOVE_CENTER + Vector2(48, 0), "→", 19)
+	_draw_caption(MOVE_CENTER + Vector2(0, 48), "↓", 19)
+	draw_circle(MOVE_CENTER + movement_offset * 43, 25, Color("#a97d55"), true, -1, true)
+	_draw_caption(Vector2(478, ACTION_Y), "↓ ＋ 跳跃  下跳", 22)
+	var labels := ["奔跑" if running else "走路", "行动", "跳跃"]
 	for i in ACTIONS.size():
 		var center := _action_center(i)
-		var fill := Color("#a97d55") if i in action_fingers.values() else Color("#594332")
+		var active := i in action_fingers.values() or (ACTIONS[i] == &"speed" and running)
+		var fill := Color("#a97d55") if active else Color("#594332dd")
 		draw_circle(center, ACTION_RADIUS, fill, true, -1, true)
 		draw_arc(center, ACTION_RADIUS, 0, TAU, 64, Color("#b99b78"), 2, true)
-		_draw_caption(center, ACTION_LABELS[i])
+		_draw_caption(center, labels[i])
 
 
-func _draw_caption(center: Vector2, caption: String) -> void:
-	var width := FONT.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
-	draw_string(FONT, center + Vector2(-width / 2, 11), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("#fff4dd"))
+func _draw_caption(center: Vector2, caption: String, size := 32) -> void:
+	var width := FONT.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	draw_string(FONT, center + Vector2(-width / 2, size * 0.32), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("#fff4dd"))

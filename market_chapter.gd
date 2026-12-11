@@ -19,31 +19,32 @@ const CLIP_COMPLETE := "木夹拨开了，绳圈已经松开"
 const HATCH_COMPLETE := "小鼠从挡板后推出了绳头"
 const INVITATION := preload("res://assets/chapter/delivery/invitation.png")
 const BLUE_WINDOW_CLOSED := preload("res://assets/chapter/delivery/blue-window-closed.png")
-const ATTIC_X := 1500.0
-const ROOF_X := 3000.0
-const BLUE_ROOF_X := 4500.0
+const STREET_WIDTH := 1900.0
+const ATTIC_X := 2200.0
+const ROOF_X := 3700.0
+const BLUE_ROOF_X := 5200.0
 const STREET_WINDOW := Vector2(1143, 215)
 const MAPLE := Vector2(676, 486)
 const WINDOW := Vector2(1143, 367)
 const CLIP_SPOT := Vector2(514, 405)
 const HATCH_SPOT := Vector2(823, 470)
 const RING_SPOT := Vector2(1038, 470)
-const MARKET_STAIRS := Vector2(1165, 470)
-const MARKET_STAIRS_FOOT := Vector2(1165, 471)
+const MARKET_STAIRS := Vector2(1210, 470)
+const MARKET_STAIRS_FOOT := Vector2(1692, 471)
 const PANDA := Vector2(333, 471)
 const ENDING_TREAT := Vector2(375, 471)
 const RABBIT := Vector2(553, 471)
-const STREET_BLUE_WINDOW := Vector2(776, 471)
-const STREET_LOOKOUT := Vector2(798, 367)
+const STREET_BLUE_WINDOW := Vector2(1583, 471)
+const STREET_LOOKOUT := Vector2(1594, 377)
 const MARKET_ARCH := Vector2(438, 471)
 const BACK_LANE_DOOR := Vector2(193, 470)
 const BEAR_WINDOW := Vector2(994, 252)
 const SERVICE_BOLT := Vector2(986, 326)
 const COURTYARD_SERVICE_DOOR := Vector2(994, 470)
-const STREET_SERVICE_DOOR := Vector2(1220, 471)
+const STREET_SERVICE_DOOR := Vector2(1870, 471)
 const SPARE_PLANK_SPOT := Vector2(541, 470)
-const DRAIN_SPOT := Vector2(1121, 471)
-const APPLE_CART_SPOT := Vector2(1183, 471)
+const DRAIN_SPOT := Vector2(1635, 471)
+const APPLE_CART_SPOT := Vector2(1757, 471)
 const APPLE_STALL_SPOT := Vector2(842, 471)
 const LANTERN_HOOK := Vector2(1050, 364)
 const LANTERN_REFLECTOR := Vector2(1050, 470)
@@ -231,6 +232,8 @@ func swat_hint() -> String:
 func interact_hint() -> String:
 	match room:
 		Room.STREET:
+			if bell_rung and _near(MARKET_STAIRS_FOOT, 47):
+				return "沿木梯上屋顶"
 			if started and _near(STREET_WINDOW):
 				return "进入阁楼"
 			if delivery >= Delivery.WINDOW_FOUND and _near(MARKET_ARCH, 32):
@@ -315,6 +318,8 @@ func interact() -> bool:
 				_add_rope_tasks()
 		"回到阁楼":
 			_enter(Room.ATTIC, Vector2(1100, 367))
+		"沿木梯上屋顶":
+			_enter(Room.ROOF, MARKET_STAIRS - Vector2(64, 0))
 		"回到集市":
 			var from_roof := room == Room.ROOF
 			var street_spawn := MARKET_STAIRS_FOOT if from_roof else Vector2(480, 471)
@@ -561,7 +566,7 @@ func _finish_lantern_chapter() -> void:
 func _welcome_lantern_guest() -> void:
 	lantern_guest_pending = false
 	var destination := lantern_guest.position
-	var origin := destination + Vector2(285, 0)
+	var origin := Vector2(STREET_SERVICE_DOOR.x - 18, destination.y)
 	lantern_guest.position = origin
 	lantern_guest.flip_h = origin.x > destination.x
 	lantern_guest.show()
@@ -569,7 +574,7 @@ func _welcome_lantern_guest() -> void:
 	crossing.tween_method(func(progress: float) -> void:
 		lantern_guest.position = origin.lerp(destination, progress)
 		lantern_guest.position.y -= absf(sin(progress * PI * 8.0)) * 5.0
-	, 0.0, 1.0, 2.1)
+	, 0.0, 1.0, 4.3)
 
 
 func swat() -> bool:
@@ -756,9 +761,16 @@ func _enter(target: Room, spawn: Vector2) -> void:
 	get_viewport().canvas_transform = Transform2D(0.0, Vector2(-x, 0))
 	town.cat.position = spawn + Vector2(x, 0)
 	town.cat.velocity = Vector2.ZERO
+	update_street_camera()
 	town.dialogue_panel.hide()
 	if room == Room.STREET and lantern_guest_pending:
 		_welcome_lantern_guest()
+
+
+func update_street_camera() -> void:
+	if room == Room.STREET:
+		var shift := clampf(town.cat.position.x - 935.0, 0.0, STREET_WIDTH - 1280.0)
+		get_viewport().canvas_transform = Transform2D(0.0, Vector2(-shift, 0))
 
 
 func _room_x() -> float:
@@ -990,7 +1002,7 @@ func _build_delivery() -> void:
 	rabbit = _sprite("delivery/rabbit-idle.png", RABBIT, 60, delivery_decor)
 	rabbit.position += Vector2(-30, -rabbit.texture.get_height() * rabbit.scale.y)
 	rabbit.hide()
-	var distant_window := _sprite("delivery/blue-window-closed.png", Vector2(749, 103), 56, delivery_decor)
+	var distant_window := _sprite("delivery/blue-window-closed.png", Vector2(1810, 156), 74, delivery_decor)
 	distant_window.modulate = Color("#e2d4bf")
 	delivery_decor.hide()
 
@@ -1040,7 +1052,7 @@ func _build_delivery() -> void:
 
 
 func _build_service_shortcut() -> void:
-	_build_service_door(street_service_door, Vector2(1191, 373), 59)
+	_build_service_door(street_service_door, STREET_SERVICE_DOOR - Vector2(28, 98), 55)
 	_build_service_door(courtyard_service_door, Vector2(BLUE_ROOF_X + 1031, 383), 69)
 	var line_x := BLUE_ROOF_X + 1024
 	_mechanism_line(courtyard_service_door, [
@@ -1058,10 +1070,10 @@ func _build_service_shortcut() -> void:
 func _build_apple_route() -> void:
 	add_child(apple_route)
 	var dark := Color("#543d30")
-	_mechanism_line(self, [Vector2(1100, 475), Vector2(1142, 475)], 13, dark)
-	_mechanism_line(self, [Vector2(1100, 468), Vector2(1142, 468)], 4, Color("#aa8f74"))
-	_mechanism_line(self, [Vector2(1105, 477), Vector2(1137, 477)], 3, Color("#5e6868"))
-	drain_plank.position = Vector2(1145, 468)
+	_mechanism_line(self, [DRAIN_SPOT + Vector2(-21, 4), DRAIN_SPOT + Vector2(21, 4)], 13, dark)
+	_mechanism_line(self, [DRAIN_SPOT + Vector2(-21, -3), DRAIN_SPOT + Vector2(21, -3)], 4, Color("#aa8f74"))
+	_mechanism_line(self, [DRAIN_SPOT + Vector2(-16, 6), DRAIN_SPOT + Vector2(16, 6)], 3, Color("#5e6868"))
+	drain_plank.position = DRAIN_SPOT + Vector2(24, -3)
 	add_child(drain_plank)
 	_draw_bridge_plank(drain_plank)
 	drain_plank.hide()
@@ -1077,7 +1089,7 @@ func _build_apple_route() -> void:
 	town.cat.plank_anchor.add_child(carried_plank)
 	_draw_bridge_plank(carried_plank)
 
-	apple_cart.position = APPLE_CART_SPOT + Vector2(20, 0)
+	apple_cart.position = APPLE_CART_SPOT
 	apple_route.add_child(apple_cart)
 	cart_bear.sprite_frames = SpriteFrames.new()
 	var frame_durations: Array[float] = []
