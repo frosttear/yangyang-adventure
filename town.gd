@@ -15,8 +15,8 @@ const INK := Color("#35251d")
 const UI_FONT := preload("res://assets/town-ui.otf")
 
 enum ScarfState { HUNG, FALLING, ON_STREET, CARRIED, RETURNED }
-enum Speaker { YANGYANG, ZAIZAI, MAPLE, MOUSE, PANDA }
-const SPEAKER_NAMES := ["羊羊", "仔仔", "枫叶", "小鼠", "熊猫"]
+enum Speaker { YANGYANG, ZAIZAI, MAPLE, MOUSE, PANDA, RABBIT, BEAR }
+const SPEAKER_NAMES := ["羊羊", "仔仔", "枫叶", "小鼠", "熊猫", "兔子", "小熊"]
 
 var cat := Cat.new()
 var dog := AnimatedSprite2D.new()
@@ -35,6 +35,7 @@ var location_label: Label
 var dialogue: Label
 var dialogue_name: Label
 var dialogue_portrait: TextureRect
+var dialogue_item: TextureRect
 var portraits: Dictionary[Speaker, AtlasTexture]
 var dialogue_panel: PanelContainer
 var hud_theme := Theme.new()
@@ -240,7 +241,9 @@ func _can_reach_scarf() -> bool:
 func _update_hud() -> void:
 	location_label.text = chapter.heading()
 	var task_id := MarketChapter.MAIN if chapter.started else SCARF_TASK
-	objective.text = journal.tasks[task_id].progress
+	if journal.tasks.has(MarketChapter.LETTER):
+		task_id = MarketChapter.LETTER
+	objective.text = "去点心摊旁找兔子" if chapter.finished and task_id == MarketChapter.MAIN else journal.tasks[task_id].progress
 
 	var prompt := chapter.swat_hint()
 	var key := "F"
@@ -261,8 +264,10 @@ func _update_hud() -> void:
 	hint_panel.visible = not prompt.is_empty()
 
 
-func _say(speaker: Speaker, line: String) -> void:
+func _say(speaker: Speaker, line: String, item: Texture2D = null) -> void:
 	dialogue_portrait.texture = portraits[speaker]
+	dialogue_item.texture = item
+	dialogue_item.visible = item != null
 	dialogue_name.text = SPEAKER_NAMES[speaker]
 	dialogue.text = line
 	dialogue_panel.show()
@@ -323,6 +328,11 @@ func _build_hud() -> void:
 	dialogue.add_theme_font_size_override("font_size", 19)
 	dialogue.add_theme_color_override("font_color", INK)
 	speech.add_child(dialogue)
+	dialogue_item = TextureRect.new()
+	dialogue_item.custom_minimum_size = Vector2(110, 70)
+	dialogue_item.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dialogue_item.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	dialogue_row.add_child(dialogue_item)
 	dialogue_panel.hide()
 
 	touch_controls.hide()
