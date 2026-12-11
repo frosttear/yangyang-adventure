@@ -103,7 +103,7 @@ var apple_route := Node2D.new()
 var drain_plank := Node2D.new()
 var spare_plank := Node2D.new()
 var apple_cart := Node2D.new()
-var cart_bear: Sprite2D
+var cart_bear := AnimatedSprite2D.new()
 var cart_wheels: Array[Line2D] = []
 var cart_moving := false
 var blue_window: Sprite2D
@@ -498,13 +498,10 @@ func _send_apple_cart() -> void:
 	var start := apple_cart.position.x
 	var destination := APPLE_STALL_SPOT.x + 5.0
 	var travel := destination - start
-	var bear_stance := cart_bear.position
+	cart_bear.play(&"bear_push")
 	var trip := create_tween()
 	trip.tween_method(func(progress: float) -> void:
 		apple_cart.position.x = lerpf(start, destination, progress)
-		var stride := progress * TAU * 8.0
-		cart_bear.position = bear_stance + Vector2(cos(stride) * 1.4, -absf(sin(stride)) * 3.0)
-		cart_bear.rotation = 0.11 + sin(stride) * 0.035
 		for wheel in cart_wheels:
 			wheel.rotation = travel * progress / 8.0
 	, 0.0, 1.0, 3.0)
@@ -514,6 +511,7 @@ func _send_apple_cart() -> void:
 func _bring_apples_to_market() -> void:
 	apples = Apples.AT_MARKET
 	cart_moving = false
+	cart_bear.stop()
 	apple_cart.hide()
 	bear.hide()
 	window_apples.hide()
@@ -1081,7 +1079,13 @@ func _build_apple_route() -> void:
 
 	apple_cart.position = APPLE_CART_SPOT + Vector2(20, 0)
 	apple_route.add_child(apple_cart)
-	cart_bear = _sprite("delivery/bear-idle.png", Vector2(17, -89), 67, apple_cart)
+	cart_bear.sprite_frames = SpriteFrames.new()
+	var frame_durations: Array[float] = []
+	town.Cat.add_animation(cart_bear.sprite_frames, &"bear_push", 6, 11.0, true, frame_durations, "chapter/delivery/")
+	cart_bear.animation = &"bear_push"
+	cart_bear.position = Vector2(49, -41)
+	cart_bear.scale = Vector2.ONE * 0.44
+	apple_cart.add_child(cart_bear)
 	_sprite("delivery/apple-basket.png", Vector2(-19, -69), 39, apple_cart)
 	_mechanism_line(apple_cart, [Vector2(-24, -22), Vector2(33, -22), Vector2(42, -34)], 8, dark)
 	for wheel_x in [-15, 15]:
