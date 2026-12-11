@@ -15,9 +15,7 @@ const INVITATION := preload("res://assets/chapter/delivery/invitation.png")
 const BLUE_WINDOW_CLOSED := preload("res://assets/chapter/delivery/blue-window-closed.png")
 const ATTIC_X := 1500.0
 const ROOF_X := 3000.0
-const ROOF_JOIN_X := ROOF_X + 1280.0
-const BLUE_ROOF_CROP := 245.0
-const BLUE_ROOF_X := ROOF_JOIN_X - BLUE_ROOF_CROP
+const BLUE_ROOF_X := 4500.0
 const STREET_WINDOW := Vector2(1100, 310)
 const MAPLE := Vector2(676, 486)
 const WINDOW := Vector2(1143, 367)
@@ -28,8 +26,16 @@ const MARKET_STAIRS := Vector2(1165, 470)
 const PANDA := Vector2(429, 471)
 const RABBIT := Vector2(553, 471)
 const STREET_BLUE_WINDOW := Vector2(776, 471)
+const MARKET_ARCH := Vector2(438, 471)
+const BACK_LANE_DOOR := Vector2(193, 470)
 const BEAR_WINDOW := Vector2(1004, 395)
 const BLUE_ROOF_WALL_X := 1020.0
+const PRESSURE_PLATE_X := 350.0
+const CRATE_START_X := 470.0
+const CRATE_STEP := 60.0
+const CRATE_TOP := 416.0
+const GATE_LATCH := Vector2(384, CRATE_TOP)
+const DELIVERY_GATE_X := 641.0
 const BROWN := Color("#6d4831")
 
 var town: Node2D
@@ -45,11 +51,16 @@ var bell_rung := false
 var finished := false
 var delivery := Delivery.WAITING
 var delivery_decor := Node2D.new()
-var blue_roof_sign: PanelContainer
-var roof_gate: StaticBody2D
-var roof_crossing: Sprite2D
+var back_lane_sign: PanelContainer
 var bear: Sprite2D
 var blue_window: Sprite2D
+var delivery_crate: StaticBody2D
+var crate_moving := false
+var pressure_plate: Line2D
+var latch_bar: Line2D
+var delivery_gate: StaticBody2D
+var gate_slats: Node2D
+var gate_open := false
 var window_sprite: Sprite2D
 var maple: AnimatedSprite2D
 var mouse: AnimatedSprite2D
@@ -104,26 +115,14 @@ func restore_market(letter_delivered: bool) -> void:
 	_finish_market()
 	if letter_delivered:
 		town.journal.add_task(LETTER, DELIVERY_TITLE, "")
-		_open_roof_crossing()
+		back_lane_sign.show()
+		delivery_crate.position.x = BLUE_ROOF_X + PRESSURE_PLATE_X
+		_update_pressure_plate()
+		_unlock_delivery_gate(false)
 		_finish_delivery()
 		_enter(Room.BLUE_WINDOW_ROOF, BEAR_WINDOW)
 	else:
 		_enter(Room.STREET, Vector2(570, 471))
-
-
-func update_rooftop_view() -> void:
-	if delivery < Delivery.WINDOW_FOUND or room not in [Room.ROOF, Room.BLUE_WINDOW_ROOF]:
-		return
-	var cat_x: float = town.cat.position.x
-	room = Room.BLUE_WINDOW_ROOF if cat_x >= ROOF_JOIN_X else Room.ROOF
-	var view_x := clampf(cat_x - 880.0, ROOF_X, BLUE_ROOF_X)
-	get_viewport().canvas_transform = Transform2D(0.0, Vector2(-view_x, 0))
-
-
-func _open_roof_crossing() -> void:
-	roof_gate.get_child(0).set_deferred("disabled", true)
-	roof_crossing.show()
-	blue_roof_sign.show()
 
 
 func heading() -> String:
@@ -146,6 +145,11 @@ func swat_hint() -> String:
 				return "掀开挡板"
 			if ring_ready and not bell_rung and _near(RING_SPOT):
 				return "拨动拉环"
+		Room.BLUE_WINDOW_ROOF:
+			if not gate_open and _plate_pressed() and town.cat.is_on_floor() and _near(GATE_LATCH, 42):
+				return "拨开横闩"
+			if not gate_open and not crate_moving and _can_push_crate():
+				return "推木箱"
 	return ""
 
 
@@ -154,6 +158,8 @@ func interact_hint() -> String:
 		Room.STREET:
 			if started and _near(STREET_WINDOW):
 				return "进入阁楼"
+			if delivery >= Delivery.WINDOW_FOUND and _near(MARKET_ARCH, 32):
+				return "穿过拱门"
 			if bell_rung and _near(PANDA, 100):
 				return "和熊猫说话"
 			if finished and _near(RABBIT, 55):
@@ -173,7 +179,11 @@ func interact_hint() -> String:
 			if bell_rung and _near(MARKET_STAIRS, 55):
 				return "回到集市"
 		Room.BLUE_WINDOW_ROOF:
-			if _near(BEAR_WINDOW, 54):
+			if _near(BACK_LANE_DOOR, 58):
+				return "回到集市"
+			if not gate_open and _near(Vector2(DELIVERY_GATE_X, 470), 42):
+				return "查看挡门"
+			if gate_open and _near(BEAR_WINDOW, 54):
 				return "把信交给小熊" if delivery == Delivery.WINDOW_FOUND else "和小熊说话"
 	return ""
 
@@ -202,7 +212,8 @@ func interact() -> bool:
 		"回到阁楼":
 			_enter(Room.ATTIC, Vector2(1100, 367))
 		"回到集市":
-			_enter(Room.STREET, Vector2(570, 471))
+			var street_spawn := Vector2(480, 471) if room == Room.BLUE_WINDOW_ROOF else Vector2(570, 471)
+			_enter(Room.STREET, street_spawn)
 		"和熊猫说话":
 			if not finished:
 				_finish_market()
@@ -212,9 +223,15 @@ func interact() -> bool:
 			_talk_to_rabbit()
 		"比对月亮图案":
 			delivery = Delivery.WINDOW_FOUND
-			_open_roof_crossing()
-			town.journal.update_task(LETTER, "经阁楼上屋顶，沿屋顶右侧去蓝窗")
-			town._say(town.Speaker.YANGYANG, "蓝窗旁的木牌也缺了一角。就是这扇窗！", INVITATION)
+			back_lane_sign.show()
+			town.journal.update_task(LETTER, "穿过集市拱门，去里面的蓝窗")
+			town._say(town.Speaker.YANGYANG, "就是那扇蓝窗！从集市的拱门进去，就能到里面那排房子。", INVITATION)
+		"穿过拱门":
+			_enter(Room.BLUE_WINDOW_ROOF, Vector2(260, BACK_LANE_DOOR.y))
+			if not gate_open:
+				town.journal.update_task(LETTER, "看看木箱、铜踏板和挡门的横闩")
+		"查看挡门":
+			town._say(town.Speaker.YANGYANG, "铜线从踏板连到横闩。踏板得一直压着，我才拨得动它。")
 		"把信交给小熊", "和小熊说话":
 			_talk_to_bear()
 		_: return false
@@ -241,7 +258,7 @@ func _talk_to_rabbit() -> void:
 		Delivery.INVITED:
 			town._say(town.Speaker.RABBIT, "看信封背面的弯月。去街面右边找找这个图案。", INVITATION)
 		Delivery.WINDOW_FOUND:
-			town._say(town.Speaker.RABBIT, "你找到蓝窗啦！从阁楼上屋顶，再往右走就到了。")
+			town._say(town.Speaker.RABBIT, "你找到蓝窗啦！从集市的拱门往里走，就能到那排房子。")
 		Delivery.DELIVERED:
 			town._say(town.Speaker.RABBIT, "小熊收到信啦，谢谢你，羊羊！")
 
@@ -295,8 +312,62 @@ func swat() -> bool:
 			_check_rope()
 		"拨动拉环":
 			_ring_bell()
+		"推木箱":
+			_push_delivery_crate()
+		"拨开横闩":
+			_unlock_delivery_gate(true)
 		_: return false
 	return true
+
+
+func _can_push_crate() -> bool:
+	var cat := _local_cat()
+	var crate_x := delivery_crate.position.x - BLUE_ROOF_X
+	var facing := -1.0 if town.cat.sprite.flip_h else 1.0
+	var distance := (crate_x - cat.x) * facing
+	var target := crate_x + CRATE_STEP * facing
+	return town.cat.is_on_floor() and absf(cat.y - BACK_LANE_DOOR.y) < 12.0 \
+		and distance > 25.0 and distance < 58.0 \
+		and target >= PRESSURE_PLATE_X - CRATE_STEP and target <= CRATE_START_X + CRATE_STEP
+
+
+func _push_delivery_crate() -> void:
+	var direction := -1.0 if town.cat.sprite.flip_h else 1.0
+	crate_moving = true
+	_update_pressure_plate()
+	var slide := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	slide.tween_property(delivery_crate, "position:x", delivery_crate.position.x + direction * CRATE_STEP, 0.19)
+	slide.tween_callback(func() -> void:
+		crate_moving = false
+		_update_pressure_plate()
+		if _plate_pressed():
+			town.journal.update_task(LETTER, "踩上木箱，拨开亮起的横闩")
+		else:
+			town.journal.update_task(LETTER, "让木箱压住铜踏板"))
+
+
+func _plate_pressed() -> bool:
+	return not crate_moving and is_equal_approx(delivery_crate.position.x, BLUE_ROOF_X + PRESSURE_PLATE_X)
+
+
+func _update_pressure_plate() -> void:
+	var pressed := _plate_pressed()
+	pressure_plate.position.y = 469 if pressed else 464
+	pressure_plate.default_color = Color("#dfc064") if pressed else Color("#956b35")
+	latch_bar.default_color = Color("#f0cc6d") if pressed else Color("#876640")
+
+
+func _unlock_delivery_gate(animate: bool) -> void:
+	gate_open = true
+	latch_bar.rotation = -0.75
+	if not animate:
+		gate_slats.position.y = -148
+		delivery_gate.get_child(0).set_deferred("disabled", true)
+		return
+	town.journal.update_task(LETTER, "挡门打开了，去蓝窗交信")
+	var lift := create_tween()
+	lift.tween_property(gate_slats, "position:y", -148.0, 0.46).set_trans(Tween.TRANS_SINE)
+	lift.tween_callback(func() -> void: delivery_gate.get_child(0).set_deferred("disabled", true))
 
 
 func should_crawl() -> bool:
@@ -451,10 +522,7 @@ func _build_attic() -> void:
 func _build_roof() -> void:
 	var x := ROOF_X
 	_sprite("rooftop.jpg", Vector2(x, 0), 1280)
-	# The east boundary opens into the next roof when the blue window is found.
-	town._solid(Vector2(x + 640, 501), Vector2(1280, 62))
-	town._solid(Vector2(x + 5, 274), Vector2(28, 548))
-	roof_gate = town._solid(Vector2(x + 1275, 274), Vector2(28, 548))
+	_room_floor(x, 470)
 	_sprite("bridge.png", Vector2(x + 302, 363), 254)
 	town._platform(Vector2(x + 335, 405), x + 535)
 	_sprite("rack.png", Vector2(x + 453, 319), 153)
@@ -591,27 +659,18 @@ func _build_delivery() -> void:
 	distant_window.modulate = Color("#e2d4bf")
 	delivery_decor.hide()
 
-	blue_roof_sign = town._panel(self, Vector2(ROOF_X + 1136, 408), Color("#fff4dd"))
+	back_lane_sign = town._panel(self, Vector2(373, 305), Color("#fff4dd"))
 	var sign := Label.new()
-	sign.text = "蓝窗屋顶 →"
+	sign.text = "蓝窗屋顶 ↑"
 	sign.add_theme_color_override("font_color", BROWN)
-	blue_roof_sign.add_child(sign)
-	blue_roof_sign.hide()
+	back_lane_sign.add_child(sign)
+	back_lane_sign.hide()
 
 	var x := BLUE_ROOF_X
-	var roof_background := _sprite("delivery/roof.jpg", Vector2(ROOF_JOIN_X, 0), 1280)
-	roof_background.region_enabled = true
-	roof_background.region_rect = Rect2(BLUE_ROOF_CROP, 0, 1280 - BLUE_ROOF_CROP, roof_background.texture.get_height())
+	var roof_background := _sprite("delivery/roof.jpg", Vector2(x, 0), 1280)
 	roof_background.scale.y = 548.0 / roof_background.texture.get_height()
-	var extension_width := 1280.0 - BLUE_ROOF_CROP
-	town._solid(Vector2(ROOF_JOIN_X + extension_width / 2.0, 501), Vector2(extension_width, 62))
+	_room_floor(x, BACK_LANE_DOOR.y)
 	town._solid(Vector2(x + (BLUE_ROOF_WALL_X + 1280.0) / 2.0, 274), Vector2(1280.0 - BLUE_ROOF_WALL_X, 548))
-
-	roof_crossing = _sprite("delivery/wooden-platform.png", Vector2(ROOF_JOIN_X - 64, 468), 545)
-	roof_crossing.region_enabled = true
-	roof_crossing.region_rect = Rect2(185, 6, 300, 43)
-	roof_crossing.scale = Vector2(0.58, 0.54)
-	roof_crossing.hide()
 
 	# Follow the painted sill's downward angle while keeping the jambs upright.
 	var casement := Node2D.new()
@@ -636,9 +695,62 @@ func _build_delivery() -> void:
 	town._platform(Vector2(x + 534, 456), x + 569)
 	town._platform(Vector2(x + 591, 430), x + 628)
 	town._platform(Vector2(x + 666, BEAR_WINDOW.y), x + BLUE_ROOF_WALL_X)
+	_build_delivery_gate()
 
 	town.portraits[town.Speaker.RABBIT] = town._portrait(rabbit.texture, Rect2(35, 90, 178, 178))
 	town.portraits[town.Speaker.BEAR] = town._portrait(bear.texture, Rect2(105, 0, 212, 212))
+
+
+func _build_delivery_gate() -> void:
+	var mechanism := Node2D.new()
+	mechanism.position.x = BLUE_ROOF_X
+	add_child(mechanism)
+	var wood := Color("#6d4934")
+	var brass := Color("#a8783d")
+	_mechanism_line(mechanism, [
+		Vector2(318, 465), Vector2(305, 465), Vector2(305, 399), Vector2(384, 399),
+		Vector2(384, 413), Vector2(384, 399), Vector2(400, 380), Vector2(621, 380),
+	], 3, brass)
+	_mechanism_line(mechanism, [Vector2(312, 471), Vector2(388, 471)], 9, wood)
+	pressure_plate = _mechanism_line(mechanism, [Vector2(312, 0), Vector2(388, 0)], 8, brass)
+	_mechanism_line(mechanism, [Vector2(384, 397), Vector2(384, 470)], 15, wood)
+	latch_bar = _mechanism_line(mechanism, [Vector2(-4, 0), Vector2(20, 0)], 7, brass)
+	latch_bar.position = Vector2(381, 414)
+	_build_mechanism_crate()
+	_update_pressure_plate()
+
+	delivery_gate = town._solid(Vector2(BLUE_ROOF_X + DELIVERY_GATE_X, 386), Vector2(24, 168))
+	for side in [-1, 1]:
+		var post_x: float = DELIVERY_GATE_X + side * 22.0
+		_mechanism_line(mechanism, [Vector2(post_x, 135), Vector2(post_x, 470)], 10, wood)
+	_mechanism_line(mechanism, [Vector2(613, 135), Vector2(669, 135)], 13, wood)
+	gate_slats = Node2D.new()
+	gate_slats.position.x = DELIVERY_GATE_X
+	mechanism.add_child(gate_slats)
+	for bar_x in [-12, 0, 12]:
+		_mechanism_line(gate_slats, [Vector2(bar_x, 302), Vector2(bar_x, 469)], 9, Color("#9c704a"))
+	for beam_y in [306, 355, 409, 465]:
+		_mechanism_line(gate_slats, [Vector2(-19, beam_y), Vector2(19, beam_y)], 8, wood)
+
+
+func _build_mechanism_crate() -> void:
+	var height := BACK_LANE_DOOR.y - CRATE_TOP
+	delivery_crate = town._solid(Vector2(BLUE_ROOF_X + CRATE_START_X, CRATE_TOP + height / 2), Vector2(58, height))
+	var texture := preload("res://assets/crate.png")
+	var art := Sprite2D.new()
+	art.texture = texture
+	art.scale = Vector2(62, height + 4) / texture.get_size()
+	delivery_crate.add_child(art)
+
+
+func _mechanism_line(parent: Node2D, points: PackedVector2Array, width: float, color: Color) -> Line2D:
+	var line := Line2D.new()
+	line.points = points
+	line.width = width
+	line.default_color = color
+	line.antialiased = true
+	parent.add_child(line)
+	return line
 
 
 func _bell_sound() -> AudioStreamWAV:
