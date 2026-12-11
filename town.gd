@@ -92,6 +92,13 @@ func _ready() -> void:
 	cat.paw_contact.connect(_on_paw_contact)
 	add_child(cat)
 	cat.z_index = 2
+	var music := AudioStreamPlayer.new()
+	var theme: AudioStreamOggVorbis = preload("res://assets/audio/stone-market.ogg").duplicate()
+	theme.loop = true
+	music.stream = theme
+	music.volume_db = -13.0
+	add_child(music)
+	music.play()
 	_build_hud()
 	chapter.town = self
 	add_child(chapter)
@@ -271,6 +278,8 @@ func _update_hud() -> void:
 		task_id = MarketChapter.LETTER
 	if journal.tasks.has(MarketChapter.APPLES):
 		task_id = MarketChapter.APPLES
+	if journal.tasks.has(MarketChapter.LANTERN):
+		task_id = MarketChapter.LANTERN
 	objective.text = "去点心摊旁找兔子" if chapter.finished and task_id == MarketChapter.MAIN else journal.tasks[task_id].progress
 
 	var prompt := chapter.swat_hint()

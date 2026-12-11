@@ -1,6 +1,6 @@
 extends RefCounted
 
-enum Checkpoint { NONE, PROLOGUE, MARKET_OPENED, LETTER_DELIVERED, APPLES_DELIVERED }
+enum Checkpoint { NONE, PROLOGUE, MARKET_OPENED, LETTER_DELIVERED, APPLES_DELIVERED, MARKET_LIT }
 
 const SAVE_PATH := "user://chapter.save"
 const FORMAT_VERSION := 1
@@ -11,7 +11,7 @@ static func load_checkpoint() -> Checkpoint:
 	if file == null or file.get_length() != 2 or file.get_8() != FORMAT_VERSION:
 		return Checkpoint.NONE
 	var checkpoint := file.get_8()
-	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.APPLES_DELIVERED:
+	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.MARKET_LIT:
 		return Checkpoint.NONE
 	return checkpoint as Checkpoint
 

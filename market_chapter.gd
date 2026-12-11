@@ -3,6 +3,7 @@ extends Node2D
 enum Room { STREET, ATTIC, ROOF, BLUE_WINDOW_ROOF }
 enum Delivery { WAITING, INVITED, WINDOW_FOUND, DELIVERED }
 enum Apples { WAITING, DOOR_OPEN, AT_MARKET, FINISHED }
+enum Night { WAITING, CARRYING, SAW_ENTRANCE, SITED, HUNG, LIT, FINISHED }
 
 const ChapterSave := preload("res://chapter_save.gd")
 const MAIN := &"market_bell"
@@ -11,6 +12,8 @@ const HATCH := &"rope_hatch"
 const LETTER := &"blue_window_letter"
 const APPLES := &"market_apples"
 const APPLES_TITLE := "苹果从哪边来"
+const LANTERN := &"market_lantern"
+const LANTERN_TITLE := "留一盏灯"
 const DELIVERY_TITLE := "送到蓝窗的信"
 const CLIP_COMPLETE := "木夹拨开了，绳圈已经松开"
 const HATCH_COMPLETE := "小鼠从挡板后推出了绳头"
@@ -36,6 +39,9 @@ const BEAR_WINDOW := Vector2(994, 252)
 const SERVICE_BOLT := Vector2(986, 326)
 const COURTYARD_SERVICE_DOOR := Vector2(994, 470)
 const STREET_SERVICE_DOOR := Vector2(1220, 471)
+const APPLE_STALL_SPOT := Vector2(842, 471)
+const LANTERN_HOOK := Vector2(1050, 364)
+const LANTERN_REFLECTOR := Vector2(1050, 470)
 const BLUE_ROOF_WALL_X := 1020.0
 const PRESSURE_PLATE_X := 350.0
 const CRATE_START_X := 470.0
@@ -47,6 +53,11 @@ const DELIVERY_GATE_X := 893.0
 const DELIVERY_GATE_WIDTH := 86.0
 const DELIVERY_GATE_LIFT := 160.0
 const BROWN := Color("#6d4831")
+const WINDOW_SOUND := preload("res://assets/audio/window-open.wav")
+const CRATE_SOUND := preload("res://assets/audio/crate-slide.wav")
+const BOLT_SOUND := preload("res://assets/audio/door-latch.wav")
+const GATE_SOUND := preload("res://assets/audio/gate-slide.wav")
+const LANTERN_SOUND := preload("res://assets/audio/lantern-click.wav")
 
 var town: Node2D
 var room := Room.STREET
@@ -67,6 +78,15 @@ var back_lane_sign: PanelContainer
 var bear: Sprite2D
 var window_apples: Sprite2D
 var apples := Apples.WAITING
+var night := Night.WAITING
+var reflector_step := 0
+var lantern_hook: Line2D
+var rooftop_lantern: Node2D
+var roof_light: Polygon2D
+var street_lantern: Node2D
+var lantern_guest: Sprite2D
+var lantern_guest_pending := false
+var evening_tint := CanvasModulate.new()
 var street_service_door := Node2D.new()
 var courtyard_service_door := Node2D.new()
 var closed_service_doors: Array[Node2D] = []
@@ -96,6 +116,7 @@ var street_sill: CollisionShape2D
 var opening_decor := Node2D.new()
 var market_stairs := Node2D.new()
 var bell_audio := AudioStreamPlayer.new()
+var effects := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
@@ -103,7 +124,11 @@ func _ready() -> void:
 	_build_roof()
 	_build_street()
 	_build_delivery()
+	_build_lantern_chapter()
+	add_child(evening_tint)
 	add_child(bell_audio)
+	effects.volume_db = -7.0
+	add_child(effects)
 
 
 func begin() -> void:
@@ -141,10 +166,16 @@ func restore_market(checkpoint: ChapterSave.Checkpoint) -> void:
 		_update_pressure_plate()
 		_set_delivery_gate(true, false)
 		_finish_delivery()
-		if checkpoint == ChapterSave.Checkpoint.APPLES_DELIVERED:
+		if checkpoint >= ChapterSave.Checkpoint.APPLES_DELIVERED:
 			_open_service_door()
 			_bring_apples_to_market()
 			_finish_apples()
+			if checkpoint == ChapterSave.Checkpoint.MARKET_LIT:
+				lantern_hook.show()
+				rooftop_lantern.show()
+				roof_light.rotation = 0
+				_light_market(false)
+				_finish_lantern_chapter()
 			_enter(Room.STREET, PANDA + Vector2(58, 0))
 		else:
 			_enter(Room.BLUE_WINDOW_ROOF, BEAR_WINDOW)
@@ -166,6 +197,8 @@ func swat_hint() -> String:
 			if met_maple and not opened_window and _near(WINDOW):
 				return "拨开侧窗"
 		Room.ROOF:
+			if night == Night.HUNG and _near(LANTERN_REFLECTOR, 48):
+				return "拨动灯罩"
 			if not clip_free and _near(CLIP_SPOT):
 				return "拨掉木夹"
 			if not hatch_free and _near(HATCH_SPOT):
@@ -193,7 +226,11 @@ func interact_hint() -> String:
 				return "和兔子说话"
 			if delivery == Delivery.INVITED and _near(STREET_BLUE_WINDOW, 77):
 				return "比对月亮图案"
+			if apples == Apples.FINISHED and night == Night.WAITING and _near(APPLE_STALL_SPOT, 56):
+				return "和小熊说话"
 			if delivery == Delivery.DELIVERED and _near(STREET_SERVICE_DOOR, 38):
+				if night == Night.CARRYING:
+					return "看看巷口"
 				return "查看小门" if apples == Apples.WAITING else "从小门进后院"
 		Room.ATTIC:
 			if _near(Vector2(130, 486), 85):
@@ -203,6 +240,8 @@ func interact_hint() -> String:
 			if opened_window and _near(WINDOW, 72):
 				return "走到屋顶"
 		Room.ROOF:
+			if night == Night.SITED and _near(LANTERN_HOOK, 62):
+				return "挂上灯笼"
 			if _near(Vector2(190, 470), 84):
 				return "回到阁楼"
 			if bell_rung and _near(MARKET_STAIRS, 55):
@@ -229,6 +268,12 @@ func interact() -> bool:
 		"回到街面":
 			_enter(Room.STREET, STREET_WINDOW)
 		"和枫叶说话":
+			if night == Night.SAW_ENTRANCE:
+				night = Night.SITED
+				lantern_hook.show()
+				town.journal.update_task(LANTERN, "去屋顶外檐挂灯笼")
+				town._say(town.Speaker.MAPLE, "右边外檐的钩子能挂灯。从下面转灯罩，让光照到巷口的石板上。")
+				return true
 			if not met_maple:
 				met_maple = true
 				maple.play(&"peek")
@@ -256,6 +301,12 @@ func interact() -> bool:
 				_finish_apples()
 				ChapterSave.save_checkpoint(ChapterSave.Checkpoint.APPLES_DELIVERED)
 				town._say(town.Speaker.PANDA, "苹果到啦！小熊说这是今年第一篮，要分给来赶集的街坊。")
+			elif night == Night.LIT:
+				_finish_lantern_chapter()
+				ChapterSave.save_checkpoint(ChapterSave.Checkpoint.MARKET_LIT)
+				town._say(town.Speaker.PANDA, "刚才小鼠循着灯走来了。坐这儿吧，第一盘点心还给你留着呢。")
+			elif night == Night.FINISHED:
+				town._say(town.Speaker.PANDA, "灯会一直亮到收摊。羊羊，再吃一块点心吧。")
 			elif apples == Apples.FINISHED:
 				town._say(town.Speaker.PANDA, "来吃苹果吧，羊羊。灯还没点，集市还有一会儿才散。")
 			else:
@@ -275,7 +326,22 @@ func interact() -> bool:
 			town.journal.update_task(LETTER, "找出挡门的开法")
 			town._say(town.Speaker.YANGYANG, "门升不起来。门框旁那根铜线是通到哪儿的？")
 		"把信交给小熊", "和小熊说话":
-			_talk_to_bear()
+			if room == Room.STREET:
+				night = Night.CARRYING
+				town.journal.update_task(LANTERN, "拿着灯笼去看看巷口")
+				town._say(town.Speaker.BEAR, "我带了盏灯笼。刚才有人走到小门外，看见里头黑着，就折回去了。")
+			else:
+				_talk_to_bear()
+		"看看巷口":
+			night = Night.SAW_ENTRANCE
+			town.journal.update_task(LANTERN, "去阁楼问枫叶哪里能挂灯")
+			town._say(town.Speaker.YANGYANG, "拐角挡住了摊子的光。枫叶从高处看得远，也许知道灯该挂哪儿。")
+		"挂上灯笼":
+			night = Night.HUNG
+			rooftop_lantern.show()
+			_play_effect(LANTERN_SOUND)
+			town.journal.update_task(LANTERN, "从外檐下跳，看看灯光照向哪里")
+			town._say(town.Speaker.YANGYANG, "灯亮了，可光全照到天上了。")
 		"查看小门":
 			if room == Room.STREET:
 				town._say(town.Speaker.YANGYANG, "门从里面闩住了。门缝里吹来的风有苹果味。")
@@ -343,6 +409,7 @@ func _talk_to_bear() -> void:
 		town._say(town.Speaker.BEAR, "等小门打开，我就把这篮苹果带去集市。")
 		return
 	_finish_delivery()
+	_play_effect(WINDOW_SOUND)
 	ChapterSave.save_checkpoint(ChapterSave.Checkpoint.LETTER_DELIVERED)
 	bear.texture = preload("res://assets/chapter/delivery/bear-receiving.png")
 	get_tree().create_timer(2.0, false).timeout.connect(func() -> void:
@@ -378,7 +445,48 @@ func _bring_apples_to_market() -> void:
 
 func _finish_apples() -> void:
 	apples = Apples.FINISHED
+	evening_tint.color = Color("#c9bfce")
 	town.journal.complete_task(APPLES, "打开小门，让小熊把苹果带到了集市")
+	town.journal.add_task(LANTERN, LANTERN_TITLE, "去苹果篮旁找小熊")
+
+
+func _turn_lantern_reflector() -> void:
+	_play_effect(LANTERN_SOUND)
+	reflector_step += 1
+	if reflector_step == 1:
+		roof_light.rotation = -PI / 2.0
+		town._say(town.Speaker.YANGYANG, "光落到墙上了，巷口还是暗的。")
+	else:
+		roof_light.rotation = 0.0
+		_light_market(true)
+		town._say(town.Speaker.YANGYANG, "这回照到巷口的石板了。下去看看吧！")
+
+
+func _light_market(animate_guest: bool) -> void:
+	night = Night.LIT
+	street_lantern.show()
+	lantern_guest_pending = animate_guest
+	if not animate_guest:
+		lantern_guest.show()
+	town.journal.update_task(LANTERN, "回集市找熊猫")
+
+
+func _finish_lantern_chapter() -> void:
+	night = Night.FINISHED
+	town.journal.complete_task(LANTERN, "点亮巷口，和街坊一起吃点心")
+
+
+func _welcome_lantern_guest() -> void:
+	lantern_guest_pending = false
+	var destination := lantern_guest.position
+	var origin := destination + Vector2(285, 0)
+	lantern_guest.position = origin
+	lantern_guest.show()
+	var crossing := create_tween()
+	crossing.tween_method(func(progress: float) -> void:
+		lantern_guest.position = origin.lerp(destination, progress)
+		lantern_guest.position.y -= absf(sin(progress * PI * 8.0)) * 5.0
+	, 0.0, 1.0, 2.1)
 
 
 func swat() -> bool:
@@ -387,6 +495,7 @@ func swat() -> bool:
 		"拨开侧窗":
 			opened_window = true
 			window_sprite.texture = preload("res://assets/chapter/window_open.png")
+			_play_effect(WINDOW_SOUND)
 			town.journal.update_task(MAIN, "穿过侧窗，到晾衣架屋顶")
 		"拨掉木夹":
 			clip_free = true
@@ -415,7 +524,10 @@ func swat() -> bool:
 			_push_delivery_crate()
 		"拨开小门插销":
 			_open_service_door()
+			_play_effect(BOLT_SOUND)
 			town._say(town.Speaker.YANGYANG, "听见楼下咔哒一声。小门开了！")
+		"拨动灯罩":
+			_turn_lantern_reflector()
 		_: return false
 	return true
 
@@ -433,6 +545,7 @@ func _can_push_crate() -> bool:
 
 func _push_delivery_crate() -> void:
 	var direction := -1.0 if town.cat.sprite.flip_h else 1.0
+	_play_effect(CRATE_SOUND)
 	crate_moving = true
 	_update_pressure_plate()
 	var crate_slide := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
@@ -475,6 +588,7 @@ func _set_delivery_gate(open: bool, animate: bool) -> void:
 		collision.set_deferred("disabled", open)
 		return
 
+	_play_effect(GATE_SOUND)
 	collision.set_deferred("disabled", false)
 	gate_motion = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	var duration := 0.20 if open else 0.30
@@ -560,6 +674,8 @@ func _enter(target: Room, spawn: Vector2) -> void:
 	town.cat.position = spawn + Vector2(x, 0)
 	town.cat.velocity = Vector2.ZERO
 	town.dialogue_panel.hide()
+	if room == Room.STREET and lantern_guest_pending:
+		_welcome_lantern_guest()
 
 
 func _room_x() -> float:
@@ -853,6 +969,50 @@ func _build_service_shortcut() -> void:
 	apple_stall.hide()
 
 
+func _build_lantern_chapter() -> void:
+	var hook := LANTERN_HOOK + Vector2(ROOF_X, 0)
+	lantern_hook = _mechanism_line(self, [
+		hook + Vector2(17, -38), hook + Vector2(5, -38), hook + Vector2(5, -19),
+		hook + Vector2(-6, -16), hook + Vector2(-10, -23),
+	], 5, Color("#573b2a"))
+	lantern_hook.hide()
+	rooftop_lantern = Node2D.new()
+	rooftop_lantern.position = hook + Vector2(-6, 4)
+	add_child(rooftop_lantern)
+	roof_light = _draw_lantern(rooftop_lantern, 97)
+	roof_light.rotation = PI
+	_mechanism_line(rooftop_lantern, [Vector2(14, 12), Vector2(14, 66), Vector2(3, 72)], 4, Color("#68462f"))
+	rooftop_lantern.hide()
+
+	street_lantern = Node2D.new()
+	street_lantern.position = STREET_SERVICE_DOOR + Vector2(-27, -145)
+	add_child(street_lantern)
+	_draw_lantern(street_lantern, 137)
+	street_lantern.hide()
+	lantern_guest = _sprite("mouse_4.png", Vector2(905, 431), 53)
+	lantern_guest.hide()
+
+
+func _draw_lantern(parent: Node2D, reach: float) -> Polygon2D:
+	var beam := Polygon2D.new()
+	beam.polygon = PackedVector2Array([Vector2(-11, 9), Vector2(11, 9), Vector2(65, reach), Vector2(-65, reach)])
+	beam.color = Color("#ffd17347")
+	parent.add_child(beam)
+	var glass := Polygon2D.new()
+	glass.polygon = PackedVector2Array([
+		Vector2(-12, -10), Vector2(12, -10), Vector2(9, 11), Vector2(-9, 11),
+	])
+	glass.color = Color("#ffe0a0")
+	parent.add_child(glass)
+	var frame_color := Color("#623d29")
+	_mechanism_line(parent, [Vector2(-14, -11), Vector2(14, -11)], 5, frame_color)
+	_mechanism_line(parent, [Vector2(-11, 12), Vector2(11, 12)], 5, frame_color)
+	_mechanism_line(parent, [Vector2(-11, -9), Vector2(-8, 11)], 3, frame_color)
+	_mechanism_line(parent, [Vector2(11, -9), Vector2(8, 11)], 3, frame_color)
+	_mechanism_line(parent, [Vector2(0, -11), Vector2(0, -21)], 4, frame_color)
+	return beam
+
+
 func _build_service_door(art: Node2D, top_left: Vector2, width: float) -> void:
 	add_child(art)
 	var height := 470.0 - top_left.y
@@ -938,6 +1098,11 @@ func _mechanism_line(parent: Node2D, points: PackedVector2Array, width: float, c
 	line.antialiased = true
 	parent.add_child(line)
 	return line
+
+
+func _play_effect(sound: AudioStream) -> void:
+	effects.stream = sound
+	effects.play()
 
 
 func _bell_sound() -> AudioStreamWAV:
