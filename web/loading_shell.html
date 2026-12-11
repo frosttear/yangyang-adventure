@@ -50,7 +50,7 @@
 		<img id="status-splash" src="loading.webp" alt="" draggable="false" fetchpriority="high">
 		<div id="status-panel">
 			<div id="status-line">
-				<span id="status-label" role="status">正在加载屋顶集市</span>
+				<span id="status-label" role="status">正在加载石板集市</span>
 				<span id="status-percent"></span>
 			</div>
 			<progress id="status-progress" aria-label="加载进度"></progress>
@@ -160,7 +160,7 @@
 					progress.value = current;
 					const loaded = Math.min(100, Math.floor(100 * current / total));
 					percent.textContent = loaded + '%';
-					if (loaded === 100) label.textContent = '正在进入屋顶集市';
+					if (loaded === 100) label.textContent = '正在进入石板集市';
 				},
 			}).then(() => status.remove(), showError);
 		})();

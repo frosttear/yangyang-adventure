@@ -30,7 +30,7 @@ const STREET_BLUE_WINDOW := Vector2(776, 471)
 const MARKET_ARCH := Vector2(438, 471)
 const BACK_LANE_DOOR := Vector2(193, 470)
 const RESET_LEVER := Vector2(264, 470)
-const BEAR_WINDOW := Vector2(1004, 395)
+const BEAR_WINDOW := Vector2(994, 252)
 const BLUE_ROOF_WALL_X := 1020.0
 const PRESSURE_PLATE_X := 350.0
 const CRATE_START_X := 470.0
@@ -192,7 +192,7 @@ func interact_hint() -> String:
 				return "重置木箱"
 			if _near(BACK_LANE_DOOR, 42):
 				return "回到集市"
-			if not gate_open and _near(Vector2(DELIVERY_GATE_X, 470), 65):
+			if not gate_open and absf(_local_cat().x - DELIVERY_GATE_X) < 65:
 				return "查看挡门"
 			if gate_open and _near(BEAR_WINDOW, 54):
 				return "把信交给小熊" if delivery == Delivery.WINDOW_FOUND else "和小熊说话"
@@ -248,7 +248,8 @@ func interact() -> bool:
 			_reset_delivery_crate()
 			town._say(town.Speaker.YANGYANG, "木箱回到起点了，可以再试一次。")
 		"查看挡门":
-			town._say(town.Speaker.YANGYANG, "铜线从踏板连到横闩。踏板得一直压着，我才拨得动它。")
+			town.journal.update_task(LETTER, "找出挡门的开法")
+			town._say(town.Speaker.YANGYANG, "门升不起来。门框旁那根铜线是通到哪儿的？")
 		"把信交给小熊", "和小熊说话":
 			_talk_to_bear()
 		_: return false
@@ -375,11 +376,7 @@ func _push_delivery_crate() -> void:
 	crate_slide.tween_property(delivery_crate, "position:x", delivery_crate.position.x + direction * CRATE_STEP, 0.19)
 	crate_slide.tween_callback(func() -> void:
 		crate_moving = false
-		_update_pressure_plate()
-		if _plate_pressed():
-			town.journal.update_task(LETTER, "踩上木箱，拨开亮起的横闩")
-		else:
-			town.journal.update_task(LETTER, "让木箱压住铜踏板"))
+		_update_pressure_plate())
 
 
 func _reset_delivery_crate() -> void:
@@ -388,11 +385,20 @@ func _reset_delivery_crate() -> void:
 	crate_moving = false
 	delivery_crate.position.x = BLUE_ROOF_X + CRATE_START_X
 	_update_pressure_plate()
-	town.journal.update_task(LETTER, "看看木箱、铜踏板和挡门的横闩")
+	town.journal.update_task(LETTER, "找路去二楼的蓝窗")
 
 
 func _plate_pressed() -> bool:
-	return not crate_moving and is_equal_approx(delivery_crate.position.x, BLUE_ROOF_X + PRESSURE_PLATE_X)
+	if not crate_moving and is_equal_approx(delivery_crate.position.x, BLUE_ROOF_X + PRESSURE_PLATE_X):
+		return true
+	return room == Room.BLUE_WINDOW_ROOF and town.cat.is_on_floor() \
+		and absf(_local_cat().y - BACK_LANE_DOOR.y) < 8.0 \
+		and absf(_local_cat().x - PRESSURE_PLATE_X) < 31.0
+
+
+func _physics_process(_delta: float) -> void:
+	if room == Room.BLUE_WINDOW_ROOF and not gate_open:
+		_update_pressure_plate()
 
 
 func _update_pressure_plate() -> void:
@@ -727,9 +733,10 @@ func _build_delivery() -> void:
 	_room_floor(x, BACK_LANE_DOOR.y)
 	town._solid(Vector2(x + (BLUE_ROOF_WALL_X + 1280.0) / 2.0, 274), Vector2(1280.0 - BLUE_ROOF_WALL_X, 548))
 
-	# Follow the painted sill's downward angle while keeping the jambs upright.
+	# The lower painted window stays on the ground floor. The blue window
+	# sits above it at the top of the exterior landings.
 	var casement := Node2D.new()
-	casement.transform = Transform2D(Vector2(1, 0.15), Vector2.DOWN, Vector2(x + 1027, 253))
+	casement.transform = Transform2D(Vector2(1, 0.13), Vector2.DOWN, Vector2(x + 1027, 148))
 	add_child(casement)
 	var window_interior := Polygon2D.new()
 	window_interior.polygon = PackedVector2Array([
@@ -749,11 +756,25 @@ func _build_delivery() -> void:
 	walkway.scale.y = 0.43
 	town._platform(Vector2(x + 799, 447), x + 813)
 	town._platform(Vector2(x + 825, 425), x + 842)
-	town._platform(Vector2(x + 861, BEAR_WINDOW.y), x + BLUE_ROOF_WALL_X)
+	town._platform(Vector2(x + 861, 395), x + BLUE_ROOF_WALL_X)
+	_build_upper_landing(Vector2(916, 326))
+	_build_upper_landing(Vector2(954, BEAR_WINDOW.y))
 	_build_delivery_gate()
 
 	town.portraits[town.Speaker.RABBIT] = town._portrait(rabbit.texture, Rect2(35, 90, 178, 178))
 	town.portraits[town.Speaker.BEAR] = town._portrait(bear.texture, Rect2(105, 0, 212, 212))
+
+
+func _build_upper_landing(left: Vector2) -> void:
+	var landing := Node2D.new()
+	landing.position = Vector2(BLUE_ROOF_X, 0)
+	add_child(landing)
+	var end := Vector2(1041, left.y)
+	var wood := Color("#704a34")
+	_mechanism_line(landing, [left + Vector2(14, 6), end + Vector2(-6, 38)], 8, wood)
+	_mechanism_line(landing, [left + Vector2(1, 7), end + Vector2(0, 7)], 14, wood)
+	_mechanism_line(landing, [left + Vector2(1, 2), end + Vector2(0, 2)], 5, Color("#bf966a"))
+	town._platform(left + Vector2(BLUE_ROOF_X, 0), BLUE_ROOF_X + BLUE_ROOF_WALL_X)
 
 
 func _build_delivery_gate() -> void:
