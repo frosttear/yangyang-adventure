@@ -2,7 +2,7 @@ extends Node2D
 
 enum Room { STREET, ATTIC, ROOF, BLUE_WINDOW_ROOF }
 enum Delivery { WAITING, INVITED, VIEW_BLOCKED, WINDOW_FOUND, DELIVERED }
-enum Apples { WAITING, DOOR_OPEN, PLANK_DOWN, AT_MARKET, FINISHED }
+enum Apples { WAITING, DOOR_OPEN, PLANK_CARRIED, PLANK_DOWN, AT_MARKET, FINISHED }
 enum Night { WAITING, CARRYING, SAW_ENTRANCE, SITED, HUNG, LIT, FINISHED }
 
 const ChapterSave := preload("res://chapter_save.gd")
@@ -41,7 +41,8 @@ const BEAR_WINDOW := Vector2(994, 252)
 const SERVICE_BOLT := Vector2(986, 326)
 const COURTYARD_SERVICE_DOOR := Vector2(994, 470)
 const STREET_SERVICE_DOOR := Vector2(1220, 471)
-const PLANK_CATCH := Vector2(1059, 310)
+const SPARE_PLANK_SPOT := Vector2(541, 470)
+const DRAIN_SPOT := Vector2(1121, 471)
 const APPLE_CART_SPOT := Vector2(1183, 471)
 const APPLE_STALL_SPOT := Vector2(842, 471)
 const LANTERN_HOOK := Vector2(1050, 364)
@@ -100,7 +101,10 @@ var service_bolt: Line2D
 var apple_stall := Node2D.new()
 var apple_route := Node2D.new()
 var drain_plank := Node2D.new()
+var spare_plank := Node2D.new()
 var apple_cart := Node2D.new()
+var cart_bear: Sprite2D
+var cart_wheels: Array[Line2D] = []
 var cart_moving := false
 var blue_window: Sprite2D
 var delivery_crate: StaticBody2D
@@ -204,9 +208,6 @@ func heading() -> String:
 
 func swat_hint() -> String:
 	match room:
-		Room.STREET:
-			if apples == Apples.DOOR_OPEN and _near(PLANK_CATCH, 51):
-				return "拨开木板扣"
 		Room.ATTIC:
 			if met_maple and not opened_window and _near(WINDOW):
 				return "拨开侧窗"
@@ -246,6 +247,8 @@ func interact_hint() -> String:
 				return "看清月亮木牌"
 			if apples == Apples.FINISHED and night == Night.WAITING and _near(APPLE_STALL_SPOT, 56):
 				return "和小熊说话"
+			if apples == Apples.PLANK_CARRIED and _near(DRAIN_SPOT, 40):
+				return "铺上木板"
 			if _near(APPLE_CART_SPOT, 17):
 				if apples == Apples.PLANK_DOWN and not cart_moving:
 					return "请小熊推车"
@@ -272,6 +275,8 @@ func interact_hint() -> String:
 		Room.BLUE_WINDOW_ROOF:
 			if _near(BACK_LANE_DOOR, 42):
 				return "回到集市"
+			if apples == Apples.DOOR_OPEN and _near(SPARE_PLANK_SPOT, 52):
+				return "捡起木板"
 			if not gate_open and absf(_local_cat().x - DELIVERY_GATE_X) < 65:
 				return "查看挡门"
 			if delivery == Delivery.DELIVERED and _near(COURTYARD_SERVICE_DOOR, 47):
@@ -383,7 +388,15 @@ func interact() -> bool:
 		"从小门回集市":
 			_enter(Room.STREET, STREET_SERVICE_DOOR - Vector2(47, 0))
 		"看看苹果车":
-			town._say(town.Speaker.BEAR, "我把苹果放上车啦。你能跳过排水沟，车轮可过不去。")
+			town.journal.update_task(APPLES, "找一块能盖住排水沟的木板")
+			town._say(town.Speaker.BEAR, "苹果都装好了，可车轮跨不过这条沟。后院的柴堆旁好像有块宽木板。")
+		"捡起木板":
+			apples = Apples.PLANK_CARRIED
+			spare_plank.hide()
+			town.cat.set_carrying_plank(true)
+			town.journal.update_task(APPLES, "把木板带到小门外的排水沟")
+		"铺上木板":
+			_lower_drain_plank(true)
 		"请小熊推车":
 			_send_apple_cart()
 		_: return false
@@ -471,19 +484,30 @@ func _open_service_door() -> void:
 
 func _lower_drain_plank(animate: bool) -> void:
 	apples = Apples.PLANK_DOWN
+	town.cat.set_carrying_plank(false)
+	spare_plank.hide()
+	drain_plank.show()
 	if animate:
 		_play_effect(GATE_SOUND)
-		create_tween().tween_property(drain_plank, "rotation", 0.0, 0.28).set_trans(Tween.TRANS_SINE)
-	else:
-		drain_plank.rotation = 0.0
 	town.journal.update_task(APPLES, "回小门边，叫小熊推车过来")
 
 
 func _send_apple_cart() -> void:
 	cart_moving = true
 	town._say(town.Speaker.BEAR, "木板稳了！我来把车推过来。")
+	var start := apple_cart.position.x
+	var destination := APPLE_STALL_SPOT.x + 5.0
+	var travel := destination - start
+	var bear_stance := cart_bear.position
 	var trip := create_tween()
-	trip.tween_property(apple_cart, "position:x", APPLE_STALL_SPOT.x + 5.0, 3.0)
+	trip.tween_method(func(progress: float) -> void:
+		apple_cart.position.x = lerpf(start, destination, progress)
+		var stride := progress * TAU * 8.0
+		cart_bear.position = bear_stance + Vector2(cos(stride) * 1.4, -absf(sin(stride)) * 3.0)
+		cart_bear.rotation = 0.11 + sin(stride) * 0.035
+		for wheel in cart_wheels:
+			wheel.rotation = travel * progress / 8.0
+	, 0.0, 1.0, 3.0)
 	trip.tween_callback(_bring_apples_to_market)
 
 
@@ -589,8 +613,6 @@ func swat() -> bool:
 			town._say(town.Speaker.YANGYANG, "听见楼下咔哒一声。小门开了！")
 		"拨动灯罩":
 			_turn_lantern_reflector()
-		"拨开木板扣":
-			_lower_drain_plank(true)
 		_: return false
 	return true
 
@@ -1038,19 +1060,28 @@ func _build_service_shortcut() -> void:
 func _build_apple_route() -> void:
 	add_child(apple_route)
 	var dark := Color("#543d30")
-	_mechanism_line(apple_route, [Vector2(1100, 474), Vector2(1142, 474)], 13, dark)
-	_mechanism_line(apple_route, [
-		Vector2(1144, 470), Vector2(1144, 330), Vector2(1061, 330), Vector2(1061, 290),
-	], 2, Color("#a88357"))
-	_mechanism_line(apple_route, [Vector2(1053, 291), Vector2(1069, 291)], 6, dark)
-	drain_plank.position = Vector2(1145, 471)
-	drain_plank.rotation = PI / 2.0
-	apple_route.add_child(drain_plank)
-	_mechanism_line(drain_plank, [Vector2(-48, 1), Vector2(2, 1)], 10, dark)
-	_mechanism_line(drain_plank, [Vector2(-47, -2), Vector2(2, -2)], 5, Color("#c9915e"))
+	_mechanism_line(self, [Vector2(1100, 475), Vector2(1142, 475)], 13, dark)
+	_mechanism_line(self, [Vector2(1100, 468), Vector2(1142, 468)], 4, Color("#aa8f74"))
+	_mechanism_line(self, [Vector2(1105, 477), Vector2(1137, 477)], 3, Color("#5e6868"))
+	drain_plank.position = Vector2(1145, 468)
+	add_child(drain_plank)
+	_draw_bridge_plank(drain_plank)
+	drain_plank.hide()
+
+	spare_plank.position = Vector2(BLUE_ROOF_X + SPARE_PLANK_SPOT.x + 22, 464)
+	spare_plank.rotation = 0.14
+	add_child(spare_plank)
+	_draw_bridge_plank(spare_plank)
+	var carried_plank := Node2D.new()
+	carried_plank.position = Vector2(26, 5)
+	carried_plank.scale = Vector2.ONE * 1.5
+	carried_plank.rotation = -0.12
+	town.cat.plank_anchor.add_child(carried_plank)
+	_draw_bridge_plank(carried_plank)
 
 	apple_cart.position = APPLE_CART_SPOT + Vector2(20, 0)
 	apple_route.add_child(apple_cart)
+	cart_bear = _sprite("delivery/bear-idle.png", Vector2(17, -89), 67, apple_cart)
 	_sprite("delivery/apple-basket.png", Vector2(-19, -69), 39, apple_cart)
 	_mechanism_line(apple_cart, [Vector2(-24, -22), Vector2(33, -22), Vector2(42, -34)], 8, dark)
 	for wheel_x in [-15, 15]:
@@ -1063,7 +1094,15 @@ func _build_apple_route() -> void:
 		for segment in 14:
 			wheel.add_point(Vector2.from_angle(TAU * float(segment) / 14.0) * 8.0)
 		apple_cart.add_child(wheel)
+		_mechanism_line(wheel, [Vector2(-7, 0), Vector2(7, 0)], 2, Color("#bd986d"))
+		_mechanism_line(wheel, [Vector2(0, -7), Vector2(0, 7)], 2, Color("#bd986d"))
+		cart_wheels.append(wheel)
 	apple_route.hide()
+
+
+func _draw_bridge_plank(parent: Node2D) -> void:
+	_mechanism_line(parent, [Vector2(-48, 1), Vector2(2, 1)], 10, Color("#543d30"))
+	_mechanism_line(parent, [Vector2(-47, -2), Vector2(2, -2)], 5, Color("#c9915e"))
 
 
 func _build_lantern_chapter() -> void:

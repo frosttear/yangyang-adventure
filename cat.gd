@@ -38,6 +38,7 @@ var shape := CollisionShape2D.new()
 var rectangle := RectangleShape2D.new()
 var scarf_anchor := Node2D.new()
 var lantern_anchor := Node2D.new()
+var plank_anchor := Node2D.new()
 
 
 func _ready() -> void:
@@ -72,6 +73,8 @@ func _ready() -> void:
 	sprite.add_child(scarf_anchor)
 	lantern_anchor.hide()
 	sprite.add_child(lantern_anchor)
+	plank_anchor.hide()
+	sprite.add_child(plank_anchor)
 
 
 func set_carrying_scarf(carrying: bool) -> void:
@@ -86,8 +89,14 @@ func set_carrying_lantern(carrying: bool) -> void:
 		_update_carried_items()
 
 
+func set_carrying_plank(carrying: bool) -> void:
+	plank_anchor.visible = carrying
+	if carrying:
+		_update_carried_items()
+
+
 func _process(_delta: float) -> void:
-	if scarf_anchor.visible or lantern_anchor.visible:
+	if scarf_anchor.visible or lantern_anchor.visible or plank_anchor.visible:
 		_update_carried_items()
 
 
@@ -100,6 +109,8 @@ func _update_carried_items() -> void:
 	scarf_anchor.scale.x = facing
 	lantern_anchor.position = mouth_offset
 	lantern_anchor.scale.x = facing
+	plank_anchor.position = mouth_offset
+	plank_anchor.scale.x = facing
 
 
 static func add_animation(
@@ -182,7 +193,7 @@ func _physics_process(delta: float) -> void:
 	elif absf(velocity.x) > 10.0:
 		sprite.play(&"run" if running else &"walk")
 	else:
-		sprite.play(&"idle" if scarf_anchor.visible or lantern_anchor.visible else &"groom")
+		sprite.play(&"idle" if scarf_anchor.visible or lantern_anchor.visible or plank_anchor.visible else &"groom")
 
 
 func _set_sprite_height(height: float) -> void:
