@@ -16,12 +16,12 @@ static func load_checkpoint() -> Checkpoint:
 	return checkpoint as Checkpoint
 
 
-static func save_checkpoint(checkpoint: Checkpoint) -> void:
+static func save_checkpoint(checkpoint: Checkpoint) -> bool:
 	var temporary_path := SAVE_PATH + ".tmp"
 	var file := FileAccess.open(temporary_path, FileAccess.WRITE)
 	if file == null:
 		push_warning("Could not open the chapter save.")
-		return
+		return false
 	file.store_8(FORMAT_VERSION)
 	file.store_8(checkpoint)
 	file.flush()
@@ -31,3 +31,4 @@ static func save_checkpoint(checkpoint: Checkpoint) -> void:
 		error = DirAccess.rename_absolute(temporary_path, SAVE_PATH)
 	if error != OK:
 		push_warning("Could not write the chapter save: %s" % error_string(error))
+	return error == OK

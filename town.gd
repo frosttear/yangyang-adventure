@@ -34,6 +34,10 @@ var objective: Label
 var hint: Label
 var hint_panel: PanelContainer
 var controls_panel: PanelContainer
+var save_notice: PanelContainer
+var save_notice_icon: TextureRect
+var save_notice_label: Label
+var save_notice_tween: Tween
 var touch_controls := TouchControls.new()
 var journal := TaskJournal.new()
 var chapter := MarketChapter.new()
@@ -199,7 +203,7 @@ func _talk_to_dog() -> void:
 			dog.stop()
 			dog.play(&"receive")
 			chapter.begin()
-			ChapterSave.save_checkpoint(ChapterSave.Checkpoint.PROLOGUE)
+			save_checkpoint(ChapterSave.Checkpoint.PROLOGUE)
 			_say(Speaker.ZAIZAI, "找回来啦！谢谢你，羊羊。怎么还没响开张铃？从雨棚旁的窗户上去看看吧。")
 		ScarfState.RETURNED:
 			if chapter.bell_rung:
@@ -381,8 +385,62 @@ func _build_hud() -> void:
 	journal.theme = hud_theme
 	hud.add_child(journal)
 	journal.visibility_toggled.connect(_on_journal_toggled)
+	_build_save_notice(hud)
 	if TouchControls.device_has_touch():
 		_enable_touch_controls()
+
+
+func _build_save_notice(hud: CanvasLayer) -> void:
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	save_notice = _panel(overlay, Vector2.ZERO, Color("#fff4dd"))
+	save_notice.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	save_notice.offset_left = -218
+	save_notice.offset_right = -18
+	_place_save_notice(63)
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10)
+	save_notice.add_child(row)
+	save_notice_icon = TextureRect.new()
+	save_notice_icon.texture = portraits[Speaker.YANGYANG]
+	save_notice_icon.custom_minimum_size = Vector2(30, 30)
+	save_notice_icon.pivot_offset = Vector2(15, 15)
+	save_notice_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	save_notice_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	save_notice_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(save_notice_icon)
+	save_notice_label = Label.new()
+	save_notice_label.add_theme_font_size_override("font_size", 18)
+	save_notice_label.add_theme_color_override("font_color", INK)
+	row.add_child(save_notice_label)
+	save_notice.hide()
+
+
+func _place_save_notice(bottom_margin: float) -> void:
+	save_notice.offset_top = -bottom_margin - 51
+	save_notice.offset_bottom = -bottom_margin
+
+
+func save_checkpoint(progress: ChapterSave.Checkpoint) -> void:
+	if save_notice_tween and save_notice_tween.is_running():
+		save_notice_tween.kill()
+	save_notice.modulate.a = 1.0
+	save_notice_icon.rotation = 0.0
+	save_notice_label.text = "自动保存中…"
+	save_notice.show()
+	var saved := ChapterSave.save_checkpoint(progress)
+	save_notice_tween = create_tween()
+	if saved:
+		save_notice_tween.tween_property(save_notice_icon, "rotation", TAU, 0.95)
+	else:
+		save_notice_label.text = "自动保存失败"
+		save_notice_tween.tween_interval(2.1)
+	save_notice_tween.tween_property(save_notice, "modulate:a", 0.0, 0.22)
+	save_notice_tween.tween_callback(save_notice.hide)
 
 
 func _show_opening() -> void:
@@ -504,6 +562,7 @@ func _close_opening() -> void:
 
 func _enable_touch_controls() -> void:
 	get_window().content_scale_size = Vector2i(1280, 710)
+	_place_save_notice(151)
 	controls_panel.hide()
 	touch_controls.show()
 	journal.use_touch_label()

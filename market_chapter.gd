@@ -319,14 +319,14 @@ func interact() -> bool:
 		"和熊猫说话":
 			if not finished:
 				_finish_market(true)
-				ChapterSave.save_checkpoint(ChapterSave.Checkpoint.MARKET_OPENED)
+				town.save_checkpoint(ChapterSave.Checkpoint.MARKET_OPENED)
 			if apples == Apples.AT_MARKET:
 				_finish_apples(true)
-				ChapterSave.save_checkpoint(ChapterSave.Checkpoint.APPLES_DELIVERED)
+				town.save_checkpoint(ChapterSave.Checkpoint.APPLES_DELIVERED)
 				town._say(town.Speaker.PANDA, "苹果到啦！小熊说这是今年第一篮，要分给来赶集的街坊。")
 			elif night == Night.LIT:
 				_finish_lantern_chapter()
-				ChapterSave.save_checkpoint(ChapterSave.Checkpoint.MARKET_LIT)
+				town.save_checkpoint(ChapterSave.Checkpoint.MARKET_LIT)
 				town._say(town.Speaker.PANDA, "刚才小鼠循着灯走来了。坐这儿吧，第一盘点心还给你留着呢。")
 			elif night == Night.FINISHED:
 				town._say(town.Speaker.PANDA, "灯会一直亮到收摊。羊羊，再吃一块点心吧。")
@@ -442,7 +442,7 @@ func _talk_to_bear() -> void:
 		return
 	_finish_delivery()
 	_play_effect(WINDOW_SOUND)
-	ChapterSave.save_checkpoint(ChapterSave.Checkpoint.LETTER_DELIVERED)
+	town.save_checkpoint(ChapterSave.Checkpoint.LETTER_DELIVERED)
 	bear.texture = preload("res://assets/chapter/delivery/bear-receiving.png")
 	get_tree().create_timer(2.0, false).timeout.connect(func() -> void:
 		bear.texture = preload("res://assets/chapter/delivery/bear-idle.png"))
