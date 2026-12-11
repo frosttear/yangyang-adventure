@@ -37,6 +37,7 @@ var posture_blend := 0.0
 var shape := CollisionShape2D.new()
 var rectangle := RectangleShape2D.new()
 var scarf_anchor := Node2D.new()
+var lantern_anchor := Node2D.new()
 
 
 func _ready() -> void:
@@ -69,25 +70,36 @@ func _ready() -> void:
 	scarf_anchor.hide()
 	scarf_anchor.add_child(carried_scarf)
 	sprite.add_child(scarf_anchor)
+	lantern_anchor.hide()
+	sprite.add_child(lantern_anchor)
 
 
 func set_carrying_scarf(carrying: bool) -> void:
 	scarf_anchor.visible = carrying
 	if carrying:
-		_update_scarf_anchor()
+		_update_carried_items()
+
+
+func set_carrying_lantern(carrying: bool) -> void:
+	lantern_anchor.visible = carrying
+	if carrying:
+		_update_carried_items()
 
 
 func _process(_delta: float) -> void:
-	if scarf_anchor.visible:
-		_update_scarf_anchor()
+	if scarf_anchor.visible or lantern_anchor.visible:
+		_update_carried_items()
 
 
-func _update_scarf_anchor() -> void:
+func _update_carried_items() -> void:
 	var facing := -1.0 if sprite.flip_h else 1.0
 	var poses: Array = MOUTH_POSITIONS.get(sprite.animation, MOUTH_POSITIONS[&"idle"])
 	var mouth: Vector2 = poses[sprite.frame]
-	scarf_anchor.position = (mouth - Vector2(125, 105)) * Vector2(facing, 1.0)
+	var mouth_offset := (mouth - Vector2(125, 105)) * Vector2(facing, 1.0)
+	scarf_anchor.position = mouth_offset
 	scarf_anchor.scale.x = facing
+	lantern_anchor.position = mouth_offset
+	lantern_anchor.scale.x = facing
 
 
 static func add_animation(
@@ -170,7 +182,7 @@ func _physics_process(delta: float) -> void:
 	elif absf(velocity.x) > 10.0:
 		sprite.play(&"run" if running else &"walk")
 	else:
-		sprite.play(&"idle" if scarf_anchor.visible else &"groom")
+		sprite.play(&"idle" if scarf_anchor.visible or lantern_anchor.visible else &"groom")
 
 
 func _set_sprite_height(height: float) -> void:

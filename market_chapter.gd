@@ -1,8 +1,8 @@
 extends Node2D
 
 enum Room { STREET, ATTIC, ROOF, BLUE_WINDOW_ROOF }
-enum Delivery { WAITING, INVITED, WINDOW_FOUND, DELIVERED }
-enum Apples { WAITING, DOOR_OPEN, AT_MARKET, FINISHED }
+enum Delivery { WAITING, INVITED, VIEW_BLOCKED, WINDOW_FOUND, DELIVERED }
+enum Apples { WAITING, DOOR_OPEN, PLANK_DOWN, AT_MARKET, FINISHED }
 enum Night { WAITING, CARRYING, SAW_ENTRANCE, SITED, HUNG, LIT, FINISHED }
 
 const ChapterSave := preload("res://chapter_save.gd")
@@ -33,15 +33,19 @@ const MARKET_STAIRS_FOOT := Vector2(1165, 471)
 const PANDA := Vector2(333, 471)
 const RABBIT := Vector2(553, 471)
 const STREET_BLUE_WINDOW := Vector2(776, 471)
+const STREET_LOOKOUT := Vector2(798, 367)
 const MARKET_ARCH := Vector2(438, 471)
 const BACK_LANE_DOOR := Vector2(193, 470)
 const BEAR_WINDOW := Vector2(994, 252)
 const SERVICE_BOLT := Vector2(986, 326)
 const COURTYARD_SERVICE_DOOR := Vector2(994, 470)
 const STREET_SERVICE_DOOR := Vector2(1220, 471)
+const PLANK_CATCH := Vector2(1059, 310)
+const APPLE_CART_SPOT := Vector2(1183, 471)
 const APPLE_STALL_SPOT := Vector2(842, 471)
 const LANTERN_HOOK := Vector2(1050, 364)
 const LANTERN_REFLECTOR := Vector2(1050, 470)
+const EVENING_COLOR := Color("#aaa5c4")
 const BLUE_ROOF_WALL_X := 1020.0
 const PRESSURE_PLATE_X := 350.0
 const CRATE_START_X := 470.0
@@ -92,6 +96,10 @@ var courtyard_service_door := Node2D.new()
 var closed_service_doors: Array[Node2D] = []
 var service_bolt: Line2D
 var apple_stall := Node2D.new()
+var apple_route := Node2D.new()
+var drain_plank := Node2D.new()
+var apple_cart := Node2D.new()
+var cart_moving := false
 var blue_window: Sprite2D
 var delivery_crate: StaticBody2D
 var crate_moving := false
@@ -168,8 +176,9 @@ func restore_market(checkpoint: ChapterSave.Checkpoint) -> void:
 		_finish_delivery()
 		if checkpoint >= ChapterSave.Checkpoint.APPLES_DELIVERED:
 			_open_service_door()
+			_lower_drain_plank(false)
 			_bring_apples_to_market()
-			_finish_apples()
+			_finish_apples(false)
 			if checkpoint == ChapterSave.Checkpoint.MARKET_LIT:
 				lantern_hook.show()
 				rooftop_lantern.show()
@@ -193,6 +202,9 @@ func heading() -> String:
 
 func swat_hint() -> String:
 	match room:
+		Room.STREET:
+			if apples == Apples.DOOR_OPEN and _near(PLANK_CATCH, 51):
+				return "拨开木板扣"
 		Room.ATTIC:
 			if met_maple and not opened_window and _near(WINDOW):
 				return "拨开侧窗"
@@ -225,9 +237,16 @@ func interact_hint() -> String:
 			if rabbit_ready and _near(RABBIT, 55):
 				return "和兔子说话"
 			if delivery == Delivery.INVITED and _near(STREET_BLUE_WINDOW, 77):
-				return "比对月亮图案"
+				return "抬头找蓝窗"
+			if delivery == Delivery.VIEW_BLOCKED and _near(STREET_LOOKOUT, 65):
+				return "看清月亮木牌"
 			if apples == Apples.FINISHED and night == Night.WAITING and _near(APPLE_STALL_SPOT, 56):
 				return "和小熊说话"
+			if _near(APPLE_CART_SPOT, 17):
+				if apples == Apples.PLANK_DOWN and not cart_moving:
+					return "请小熊推车"
+				if apples == Apples.DOOR_OPEN:
+					return "看看苹果车"
 			if delivery == Delivery.DELIVERED and _near(STREET_SERVICE_DOOR, 38):
 				if night == Night.CARRYING:
 					return "看看巷口"
@@ -298,7 +317,7 @@ func interact() -> bool:
 				_finish_market(true)
 				ChapterSave.save_checkpoint(ChapterSave.Checkpoint.MARKET_OPENED)
 			if apples == Apples.AT_MARKET:
-				_finish_apples()
+				_finish_apples(true)
 				ChapterSave.save_checkpoint(ChapterSave.Checkpoint.APPLES_DELIVERED)
 				town._say(town.Speaker.PANDA, "苹果到啦！小熊说这是今年第一篮，要分给来赶集的街坊。")
 			elif night == Night.LIT:
@@ -313,11 +332,15 @@ func interact() -> bool:
 				town._say(town.Speaker.PANDA, "第一盘点心留给敲铃的朋友。今天是你呀，羊羊！")
 		"和兔子说话":
 			_talk_to_rabbit()
-		"比对月亮图案":
+		"抬头找蓝窗":
+			delivery = Delivery.VIEW_BLOCKED
+			town.journal.update_task(LETTER, "换个高处，看清蓝窗边的木牌")
+			town._say(town.Speaker.YANGYANG, "看见蓝窗啦，可瓦檐遮住了木牌的尖角。得从高一点的地方看。", INVITATION)
+		"看清月亮木牌":
 			delivery = Delivery.WINDOW_FOUND
 			back_lane_sign.show()
 			town.journal.update_task(LETTER, "穿过集市拱门，去里面的蓝窗")
-			town._say(town.Speaker.YANGYANG, "就是那扇蓝窗！从集市的拱门进去，就能到里面那排房子。", INVITATION)
+			town._say(town.Speaker.YANGYANG, "木牌上也缺了同一个角。就是拱门里那排房子的蓝窗！", BLUE_WINDOW_CLOSED)
 		"穿过拱门":
 			_enter(Room.BLUE_WINDOW_ROOF, Vector2(242, BACK_LANE_DOOR.y))
 			if delivery == Delivery.WINDOW_FOUND:
@@ -328,6 +351,7 @@ func interact() -> bool:
 		"把信交给小熊", "和小熊说话":
 			if room == Room.STREET:
 				night = Night.CARRYING
+				town.cat.set_carrying_lantern(true)
 				town.journal.update_task(LANTERN, "拿着灯笼去看看巷口")
 				town._say(town.Speaker.BEAR, "我带了盏灯笼。刚才有人走到小门外，看见里头黑着，就折回去了。")
 			else:
@@ -338,6 +362,7 @@ func interact() -> bool:
 			town._say(town.Speaker.YANGYANG, "拐角挡住了摊子的光。枫叶从高处看得远，也许知道灯该挂哪儿。")
 		"挂上灯笼":
 			night = Night.HUNG
+			town.cat.set_carrying_lantern(false)
 			rooftop_lantern.show()
 			_play_effect(LANTERN_SOUND)
 			town.journal.update_task(LANTERN, "从外檐下跳，看看灯光照向哪里")
@@ -350,12 +375,11 @@ func interact() -> bool:
 		"从小门进后院":
 			_enter(Room.BLUE_WINDOW_ROOF, COURTYARD_SERVICE_DOOR - Vector2(52, 0))
 		"从小门回集市":
-			var first_trip := apples == Apples.DOOR_OPEN
-			if first_trip:
-				_bring_apples_to_market()
 			_enter(Room.STREET, STREET_SERVICE_DOOR - Vector2(47, 0))
-			if first_trip:
-				town._say(town.Speaker.BEAR, "门开啦，我这就带苹果去摊前。")
+		"看看苹果车":
+			town._say(town.Speaker.BEAR, "我把苹果放上车啦。你能跳过排水沟，车轮可过不去。")
+		"请小熊推车":
+			_send_apple_cart()
 		_: return false
 	return true
 
@@ -398,6 +422,8 @@ func _talk_to_rabbit() -> void:
 			town._say(town.Speaker.RABBIT, "小熊家的旧门封住啦。能帮我把这封邀请函送到蓝窗吗？", INVITATION)
 		Delivery.INVITED:
 			town._say(town.Speaker.RABBIT, "看信封背面的弯月。去街面右边找找这个图案。", INVITATION)
+		Delivery.VIEW_BLOCKED:
+			town._say(town.Speaker.RABBIT, "从街边的石窗台上，也许看得见那块木牌。")
 		Delivery.WINDOW_FOUND:
 			town._say(town.Speaker.RABBIT, "你找到蓝窗啦！从集市的拱门往里走，就能到那排房子。")
 		Delivery.DELIVERED:
@@ -432,20 +458,47 @@ func _open_service_door() -> void:
 	for door in closed_service_doors:
 		door.hide()
 	service_bolt.rotation = -0.7
-	town.journal.update_task(APPLES, "从小门回集市")
+	apple_route.show()
+	apple_cart.show()
+	town.journal.update_task(APPLES, "从小门出去，看看小熊的苹果车")
+
+
+func _lower_drain_plank(animate: bool) -> void:
+	apples = Apples.PLANK_DOWN
+	if animate:
+		_play_effect(GATE_SOUND)
+		create_tween().tween_property(drain_plank, "rotation", 0.0, 0.28).set_trans(Tween.TRANS_SINE)
+	else:
+		drain_plank.rotation = 0.0
+	town.journal.update_task(APPLES, "回小门边，叫小熊推车过来")
+
+
+func _send_apple_cart() -> void:
+	cart_moving = true
+	town._say(town.Speaker.BEAR, "木板稳了！我来把车推过来。")
+	var trip := create_tween()
+	trip.tween_property(apple_cart, "position:x", APPLE_STALL_SPOT.x + 5.0, 3.0)
+	trip.tween_callback(_bring_apples_to_market)
 
 
 func _bring_apples_to_market() -> void:
 	apples = Apples.AT_MARKET
+	cart_moving = false
+	apple_cart.hide()
 	bear.hide()
 	window_apples.hide()
 	apple_stall.show()
 	town.journal.update_task(APPLES, "去点心摊找熊猫")
 
 
-func _finish_apples() -> void:
+func _finish_apples(animate_evening: bool) -> void:
 	apples = Apples.FINISHED
-	evening_tint.color = Color("#c9bfce")
+	if animate_evening:
+		var sunset := create_tween()
+		sunset.tween_property(evening_tint, "color", Color("#e1c7bc"), 2.4).set_trans(Tween.TRANS_SINE)
+		sunset.tween_property(evening_tint, "color", EVENING_COLOR, 3.6).set_trans(Tween.TRANS_SINE)
+	else:
+		evening_tint.color = EVENING_COLOR
 	town.journal.complete_task(APPLES, "打开小门，让小熊把苹果带到了集市")
 	town.journal.add_task(LANTERN, LANTERN_TITLE, "去苹果篮旁找小熊")
 
@@ -481,6 +534,7 @@ func _welcome_lantern_guest() -> void:
 	var destination := lantern_guest.position
 	var origin := destination + Vector2(285, 0)
 	lantern_guest.position = origin
+	lantern_guest.flip_h = origin.x > destination.x
 	lantern_guest.show()
 	var crossing := create_tween()
 	crossing.tween_method(func(progress: float) -> void:
@@ -528,6 +582,8 @@ func swat() -> bool:
 			town._say(town.Speaker.YANGYANG, "听见楼下咔哒一声。小门开了！")
 		"拨动灯罩":
 			_turn_lantern_reflector()
+		"拨开木板扣":
+			_lower_drain_plank(true)
 		_: return false
 	return true
 
@@ -967,6 +1023,38 @@ func _build_service_shortcut() -> void:
 	_sprite("delivery/bear-idle.png", Vector2(803, 384), 69, apple_stall)
 	_sprite("delivery/apple-basket.png", Vector2(824, 429), 48, apple_stall)
 	apple_stall.hide()
+	_build_apple_route()
+
+
+func _build_apple_route() -> void:
+	add_child(apple_route)
+	var dark := Color("#543d30")
+	_mechanism_line(apple_route, [Vector2(1100, 474), Vector2(1142, 474)], 13, dark)
+	_mechanism_line(apple_route, [
+		Vector2(1144, 470), Vector2(1144, 330), Vector2(1061, 330), Vector2(1061, 290),
+	], 2, Color("#a88357"))
+	_mechanism_line(apple_route, [Vector2(1053, 291), Vector2(1069, 291)], 6, dark)
+	drain_plank.position = Vector2(1145, 471)
+	drain_plank.rotation = PI / 2.0
+	apple_route.add_child(drain_plank)
+	_mechanism_line(drain_plank, [Vector2(-48, 1), Vector2(2, 1)], 10, dark)
+	_mechanism_line(drain_plank, [Vector2(-47, -2), Vector2(2, -2)], 5, Color("#c9915e"))
+
+	apple_cart.position = APPLE_CART_SPOT + Vector2(20, 0)
+	apple_route.add_child(apple_cart)
+	_sprite("delivery/apple-basket.png", Vector2(-19, -69), 39, apple_cart)
+	_mechanism_line(apple_cart, [Vector2(-24, -22), Vector2(33, -22), Vector2(42, -34)], 8, dark)
+	for wheel_x in [-15, 15]:
+		var wheel := Line2D.new()
+		wheel.position = Vector2(wheel_x, -10)
+		wheel.width = 5.0
+		wheel.default_color = dark
+		wheel.closed = true
+		wheel.antialiased = true
+		for segment in 14:
+			wheel.add_point(Vector2.from_angle(TAU * float(segment) / 14.0) * 8.0)
+		apple_cart.add_child(wheel)
+	apple_route.hide()
 
 
 func _build_lantern_chapter() -> void:
@@ -990,13 +1078,21 @@ func _build_lantern_chapter() -> void:
 	_draw_lantern(street_lantern, 137)
 	street_lantern.hide()
 	lantern_guest = _sprite("mouse_4.png", Vector2(905, 431), 53)
+	lantern_guest.flip_h = true
 	lantern_guest.hide()
+
+	var carried_lantern := Node2D.new()
+	carried_lantern.position = Vector2(0, 29)
+	carried_lantern.scale = Vector2.ONE * 1.4
+	town.cat.lantern_anchor.add_child(carried_lantern)
+	_draw_lantern(carried_lantern, 0)
 
 
 func _draw_lantern(parent: Node2D, reach: float) -> Polygon2D:
 	var beam := Polygon2D.new()
 	beam.polygon = PackedVector2Array([Vector2(-11, 9), Vector2(11, 9), Vector2(65, reach), Vector2(-65, reach)])
 	beam.color = Color("#ffd17347")
+	beam.visible = reach > 0.0
 	parent.add_child(beam)
 	var glass := Polygon2D.new()
 	glass.polygon = PackedVector2Array([
