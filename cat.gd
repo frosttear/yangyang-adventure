@@ -48,6 +48,7 @@ func _ready() -> void:
 
 	sprite.sprite_frames = SpriteFrames.new()
 	add_animation(sprite.sprite_frames, &"idle", 6, 9.0, true, [23.0, 1.0, 1.0, 1.0, 1.0, 5.0])
+	add_animation(sprite.sprite_frames, &"groom", 6, 8.0, true, [9.0, 2.0, 2.0, 2.0, 2.0, 6.0])
 	add_animation(sprite.sprite_frames, &"walk", 5, 11.0, true)
 	add_animation(sprite.sprite_frames, &"run", 5, 14.0, true)
 	add_animation(sprite.sprite_frames, &"jump", 6, 10.0, false)
@@ -57,7 +58,7 @@ func _ready() -> void:
 	sprite.position.y = -FEET_FROM_CENTER * SPRITE_SCALE
 	sprite.frame_changed.connect(_on_frame_changed)
 	add_child(sprite)
-	sprite.play(&"idle")
+	sprite.play(&"groom")
 
 	var carried_scarf := Sprite2D.new()
 	carried_scarf.texture = preload("res://assets/scarf_falling.png")
@@ -169,7 +170,7 @@ func _physics_process(delta: float) -> void:
 	elif absf(velocity.x) > 10.0:
 		sprite.play(&"run" if running else &"walk")
 	else:
-		sprite.play(&"idle")
+		sprite.play(&"idle" if scarf_anchor.visible else &"groom")
 
 
 func _set_sprite_height(height: float) -> void:

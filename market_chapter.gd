@@ -16,7 +16,7 @@ const BLUE_WINDOW_CLOSED := preload("res://assets/chapter/delivery/blue-window-c
 const ATTIC_X := 1500.0
 const ROOF_X := 3000.0
 const BLUE_ROOF_X := 4500.0
-const STREET_WINDOW := Vector2(1100, 310)
+const STREET_WINDOW := Vector2(1143, 215)
 const MAPLE := Vector2(676, 486)
 const WINDOW := Vector2(1143, 367)
 const CLIP_SPOT := Vector2(514, 405)
@@ -78,7 +78,8 @@ var clip: Sprite2D
 var hatch: Sprite2D
 var ring: Sprite2D
 var bell: Sprite2D
-var street_door: Sprite2D
+var street_door := Node2D.new()
+var street_sill: CollisionShape2D
 var opening_decor := Node2D.new()
 var market_stairs := Node2D.new()
 var bell_audio := AudioStreamPlayer.new()
@@ -95,7 +96,8 @@ func _ready() -> void:
 func begin() -> void:
 	started = true
 	street_door.show()
-	town.journal.add_task(MAIN, "石板集市开张啦", "从雨棚旁的窗户进阁楼")
+	street_sill.set_deferred("disabled", false)
+	town.journal.add_task(MAIN, "石板集市开张啦", "从雨棚跳上阁楼窗台")
 
 
 func restore_market(letter_delivered: bool) -> void:
@@ -200,7 +202,7 @@ func interact() -> bool:
 			if not met_maple:
 				town.journal.update_task(MAIN, "去纸箱旁找枫叶")
 		"回到街面":
-			_enter(Room.STREET, Vector2(1042, 310))
+			_enter(Room.STREET, STREET_WINDOW)
 		"和枫叶说话":
 			if not met_maple:
 				met_maple = true
@@ -543,11 +545,7 @@ func _build_attic() -> void:
 	_sprite("box_back.png", Vector2(x + 595, 400), 143)
 	maple = _peek("maple", Vector2(x + 667, 394), 0.36)
 	_sprite("box_front.png", Vector2(x + 595, 400), 143)
-	# The bright inset remains visible through the open casement.
-	var outside := _sprite("rooftop.jpg", Vector2(x + 1104, 186), 235)
-	outside.region_enabled = true
-	outside.region_rect = Rect2(15, 28, 310, 524)
-	outside.scale = Vector2(0.25, 0.32)
+	_window_view("rooftop.jpg", Rect2(20, 42, 290, 440), Rect2(x + 1096, 186, 93, 136), self)
 	window_sprite = _sprite("window_closed.png", Vector2(x + 1058, 147), 170)
 	window_sprite.scale.y *= 1.87
 	town._picture(preload("res://assets/crate.png"), Vector2(x + 927, 419), 102, self)
@@ -677,8 +675,16 @@ func _update_rope_illustration() -> void:
 
 
 func _build_street() -> void:
-	street_door = _sprite("window_open.png", Vector2(1033, 206), 132)
+	add_child(street_door)
+	var inside := _window_view("attic.jpg", Rect2(260, 190, 570, 295), Rect2(1091, 114, 99, 80), street_door)
+	inside.modulate = Color("#b09981")
+	var street_frame := _sprite("window_open.png", Vector2(1050, 89), 182, street_door)
+	street_frame.scale.y = 129.0 / street_frame.texture.get_height()
 	street_door.hide()
+	var sill: StaticBody2D = town._solid(Vector2(1142, STREET_WINDOW.y + 4), Vector2(146, 8), true)
+	sill.add_to_group(&"drop_through")
+	street_sill = sill.get_child(0) as CollisionShape2D
+	street_sill.disabled = true
 	add_child(opening_decor)
 	_sprite("flags.png", Vector2(242, 254), 166, opening_decor)
 	_sprite("panda.png", Vector2(303, 349), 98, opening_decor)
@@ -695,6 +701,14 @@ func _build_street() -> void:
 	opening_decor.hide()
 	town.portraits[town.Speaker.PANDA] = town._portrait(
 		preload("res://assets/chapter/panda.png"), Rect2(74, 0, 258, 258))
+
+
+func _window_view(asset: String, source: Rect2, opening: Rect2, parent: Node) -> Sprite2D:
+	var inset := _sprite(asset, opening.position, opening.size.x, parent)
+	inset.region_enabled = true
+	inset.region_rect = source
+	inset.scale = opening.size / source.size
+	return inset
 
 
 func _build_delivery() -> void:
