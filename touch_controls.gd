@@ -5,6 +5,8 @@ signal movement_changed(direction: float, running: bool)
 signal action_requested(action: StringName)
 
 const FONT := preload("res://assets/town-ui.otf")
+const SCENE_HEIGHT := 548
+const STRIP_HEIGHT := 162
 const MOVE_HIT_AREA := Rect2(45, -160, 280, 133)
 const MOVE_CENTER := Vector2(181, -90)
 const MOVE_RADIUS := 63.0
@@ -92,12 +94,29 @@ func _action_center(index: int) -> Vector2:
 	return Vector2(750 + index * 177, ACTION_Y)
 
 
-static func fit_touch_viewport(window: Window, portrait_height: int) -> void:
+# Keep the playfield and the controls in disjoint rectangles even on short screens.
+static func fit_game(window: Window, walking: bool) -> void:
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE if OS.has_feature("web") else Window.CONTENT_SCALE_ASPECT_KEEP
+	var visible_height := SCENE_HEIGHT + (STRIP_HEIGHT if walking else 0)
+	# Web keeps a fixed backing viewport. Crop the unused control strip for illustrations.
+	window.content_scale_size = Vector2i(1280, SCENE_HEIGHT + STRIP_HEIGHT if OS.has_feature("web") else visible_height)
+	_sync_web_aspect(window, visible_height)
+
+
+static func fit_touch_title(window: Window) -> void:
 	var size := window.size
 	var landscape := size.x > size.y and size.y > 0
-	var height := maxi(548, roundi(1280.0 * size.y / maxi(size.x, 1))) if landscape else portrait_height
-	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE if landscape else Window.CONTENT_SCALE_ASPECT_KEEP
+	var height := maxi(548, roundi(1280.0 * size.y / maxi(size.x, 1))) if landscape else 720
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE if landscape or OS.has_feature("web") else Window.CONTENT_SCALE_ASPECT_KEEP
 	window.content_scale_size = Vector2i(1280, height)
+	_sync_web_aspect(window, height)
+
+
+static func _sync_web_aspect(window: Window, visible_height: int) -> void:
+	if OS.has_feature("web"):
+		var canvas = JavaScriptBridge.get_interface("document").getElementById("canvas")
+		# Keep the backing buffer stable while the control strip appears or hides.
+		canvas.fitScene(1280.0 / visible_height, float(window.content_scale_size.y) / visible_height)
 
 
 func _control_point(point: Vector2) -> Vector2:
@@ -106,10 +125,10 @@ func _control_point(point: Vector2) -> Vector2:
 
 func _draw() -> void:
 	var height := get_viewport_rect().size.y
-	var strip_height := maxf(0.0, height - 548.0)
+	var strip_height := maxf(0.0, height - SCENE_HEIGHT)
 	if strip_height > 0.0:
-		draw_rect(Rect2(0, 548, 1280, strip_height), Color("#352820"))
-		draw_line(Vector2(0, 548), Vector2(1280, 548), Color("#b99b78"), 2.0)
+		draw_rect(Rect2(0, SCENE_HEIGHT, 1280, strip_height), Color("#352820"))
+		draw_line(Vector2(0, SCENE_HEIGHT), Vector2(1280, SCENE_HEIGHT), Color("#b99b78"), 2.0)
 	draw_set_transform(Vector2(0, height))
 	draw_circle(MOVE_CENTER, 67, Color("#594332dd"), true, -1, true)
 	draw_arc(MOVE_CENTER, 67, 0, TAU, 64, Color("#b99b78"), 2, true)

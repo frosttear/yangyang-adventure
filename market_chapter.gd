@@ -19,7 +19,7 @@ const CLIP_COMPLETE := "木夹拨开了，绳圈已经松开"
 const HATCH_COMPLETE := "小鼠从挡板后推出了绳头"
 const INVITATION := preload("res://assets/chapter/delivery/invitation.png")
 const BLUE_WINDOW_CLOSED := preload("res://assets/chapter/delivery/blue-window-closed.png")
-const STREET_WIDTH := 1900.0
+const STREET_WIDTH := 1956.0
 const ATTIC_X := 2200.0
 const ROOF_X := 3700.0
 const BLUE_ROOF_X := 5200.0
@@ -35,7 +35,7 @@ const PANDA := Vector2(333, 471)
 const ENDING_TREAT := Vector2(375, 471)
 const RABBIT := Vector2(553, 471)
 const STREET_BLUE_WINDOW := Vector2(1583, 471)
-const STREET_LOOKOUT := Vector2(1594, 377)
+const STREET_LOOKOUT := Vector2(1585, 377)
 const MARKET_ARCH := Vector2(438, 471)
 const BACK_LANE_DOOR := Vector2(193, 470)
 const BEAR_WINDOW := Vector2(994, 252)
@@ -108,6 +108,7 @@ var cart_bear := AnimatedSprite2D.new()
 var cart_wheels: Array[Line2D] = []
 var cart_moving := false
 var blue_window: Sprite2D
+var distant_window: Sprite2D
 var delivery_crate: StaticBody2D
 var crate_moving := false
 var pressure_plate: Line2D
@@ -351,7 +352,7 @@ func interact() -> bool:
 		"抬头找蓝窗":
 			delivery = Delivery.VIEW_BLOCKED
 			town.journal.update_task(LETTER, "换个高处，看清蓝窗边的木牌")
-			town._say(town.Speaker.YANGYANG, "看见蓝窗啦，可瓦檐遮住了木牌的尖角。得从高一点的地方看。", INVITATION)
+			town._say(town.Speaker.YANGYANG, "看见蓝窗啦！站在街上，看不清月亮木牌的尖角。得从高一点的地方看。", INVITATION)
 		"看清月亮木牌":
 			delivery = Delivery.WINDOW_FOUND
 			back_lane_sign.show()
@@ -470,10 +471,10 @@ func _talk_to_bear() -> void:
 func _finish_delivery() -> void:
 	delivery = Delivery.DELIVERED
 	blue_window.texture = preload("res://assets/chapter/delivery/blue-window-open.png")
+	distant_window.texture = blue_window.texture
 	bear.show()
 	town.journal.complete_task(LETTER, "已把集市邀请函交给蓝窗后的小熊")
 	town.journal.add_task(APPLES, APPLES_TITLE, "帮小熊打开楼下的小门")
-	street_service_door.show()
 	courtyard_service_door.show()
 
 
@@ -978,7 +979,7 @@ func _build_street() -> void:
 	ending_treat.hide()
 	var left := MARKET_STAIRS_FOOT + Vector2(-16, 0)
 	var right := MARKET_STAIRS_FOOT + Vector2(16, 0)
-	var rise := Vector2(0, -210)
+	var rise := Vector2(0, -232)
 	for rung in 10:
 		var offset := rise * (0.07 + rung * 0.10)
 		_stair_wood(opening_decor, left + offset, right + offset, 7.0)
@@ -1002,7 +1003,12 @@ func _build_delivery() -> void:
 	rabbit = _sprite("delivery/rabbit-idle.png", RABBIT, 60, delivery_decor)
 	rabbit.position += Vector2(-30, -rabbit.texture.get_height() * rabbit.scale.y)
 	rabbit.hide()
-	var distant_window := _sprite("delivery/blue-window-closed.png", Vector2(1810, 156), 74, delivery_decor)
+	var recess := Polygon2D.new()
+	recess.polygon = PackedVector2Array([Vector2(19,14), Vector2(63,14), Vector2(63,55), Vector2(19,55)])
+	recess.color = Color("#645044")
+	recess.position = Vector2(1799,205)
+	add_child(recess)
+	distant_window = _sprite("delivery/blue-window-closed.png", recess.position, 86, self)
 	distant_window.modulate = Color("#e2d4bf")
 	delivery_decor.hide()
 
@@ -1053,6 +1059,7 @@ func _build_delivery() -> void:
 
 func _build_service_shortcut() -> void:
 	_build_service_door(street_service_door, STREET_SERVICE_DOOR - Vector2(28, 98), 55)
+	street_service_door.show()
 	_build_service_door(courtyard_service_door, Vector2(BLUE_ROOF_X + 1031, 383), 69)
 	var line_x := BLUE_ROOF_X + 1024
 	_mechanism_line(courtyard_service_door, [
@@ -1183,6 +1190,12 @@ func _build_service_door(art: Node2D, top_left: Vector2, width: float) -> void:
 	])
 	opening.color = Color("#433227")
 	art.add_child(opening)
+	if art == street_service_door:
+		var view := _window_view("delivery/courtyard.jpg", Rect2(298, 184, 190, 335), Rect2(top_left, Vector2(width, height)), art)
+		view.modulate = Color("#ad9987")
+		for side in [-4, width + 4]:
+			_stair_wood(art, top_left + Vector2(side, -3), top_left + Vector2(side, height), 10)
+		_stair_wood(art, top_left + Vector2(-12, -4), top_left + Vector2(width + 12, -4), 12)
 	var boards := Node2D.new()
 	boards.position = top_left
 	art.add_child(boards)

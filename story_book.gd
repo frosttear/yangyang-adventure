@@ -60,6 +60,9 @@ func _fit() -> void:
 	var bounds := get_viewport_rect().size
 	scale = Vector2.ONE * minf(bounds.x / size.x, bounds.y / size.y)
 	position = (bounds - size * scale) * 0.5
+	# Walking scenes reserve the entire lower strip for the touch controls.
+	if get_window().content_scale_size.y > size.y:
+		position.y = 0
 
 func _play(stream: AudioStream) -> void:
 	sound.stream = stream

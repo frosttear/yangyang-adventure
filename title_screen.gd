@@ -72,7 +72,7 @@ func _start_game(checkpoint: ChapterSave.Checkpoint) -> void:
 
 
 func _layout_touch_title() -> void:
-	TouchControls.fit_touch_viewport(get_window(), 720)
+	TouchControls.fit_touch_title(get_window())
 
 
 func _button_style(color: Color) -> StyleBoxFlat:

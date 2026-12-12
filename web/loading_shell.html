@@ -13,7 +13,15 @@
 			touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none;
 		}
 		body { font: 16px system-ui, sans-serif; }
-		#canvas { display: block; outline: none; touch-action: none; }
+		#safe-frame {
+			position: fixed; display: grid; place-items: center;
+			inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+				env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+		}
+		#stage { width: 100%; height: 100%; overflow: hidden; overflow: clip; }
+		#canvas {
+			display: block; width: 100%; height: 100%; outline: none; touch-action: none;
+		}
 		#status { position: fixed; inset: 0; display: grid; place-items: end center; }
 		#status-splash {
 			position: absolute; width: 100%; height: 100%; object-fit: cover;
@@ -34,7 +42,7 @@
 	$GODOT_HEAD_INCLUDE
 </head>
 <body>
-	<canvas id="canvas">此浏览器无法显示游戏画面。</canvas>
+	<div id="safe-frame"><div id="stage"><canvas id="canvas">此浏览器无法显示游戏画面。</canvas></div></div>
 	<div id="status">
 		<img id="status-splash" src="loading.webp" alt="" draggable="false" fetchpriority="high">
 		<div id="status-panel">
@@ -80,6 +88,32 @@
 				return;
 			}
 
+			// Measure the safe rectangle, including when Safari moves the cutout on rotation.
+			// Godot polls the canvas dimensions in manual resize mode.
+			const frame = document.querySelector('#safe-frame');
+			const canvas = document.querySelector('#canvas');
+			const stage = document.querySelector('#stage');
+			let sceneAspect = 0, stretch = 1;
+			canvas.fitScene = (aspect, scale) => {
+				stretch = scale;
+				sceneAspect = aspect;
+				const w = frame.clientWidth;
+				const h = frame.clientHeight;
+				stage.style.width = Math.min(w, h * aspect) + 'px';
+				canvas.style.height = (stretch * 100) + "%";
+				stage.style.height = Math.min(h, w / aspect) + 'px';
+			};
+			function fitCanvas() {
+				if (sceneAspect) canvas.fitScene(sceneAspect, stretch);
+				const ratio = window.devicePixelRatio || 1;
+				const width = Math.max(1, Math.round(frame.clientWidth * ratio));
+				const height = Math.max(1, Math.round(frame.clientHeight * ratio));
+				if (canvas.width !== width) canvas.width = width;
+				if (canvas.height !== height) canvas.height = height;
+			}
+			fitCanvas();
+			new ResizeObserver(fitCanvas).observe(frame);
+			window.addEventListener('resize', fitCanvas);
 			const engine = new Engine($GODOT_CONFIG);
 			engine.startGame({
 				onProgress(current, total) {

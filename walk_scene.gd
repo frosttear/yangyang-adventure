@@ -41,7 +41,9 @@ func setup(at: int, images: Dictionary, saved_flags: int) -> void:
 	cat.collision_mask = 128
 	world.add_child(cat)
 	controls.visible = Touch.device_has_touch()
-	controls.activated.connect(controls.show)
+	controls.activated.connect(_activate_touch)
+	if controls.visible:
+		Touch.fit_game(get_window(), true)
 	controls.movement_changed.connect(_move)
 	controls.action_requested.connect(_touch)
 	# Keep the joystick in viewport coordinates, including the extra phone strip.
@@ -123,6 +125,10 @@ func _action() -> String:
 func interact() -> void:
 	pass
 
+func _activate_touch() -> void:
+	controls.show()
+	Touch.fit_game(get_window(), true)
+
 func _move(direction: float, running: bool) -> void:
 	cat.touch_direction = direction
 	cat.touch_running = running
@@ -143,6 +149,8 @@ func pause_walk(paused: bool) -> void:
 	cat.touch_drop_requested = false
 	cat.velocity.x = 0
 	visible = not paused
+	if controls.visible:
+		Touch.fit_game(get_window(), not paused)
 	process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 
 func _input(event: InputEvent) -> void:
@@ -164,8 +172,6 @@ func _process(delta: float) -> void:
 func _update_view() -> void:
 	offset_x = clampf(cat.position.x-640,0,world_width-1280)
 	world.position.x = -offset_x
-	var height := get_viewport_rect().size.y
-	world.position.y = minf(0, (height-548)*0.5-128) if controls.visible else 0.0
 	var action := _action()
 	interact_button.visible = not action.is_empty()
 	interact_button.text = action if controls.visible else "E  " + action

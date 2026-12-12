@@ -64,14 +64,7 @@ func _ready() -> void:
 	_bind_keys(&"interact", [KEY_E])
 	_bind_keys(&"swat", [KEY_F])
 
-	_picture(preload("res://assets/town.jpg"), Vector2.ZERO, 1280)
-	var east_street := Sprite2D.new()
-	east_street.texture = preload("res://assets/chapter/delivery/courtyard.jpg")
-	east_street.centered = false
-	east_street.position.x = 1280
-	east_street.region_enabled = true
-	east_street.region_rect = Rect2(660, 0, MarketChapter.STREET_WIDTH - 1280, 548)
-	add_child(east_street)
+	_draw_street()
 	_solid(Vector2(MarketChapter.STREET_WIDTH / 2, GROUND_Y + 35), Vector2(MarketChapter.STREET_WIDTH, 70))
 	_solid(Vector2(5, 274), Vector2(28, 548))
 	_solid(Vector2(MarketChapter.STREET_WIDTH - 5, 274), Vector2(28, 548))
@@ -84,8 +77,8 @@ func _ready() -> void:
 	_platform(Vector2(946, AWNING_FLOOR_Y), 1098.0)
 	_picture(preload("res://assets/crate.png"), Vector2(1449, 412), 103)
 	_platform(Vector2(1457, 424), 1540.0)
-	_picture(preload("res://assets/sill.png"), Vector2(1536, 370), 136)
-	_platform(Vector2(1544, 377), 1662.0)
+	_picture(preload("res://assets/sill.png"), Vector2(1518, 370), 136)
+	_platform(Vector2(1526, 377), 1644.0)
 
 	scarf.texture = preload("res://assets/scarf_hung.png")
 	scarf.position = SCARF_ON_AWNING
@@ -396,6 +389,7 @@ func _build_hud() -> void:
 
 	touch_controls.hide()
 	hud.add_child(touch_controls)
+	hud.move_child(hint_panel, -1)
 	touch_controls.activated.connect(_enable_touch_controls)
 	touch_controls.movement_changed.connect(_on_touch_movement)
 	touch_controls.action_requested.connect(_on_touch_action)
@@ -556,11 +550,14 @@ func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: Chapt
 	touch_controls.set_process_input(false)
 	set_process_unhandled_input(false)
 	story.checkpoint.connect(func(data: Vector2i) -> void:
-		_place_save_notice(112 if data.x == ending else 8)
+		var margin := 112 if data.x == ending else 8
+		if get_window().content_scale_size.y > TouchControls.SCENE_HEIGHT:
+			margin += TouchControls.STRIP_HEIGHT
+		_place_save_notice(margin)
 		save_checkpoint(level, data))
 	shade.add_child(story)
 	save_notice.get_parent().reparent(opening_layer)
-	_place_save_notice(8)
+	_place_save_notice(8 + maxi(0, get_window().content_scale_size.y - TouchControls.SCENE_HEIGHT))
 	story.begin(detail, art)
 
 
@@ -572,6 +569,8 @@ func _open_story_layer() -> ColorRect:
 	journal.set_process_unhandled_key_input(false)
 	touch_controls.reset_input()
 	hud_layer.hide()
+	if touch_controls.visible:
+		TouchControls.fit_game(get_window(), false)
 	opening_layer = CanvasLayer.new()
 	opening_layer.layer = 5
 	add_child(opening_layer)
@@ -579,6 +578,8 @@ func _open_story_layer() -> ColorRect:
 	shade.color = Color("#241913aa")
 	opening_layer.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Anchor recap and ending controls above the hidden touch strip.
+	shade.offset_bottom = -maxi(0, get_window().content_scale_size.y - TouchControls.SCENE_HEIGHT)
 	return shade
 
 
@@ -596,24 +597,19 @@ func _close_opening() -> void:
 	opening_layer.queue_free()
 	opening_layer = null
 	hud_layer.show()
+	if touch_controls.visible:
+		TouchControls.fit_game(get_window(), true)
 	journal.set_process_unhandled_key_input(true)
 	cat.set_physics_process(true)
 
 
 func _enable_touch_controls() -> void:
-	if not get_window().size_changed.is_connected(_layout_touch_controls):
-		get_window().size_changed.connect(_layout_touch_controls, CONNECT_DEFERRED)
-	_layout_touch_controls()
-	_place_save_notice(151)
+	TouchControls.fit_game(get_window(), hud_layer.visible)
+	hint_panel.position = Vector2(394, TouchControls.SCENE_HEIGHT + 104)
+	_place_save_notice(TouchControls.STRIP_HEIGHT + 8)
 	controls_panel.hide()
 	touch_controls.show()
 	journal.use_touch_label()
-
-
-func _layout_touch_controls() -> void:
-	TouchControls.fit_touch_viewport(get_window(), 710)
-	hint_panel.position = Vector2(394, get_window().content_scale_size.y - 58)
-	touch_controls.queue_redraw()
 
 
 func _on_journal_toggled(open: bool) -> void:
@@ -673,6 +669,22 @@ func _panel(parent: Node, at: Vector2, color: Color) -> PanelContainer:
 	panel.add_theme_stylebox_override("panel", style)
 	parent.add_child(panel)
 	return panel
+
+
+func _draw_street() -> void:
+	# One panorama. Scale the blank stretch between buildings independently to
+	# keep both illustrated windows over their existing playable ledges.
+	var source_x := [0, 1460, 1658, 2170]
+	var street_x := [0, 1228, 1524, MarketChapter.STREET_WIDTH]
+	for i in 3:
+		var part := Sprite2D.new()
+		part.texture = preload("res://assets/chapter/stone-market.webp")
+		part.centered = false
+		part.region_enabled = true
+		part.region_rect = Rect2(source_x[i], 11, source_x[i+1]-source_x[i], 681)
+		part.position.x = street_x[i]
+		part.scale = Vector2(street_x[i+1]-street_x[i], 548) / part.region_rect.size
+		add_child(part)
 
 
 func _picture(texture: Texture2D, at: Vector2, width: float, parent: Node = self) -> void:
