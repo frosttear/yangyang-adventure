@@ -1,5 +1,7 @@
 extends "res://walk_scene.gd"
 
+const S := preload("res://windmill_puzzles.gd").Stage
+
 const STONES := [864, 1006, 1148]
 const COPPER := Color("#b8662f")
 const OBJECTIVES := {
@@ -12,6 +14,8 @@ const SPAWNS := {S.MEET: 386, S.MILL: 742, S.SEARCH: 181, S.BANK: 1510}
 var switches := [true,false,true]
 
 func _build() -> void:
+	if stage == S.MEET:
+		journal_label = ""
 	heading = "第五章   ·   双拱桥畔"
 	objective = OBJECTIVES[stage]
 	cat.sprite.flip_h = stage in [S.MILL,S.BANK]

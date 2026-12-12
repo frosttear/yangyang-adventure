@@ -3,7 +3,6 @@ extends Node2D
 signal reached(stage: int)
 signal map_requested
 
-const S := preload("res://windmill_puzzles.gd").Stage
 const Touch := preload("res://touch_controls.gd")
 const FONT := preload("res://assets/town-ui.otf")
 const FLOOR_Y := 490
@@ -24,6 +23,7 @@ var world_width := WIDTH
 var speech := ""
 var countdown := 0.0
 var elapsed := 0.0
+var journal_label := "水路图"
 var map_button := Button.new()
 var interact_button := Button.new()
 
@@ -48,8 +48,8 @@ func setup(at: int, images: Dictionary, saved_flags: int) -> void:
 	add_child(controls)
 	controls.top_level = true
 	get_viewport().size_changed.connect(controls.queue_redraw)
-	_button(map_button, "水路图", Rect2(1080,18,174,62), _map)
-	map_button.visible = stage != S.MEET
+	_button(map_button, journal_label, Rect2(1080,18,174,62), _map)
+	map_button.visible = not journal_label.is_empty()
 	_button(interact_button,"",Rect2(498,98,284,58), interact)
 	interact_button.hide()
 	_update_view()
@@ -134,7 +134,7 @@ func _touch(action: StringName) -> void:
 		&"context": interact()
 
 func _map() -> void:
-	if stage != S.MEET:
+	if map_button.visible:
 		map_requested.emit()
 
 func pause_walk(paused: bool) -> void:
@@ -188,4 +188,4 @@ func _draw() -> void:
 	draw_string(FONT,Vector2(36,78),line,HORIZONTAL_ALIGNMENT_LEFT,-1,23,INK)
 	if not controls.visible:
 		draw_style_box(style,Rect2(18,499,508,41))
-		draw_string(FONT,Vector2(31,527),"A / D 移动    Shift 跑    空格 跳    E 互动" + ("    J 水路图" if stage != S.MEET else ""),HORIZONTAL_ALIGNMENT_LEFT,-1,20,INK)
+		draw_string(FONT,Vector2(31,527),"A / D 移动    Shift 跑    空格 跳    E 互动" + ("    J " + journal_label if map_button.visible else ""),HORIZONTAL_ALIGNMENT_LEFT,-1,20,INK)

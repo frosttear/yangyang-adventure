@@ -1,0 +1,312 @@
+extends "res://story_book.gd"
+
+const Puzzle := preload("res://snow_puzzles.gd")
+const Walk := preload("res://snow_walk.gd")
+const S := Puzzle.Stage
+const CHAPTERS := ["第九章   ·   雪坡驿站","第十章   ·   冰上的热茶","第十一章   ·   无名的信","第十二章   ·   明年的邮戳"]
+const WISHES := ["明年，还和大家一起拍照吧。","下一场雪，换我陪你送信。","走错路也没关系，记得回家吃点心。"]
+const STORY := {
+	S.INTRO: ["寄给明年的我","五张合照送到的那天，石桥落了第一场雪。兔子抖掉邮包上的雪花，里面还剩一双湿透的手套。","「山坡上有人等着热茶和毯子。羊羊，陪我再跑一趟吧？」","跟上兔子"],
+	S.LETTER: ["毯子里的一封信","最后一条毯子展开时，掉出一封薄薄的信。封口画着一枚金信封，角落里盖着去年的日期。","「收件人的名字被雪水泡掉了……只剩一张寄存票。」","收好旧信"],
+	S.READ: ["给一年后的我","「今天，我又走错了路。明年的我，已经能一个人把信送到每一扇门前了吗？」","兔子摸了摸折下来的耳尖。「今天送了五张照片、两车热茶。还有这一封。」","去看红邮筒"]}
+const TASKS := {
+	S.SIGN: ["木纹里的路","从左上铜钉到右下铜钉，接通白色刻痕。点两块交换，选中一块也能左右翻面。","先看哪块木片的刻痕碰得到最上面的钉孔。"],
+	S.FIRST: ["第一趟  ·  雪堆","雪橇碰到雪堆、岸边或另一辆车才停。让两辆车停在各自的字印上。","茶车下方正好有一堆雪。"],
+	S.SECOND: ["第二趟  ·  借个肩膀","第二批热茶要送到冰面中央。那里连一小堆雪都没有。","让另一辆车当挡板。"],
+	S.LAST: ["第三趟  ·  差一格","桌脚下的冰裂了。茶桌往右挪了一格，毯架还在原处。","停对的车也可以先借走。"],
+	S.RACK: ["五格寄存架","按两张纸上的线索整理物件。依次点两张木牌交换位置。","把毛线帽和茶杯看成一对。灯前面至少有几件东西？"],
+	S.PRESS: ["旧压印机","每根手柄带动两个字轮向前一格。让试印纸和寄存票相同，查出收件人。","看看左边的字轮，印到了纸的哪一头？"]}
+const DONE := {
+	S.SIGN:["刻痕连成了一条路。沿着冰场走，就能到驿站。","挂回路牌"],
+	S.FIRST:["第一批客人捧到了热茶。兔子又装满了两辆车。","再送一趟"],
+	S.SECOND:["咔嚓！茶桌下传来一声轻响。","去看看"],
+	S.LAST:["毯子底下露出了一个小小的纸角。","展开毯子"],
+	S.RACK:["信背面的三个箭头依次指着第三格、第一格和第二格。把这三枚印记拓到寄存票上吧。","带上寄存票"],
+	S.PRESS:["抽屉弹开了！里面装着一张去年的收件人画像。","翻看画像"]}
+const ARROWS := ["←","↑","↓","→"]
+const CARGO := ["茶","毯"]
+const DYES := [Color("#ad482c"),Color("#674985")]
+var game := Puzzle.new()
+var walk: Walk
+var wish := 0
+var notes := false
+var feedback := ""
+var asked := false
+var motion := 1.0
+var previous := []
+
+func _init() -> void:
+	level_name = "第三关"
+
+func _resume(detail: Vector2i) -> void:
+	wish = clampi(detail.y,0,WISHES.size()-1)
+	_enter(detail.x,detail == Vector2i.ZERO)
+
+func _enter(at: int, save := true) -> void:
+	if walk:
+		walk.pause_walk(true)
+		walk.queue_free()
+		walk = null
+	game.start(at)
+	asked = false
+	notes = false
+	motion = 1.0
+	feedback = ""
+	if at in Walk.OBJECTIVES:
+		walk = Walk.new()
+		add_child(walk)
+		walk.setup(at,art.textures,0)
+		walk.reached.connect(_enter)
+		walk.map_requested.connect(_notebook)
+	_refresh()
+	if save:
+		checkpoint.emit(Vector2i(at,wish))
+
+func _notebook() -> void:
+	notes = not notes
+	walk.pause_walk(notes)
+	_refresh()
+
+func _next() -> void:
+	_play(LATCH)
+	_enter(game.stage+1)
+
+func _refresh() -> void:
+	for b in buttons.get_children():
+		buttons.remove_child(b)
+		b.queue_free()
+	queue_redraw()
+	var s := game.stage
+	if walk:
+		if notes: _button("收起笔记",Rect2(520,425,240,64),_notebook,true)
+		return
+	if s == S.END:
+		ClearScreen.stamp(buttons,"第三关 cleared")
+		ClearScreen.caption(buttons,"未完待续",Vector2(1064,456),39)
+		ClearScreen.caption(buttons,WISHES[wish],Vector2(320,477),25)
+		_button("回到标题",Rect2(38,454,194,62),_title,true)
+	elif s in STORY:
+		_button(STORY[s][3],Rect2(815,411,340,68),_next,true)
+	elif s in [S.RECIPIENT,S.WRITE]:
+		var choices := WISHES if s == S.WRITE else ["送信的兔子","蓝窗后的小熊","桥边的水獭"]
+		for i in choices.size():
+			_button(choices[i],Rect2(665,204+i*80,530,66),_choose.bind(i),false)
+	elif game.solved():
+		_button(DONE[s][1],Rect2(868,370,364,70),_next,true)
+	else:
+		_row(["撤销","重来","问兔子"],_tools,447)
+		if s in [S.SIGN,S.RACK]:
+			for i in 5:
+				_button("",_slot(i),_act.bind(i),false,true)
+			if s == S.SIGN: _row(["左右翻面"],_flip,361)
+		elif s == S.PRESS:
+			_row(["左＋中","中＋右","左＋右"],_act,362)
+		else:
+			for i in 2:
+				_button("",Rect2(_ice(game.state[i]),Vector2(66,66)),_select.bind(i),false,true)
+			_row(["热茶","毯子"],_select,280,game.selected)
+			_row(ARROWS,_act,355)
+
+func _choose(i: int) -> void:
+	if game.stage == S.WRITE:
+		wish = i
+	elif i != 0:
+		feedback = "羊羊想了想，谁的耳尖总是折着呢？"
+		queue_redraw()
+		return
+	_next()
+
+func _select(i: int) -> void:
+	game.selected = i
+	_refresh()
+
+func _tools(i: int) -> void:
+	motion = 1.0
+	feedback = ""
+	match i:
+		0: game.undo()
+		1: game.start(game.stage)
+		2:
+			feedback = TASKS[game.stage][2]
+			if asked and game.stage in [S.FIRST,S.SECOND,S.LAST]:
+				var path := game.route()
+				if path.is_empty():
+					feedback = "两辆车都卡住了。试试撤销或重来。"
+				else:
+					var move: int = path[0]
+					feedback = "从这里试试  %s  %s" % [CARGO[move/4],ARROWS[move%4]]
+			asked = true
+	_play(CLICK)
+	_refresh()
+
+func _act(i: int) -> void:
+	feedback = ""
+	previous = game.state.duplicate()
+	if game.stage == S.SIGN and i == -1 and game.selected < 0:
+		feedback = "先选一块想翻面的木片。"
+	game.act(i)
+	var sliding := game.stage in [S.FIRST,S.SECOND,S.LAST] and previous != game.state
+	motion = 0.0 if sliding else 1.0
+	_play(LATCH if game.solved() else (SLIDE if sliding else CLICK))
+	_refresh()
+
+func _flip(_index: int) -> void:
+	_act(-1)
+
+func _input(event: InputEvent) -> void:
+	if busy or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if notes and event.keycode in [KEY_J,KEY_ESCAPE]:
+		get_viewport().set_input_as_handled()
+		_notebook()
+	elif game.stage in [S.FIRST,S.SECOND,S.LAST] and not game.solved():
+		var i := [KEY_LEFT,KEY_UP,KEY_DOWN,KEY_RIGHT,KEY_A,KEY_W,KEY_S,KEY_D].find(event.keycode)
+		if i >= 0:
+			get_viewport().set_input_as_handled()
+			_act(i%4)
+		elif event.keycode == KEY_TAB:
+			get_viewport().set_input_as_handled()
+			_select(1-game.selected)
+
+func _process(delta: float) -> void:
+	if motion < 1:
+		motion = minf(1,motion+delta*4.5)
+		queue_redraw()
+
+func _slot(i: int) -> Rect2:
+	return Rect2(108+i*125,105,123,342) if game.stage==S.SIGN else Rect2(78+i*142,116,132,151)
+
+func _ice(cell: int) -> Vector2:
+	return Vector2(193+66*(cell%7),43+66*(cell/7))
+
+func _text(line: String,x: int,y: int,w: int,font_size := 24,color := INK) -> void:
+	draw_multiline_string(FONT,Vector2(x,y),line,HORIZONTAL_ALIGNMENT_LEFT,w,font_size,-1,color,TextServer.BREAK_MANDATORY | TextServer.BREAK_GRAPHEME_BOUND)
+
+func _draw() -> void:
+	if loading:
+		_label(loading,Vector2(0,264),1280,32,PAPER)
+		return
+	if walk and not notes:
+		return
+	var s := game.stage
+	var chapter := 0 if s < S.POND else (1 if s < S.DOOR else (2 if s < S.DESK else 3))
+	if s == S.END:
+		draw_texture_rect(art.textures["winterletter"],Rect2(0,0,1280,548),false)
+		return
+	var picture := "slope" if s <= S.DOOR else "posthouse"
+	draw_texture_rect(art.textures[picture],Rect2(-182,0,1644,548),false)
+	draw_rect(Rect2(0,0,1280,548),Color("#10263273"))
+	if notes:
+		_panel(Rect2(246,40,788,470),PAPER)
+		_label(CHAPTERS[chapter],Vector2(246,110),788,32,TEAL)
+		_text(walk.notes(),303,175,680)
+	elif s in STORY:
+		_panel(Rect2(728,32,515,483),PAPER)
+		_text(CHAPTERS[chapter],766,87,437,22,TEAL)
+		_text(STORY[s][0],766,146,437,35)
+		_text(STORY[s][1],766,203,437,23)
+		_text(STORY[s][2],766,327,437,23,TEAL)
+	elif s in [S.RECIPIENT,S.WRITE]:
+		_panel(Rect2(58,45,1164,458),PAPER)
+		if s == S.RECIPIENT:
+			draw_texture_rect(Walk.BUNNY,Rect2(230,90,202,370),false,Color("#70412b"))
+			_text("一只耳朵折了下来。\n这封信该交给谁？",667,118,520,29)
+			_text(feedback,667,476,521,22,TEAL)
+		else:
+			_panel(Rect2(117,118,490,312),Color("#fffaf0"))
+			_label("给明年的羊羊",Vector2(117,249),490,35)
+			_label("第一场雪时拆开",Vector2(117,315),490,23,TEAL)
+			_text("羊羊蘸了蘸墨水，想写下哪句话？",667,149,521,28)
+	else:
+		_panel(Rect2(22,16,810,516),Color("#193b45eb"))
+		_panel(Rect2(844,16,416,516),PAPER)
+		_text(CHAPTERS[chapter],868,64,370,21,TEAL)
+		_text(TASKS[s][0],868,113,370,32)
+		var line: String = DONE[s][0] if game.solved() else TASKS[s][1]
+		_text(line,868,161,364,23)
+		if feedback: _text(feedback,868,255 if s in [S.FIRST,S.SECOND,S.LAST] else 281,364,21,TEAL)
+		match s:
+			S.SIGN: _sign()
+			S.RACK: _rack()
+			S.PRESS: _press()
+			_: _pond()
+
+func _sign() -> void:
+	_label("雪坡旧路牌",Vector2(22,73),810,27,PAPER)
+	for i in 5:
+		var r := _slot(i)
+		_panel(r,GOLD if i==game.selected else Color("#bf8051"),6)
+		_panel(r.grow(-5),Color("#a56740"),4)
+		var ends := game.edges(game.state[i])
+		var left := r.position + Vector2(0,45+ends.x*50)
+		var right := r.position + Vector2(125,45+ends.y*50)
+		for j in 6:
+			var p := r.position+Vector2(0,45+50*j)
+			draw_line(p,p+Vector2(123,0),Color("#835038"),2)
+		var route := PackedVector2Array([left,left+Vector2(25,0),right-Vector2(25,0),right])
+		draw_polyline(route,INK,15,true)
+		draw_polyline(route,PAPER,8,true)
+	for p in [Vector2(88,150),Vector2(753,400)]:
+		draw_circle(p,23,INK)
+		draw_circle(p,17,GOLD)
+		draw_circle(p,7,INK)
+	_label("铜钉之间的刻痕要连成一条线",Vector2(22,496),810,23,PAPER)
+
+func _pond() -> void:
+	var goal: Array = Puzzle.GOAL[game.stage-S.FIRST]
+	_panel(Rect2(185,35,478,478),GOLD,10)
+	for i in 49:
+		var p := _ice(i)
+		var r := Rect2(p,Vector2(66,66))
+		draw_rect(r,Color("#b6deeb") if i%2 else Color("#c4e7f1"))
+		draw_rect(r,Color("#e8fbff"),false,1)
+		if i in Puzzle.ROCKS:
+			_panel(r.grow(-2),Color("#527784"),12)
+			_panel(Rect2(p+Vector2(3,3),Vector2(60,40)),Color("#f4ffff"),13)
+		elif i in goal:
+			var k := goal.find(i)
+			_panel(r.grow(-3),DYES[k],31)
+			_panel(r.grow(-7),PAPER,28)
+			_label(CARGO[k],p+Vector2(0,44),66,29,DYES[k])
+	for i in 2:
+		var p := _ice(game.state[i])
+		if motion < 1:
+			p = _ice(previous[i]).lerp(p,1-pow(1-motion,2))
+		var r := Rect2(p,Vector2(66,66))
+		_panel(r,INK,12)
+		_panel(r.grow(-3),GOLD if i==game.selected else PAPER,10)
+		_panel(r.grow(-8),DYES[i],7)
+		_label(CARGO[i],p+Vector2(0,43),66,30,PAPER)
+		if game.state[i]==goal[i] and motion==1:
+			draw_circle(p+Vector2(54,12),10,TEAL)
+			draw_polyline(PackedVector2Array([p+Vector2(48,12),p+Vector2(53,16),p+Vector2(59,8)]),PAPER,3)
+	_label("%d 步" % game.history.size(),Vector2(666,94),158,23,PAPER)
+	_label("圆印",Vector2(25,202),154,24,PAPER)
+	_label("停靠处",Vector2(25,235),154,21,GOLD)
+	_label("方牌",Vector2(25,339),154,24,PAPER)
+	_label("雪橇",Vector2(25,372),154,21,GOLD)
+	_label("Tab 换车",Vector2(666,479),158,20,PAPER)
+
+func _rack() -> void:
+	_label("寄存单上的四行字",Vector2(22,76),810,27,PAPER)
+	for i in 5:
+		var r := _slot(i)
+		_panel(r,GOLD if game.selected==i else Color("#bf8051"),12)
+		_panel(r.grow(-6),PAPER,9)
+		_label(str(i+1),r.position+Vector2(0,38),132,21,TEAL)
+		_label(Puzzle.ITEMS[game.state[i]],r.position+Vector2(0,114),132,54)
+	for i in 4:
+		_text("·  "+Walk.NOTES[i],93,326+i*48,690,25,PAPER)
+
+func _press() -> void:
+	_label("字轮顺序     帽  →  杯  →  信  →  灯  →  铃  →  帽",Vector2(22,79),810,24,PAPER)
+	for row in 3:
+		var y := 110+row*130
+		_label(["字  轮","试印纸","寄存票"][row],Vector2(66,y+64),155,26,PAPER)
+		var items: Array = [game.state,game.imprint(),Puzzle.PRINT][row]
+		_panel(Rect2(238,y,496,103),Color("#9d643d") if row==0 else PAPER,13)
+		for i in 3:
+			var x := 270+i*157
+			if row==0: _panel(Rect2(x,y+7,115,88),GOLD,18)
+			else: draw_circle(Vector2(x+57,y+51),40,Color("#a44230"),false,3,true)
+			_label(Puzzle.ITEMS[items[i]],Vector2(x,y+67),115,41,INK if row==0 else Color("#a44230"))

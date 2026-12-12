@@ -213,7 +213,7 @@ func run():
 	await create_timer(2.7).timeout
 	await render_stage()
 	check(Save.load_windmill()==Vector2i(S.END,3))
-	check(w.buttons.find_children("*","Label",true,false).any(func(l): return l.text == "未完待续"))
+	check(w.buttons.find_children("*","Button",true,false).any(func(l): return l.text == "进入下一关"))
 	press("旧合照")
 	press("合上相册")
 	press("试拍照")
@@ -226,7 +226,7 @@ func run():
 	await render_stage()
 	w=town.opening_layer.get_child(0).get_child(0)
 	check(w.game.stage==S.END and w.album == -1)
-	check(w.buttons.find_children("*","Label",true,false).any(func(l): return l.text == "未完待续"))
+	check(w.buttons.find_children("*","Button",true,false).any(func(l): return l.text == "进入下一关"))
 	town.queue_free()
 	await process_frame
 	await create_timer(0.25).timeout

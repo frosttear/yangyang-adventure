@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雪坡驿站 · 差一格</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 70% 0,#426879,#163744 70%);color:#fff5dc;font:17px/1.5 system-ui,sans-serif;display:grid;place-items:center}
+main{width:min(950px,96vw);display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:4%}
+header,footer,nav{display:flex;gap:8px;align-items:center;justify-content:space-between}
+h1{font:700 clamp(24px,3vw,35px) serif;margin:10px 0}
+small{letter-spacing:3px;color:#bde1e3}
+#board{display:grid;position:relative;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));aspect-ratio:1;overflow:hidden;border-radius:19px;border:7px solid #906643;box-shadow:0 0 0 3px #f4d598,0 12px 34px #0d263a;touch-action:none;background:#cdebf2}
+.cell{border:1px solid #ffffff79;display:grid;place-items:center;background:linear-gradient(140deg,#acd3e6,transparent 50%,#e8fafc 51%,transparent 56%);color:#214760;font-weight:bold}
+.rock{background:#537782;border-radius:18%;box-shadow:inset 0 8px #f6ffff,inset 0 -5px #395a69}
+.dest{border:3px dashed currentColor;border-radius:30%;background:#fff4d9}
+.tea{color:#a83b23}.rug{color:#493875}
+button{touch-action:manipulation;background:#ffefd2;color:#422c21;border:0;border-radius:10px;padding:9px;font:inherit;font-weight:600;min-height:44px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+.sled{position:absolute;min-height:0;width:13%;height:13%;padding:0;font-size:clamp(16px,3vw,26px);transition:left .24s,top .24s;background:#fff2d4;border:3px solid;box-shadow:inset 0 -6px #d1ae81,0 3px 3px #28536a54}
+.sled.done::after{content:"✓";position:absolute;top:-5px;right:-5px;color:white;background:#167056;border-radius:50%;font-size:12px;line-height:17px;width:17px}.sled.active{color:white;background:#b0482d;border-color:#fff6db;box-shadow:0 0 0 3px #532913,inset 0 -5px #681e1744}
+.rug.active{background:#665094}
+button[aria-pressed=true],#next{background:#ffcc73;color:#56351d}
+#msg{min-height:3em;color:#ffdb94}
+p{margin:.7em 0}
+nav button,footer button{flex:1}
+#move{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0}
+#move button{font-size:24px;color:#123240;background:#b8e3ef}
+#next{width:100%;margin-top:8px}
+@media(max-aspect-ratio:1/1){main{grid-template-columns:1fr;width:min(94vw,490px);gap:16px;padding:16px 0}#board{width:min(91vw,48vh);margin:auto}p{margin:.3em 0}h1{margin:4px 0}#move{margin:6px 0}}
+@media(min-aspect-ratio:1/1) and (max-height:560px){main{width:96vw;grid-template-columns:min(90vh,45vw) 1fr;gap:3%}p{margin:3px 0}h1{margin:2px 0}#move{margin:6px 0}button{padding:5px}small{font-size:12px}body{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.sled{transition:none}}
+</style>
+<main>
+<div id="board" aria-label="七乘七冰场"></div>
+<section>
+<header><small>羊羊大冒险　/　雪坡驿站</small><strong id="count"></strong></header>
+<h1 id="title"></h1>
+<nav id="levels"></nav>
+<p>点选雪橇，再按方向键或轻扫冰面。雪橇会滑到碰上雪堆、围栏或另一辆车为止。让两辆车都停进同字虚线框。</p>
+<div id="msg" role="status"></div>
+<div id="move"></div>
+<footer><button id="undo">撤销</button><button id="reset">重来</button><button id="hint">问兔子</button></footer>
+<button id="next" hidden>下一站</button>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s), board=$('#board')
+const levels=[
+ {name:'第一趟 · 暖一暖手',start:[5,25],goal:[29,32],line:'等车的旅客手都冻红了。先把茶和毯子送去候车棚。'},
+ {name:'第二趟 · 借个肩膀',start:[36,20],goal:[23,16],line:'两辆雪橇从仓库重新装好了货。看，茶棚门口连个能挡一下的雪堆都没有。'},
+ {name:'第三趟 · 差一格',start:[23,16],goal:[24,16],line:'风把茶棚吹歪了。兔子把茶桌挪了一格，毯架还在原处。'}
+]
+const walls=new Set([1,39,40,11,46,14,15,28])
+const moves=[-1,-7,7,1], arrows=['←','↑','↓','→'],cargo=['茶','毯']
+let index,historyList,selected,asks
+const cells=Array.from({length:49},()=>board.appendChild(document.createElement('div')))
+const sleds=cargo.map((name,k)=>{
+ const b=document.createElement('button');b.className='sled '+(k?'rug':'tea');b.textContent=name
+ b.onclick=()=>{if(!win())select(k)};board.appendChild(b);return b
+})
+function slide(state,k,d){
+ let cell=state[k]
+ for(;;){
+  const n=cell+moves[d]
+  if(n<0||n>=49||Math.abs(n%7-cell%7)>1||walls.has(n)||n===state[1-k])break
+  cell=n
+ }
+ const next=state.slice();next[k]=cell;return next
+}
+const same=(a,b)=>a[0]===b[0]&&a[1]===b[1]
+const current=()=>historyList.at(-1)
+const win=()=>same(current(),levels[index].goal)
+function shortest(start,goal){
+ const q=[[start,[]]],seen=new Set([start.join()])
+ for(let i=0;i<q.length;i++){
+  const [state,path]=q[i]
+  if(same(state,goal))return path
+  for(let k=0;k<2;k++)for(let d=0;d<4;d++){
+   const t=slide(state,k,d)
+   if(!seen.has(t.join())){seen.add(t.join());q.push([t,path.concat([[k,d]])])}
+  }
+ }
+ return null
+}
+function select(k){selected=k;sleds.forEach((b,i)=>{b.classList.toggle('active',i===k);b.setAttribute('aria-pressed',i===k)})}
+function render(message){
+ const state=current(),goal=levels[index].goal
+ cells.forEach((e,i)=>{
+  const spot=goal.indexOf(i)
+  e.className='cell'+(walls.has(i)?' rock':spot===-1?'':' dest '+(spot?'rug':'tea'))
+  e.textContent=spot<0?'':cargo[spot]
+ })
+ sleds.forEach((b,k)=>{
+  b.style.left=(state[k]%7*100/7+.64)+'%';b.style.top=(Math.floor(state[k]/7)*100/7+.64)+'%'
+  b.classList.toggle("done",state[k]===goal[k])
+ })
+ $('#count').textContent=(historyList.length-1)+' 步'
+ $('#msg').textContent=win()?['茶到啦！棚里飘出一股甜甜的姜味。','正好停稳。咦，棚顶怎么在响？','兔子掀开毯子，一封盖着去年邮戳的信滑了出来。'][index]:message
+ $('#undo').disabled=historyList.length===1
+ $('#hint').disabled=win()
+ $('#next').hidden=!win()||index===2
+ document.querySelectorAll('#move button').forEach(b=>b.disabled=win())
+}
+function start(i){
+ index=i;historyList=[levels[i].start];asks=0;select(0)
+ $('#title').textContent=levels[i].name
+ document.querySelectorAll('nav button').forEach((b,k)=>b.setAttribute('aria-pressed',k===i))
+ render(levels[i].line)
+}
+function move(d){
+ if(win())return
+ const state=current(),next=slide(state,selected,d)
+ if(same(state,next)){render('这个方向已经顶住了。');return}
+ historyList.push(next)
+ const on=next[selected]===levels[index].goal[selected]
+ render(on?cargo[selected]+'车停稳了。':shortest(next,levels[index].goal)?'当前选中'+cargo[selected]+'车。':'这条路走不通了，可以撤销。')
+}
+levels.forEach((l,i)=>{const b=document.createElement('button');b.textContent=['候车棚','茶棚','差一格'][i];b.onclick=()=>start(i);$('#levels').appendChild(b)})
+arrows.forEach((a,d)=>{const b=document.createElement('button');b.textContent=a;b.onclick=()=>move(d);$('#move').appendChild(b)})
+$('#undo').onclick=()=>{if(historyList.length>1){historyList.pop();render('退回上一步。')}}
+$('#reset').onclick=()=>start(index)
+$('#next').onclick=()=>start(index+1)
+$('#hint').onclick=()=>{
+ const p=shortest(current(),levels[index].goal)
+ if(!p){render('试着撤回刚才那一步。');return}
+ if(asks++===0){render(['虚线框本身不会让雪橇停下。','雪堆不能动，但另一辆车能动。','已经送到的车也能暂时借走。'][index]);return}
+ render('从这里试试让'+cargo[p[0][0]]+'车往 '+arrows[p[0][1]]+' 滑。')
+}
+window.addEventListener('keydown',e=>{
+ const d=['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].indexOf(e.key)
+ if(d>=0){e.preventDefault();move(d)}
+ if(e.key==='1'||e.key==='2')select(+e.key-1)
+ if(e.key==='z')$('#undo').click()
+})
+let down=null
+board.onpointerdown=e=>{
+ if(!e.isPrimary)return
+ const k=sleds.indexOf(e.target)
+ if(k>=0)select(k)
+ down=[e.clientX,e.clientY]
+}
+board.onpointercancel=()=>down=null
+board.onpointerup=e=>{
+ if(!down||!e.isPrimary)return
+ const x=e.clientX-down[0],y=e.clientY-down[1];down=null
+ if(Math.max(Math.abs(x),Math.abs(y))>22)move(Math.abs(x)>Math.abs(y)?(x>0?3:0):(y>0?2:1))
+}
+start(0)
+</script>
+</html>

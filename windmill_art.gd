@@ -6,13 +6,20 @@ const NAMES := ["places", "cast", "old", "map", "new", "trial", "view", "river",
 var textures: Dictionary[String, Texture2D] = {}
 
 var pending := 0
+var folder: String
+var names: Array
+
+func _init(directory := "windmill", files := NAMES) -> void:
+	folder = directory
+	names = files
+
 
 # The town owns the requests so changing or closing the illustration keeps them alive.
 func start(host: Node) -> void:
 	if pending > 0:
 		return
-	pending = NAMES.size() - textures.size()
-	for key in NAMES:
+	pending = names.size() - textures.size()
+	for key in names:
 		if not textures.has(key):
 			_load_one(host, key)
 
@@ -26,14 +33,14 @@ func _fetch(host: Node, key: String) -> bool:
 		return true
 	var file := key + ".webp"
 	if not OS.has_feature("web"):
-		var tex := load("res://assets/windmill/" + file) as Texture2D
+		var tex := load("res://assets/" + folder + "/" + file) as Texture2D
 		if not tex:
 			return false
 		textures[key] = tex
 		return true
 	var doc := JavaScriptBridge.get_interface("document")
 	var meta = doc.querySelector('meta[name="%s"]' % file)
-	var url := str(JavaScriptBridge.create_object("URL", "windmill/" + file, doc.baseURI).href)
+	var url := str(JavaScriptBridge.create_object("URL", folder + "/" + file, doc.baseURI).href)
 	if meta:
 		url += "?v=" + str(meta.content)
 	var request := HTTPRequest.new()

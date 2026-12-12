@@ -1,20 +1,11 @@
-extends Control
+extends "res://story_book.gd"
 
-signal checkpoint(detail: Vector2i)
+signal ending_shown
+signal next_level
 
-const ClearScreen := preload("res://clear_screen.gd")
 const Puzzle := preload("res://windmill_puzzles.gd")
 const S := Puzzle.Stage
-const FONT := preload("res://assets/town-ui.otf")
 const CAT := preload("res://assets/idle_0.png")
-const CLICK := preload("res://assets/audio/lantern-click.wav")
-const SLIDE := preload("res://assets/audio/crate-slide.wav")
-const LATCH := preload("res://assets/audio/door-latch.wav")
-const GATE := preload("res://assets/audio/gate-slide.wav")
-const INK := Color("#503528")
-const PAPER := Color("#fff1cf")
-const TEAL := Color("#225b59")
-const GOLD := Color("#ffc766")
 const PHOTO := Rect2(102, 28, 656, 492)
 const TITLES := ["风雨过后", "散落的合照", "相框的背面", "磨坊观察窗", "消失的水路", "检修室", "三脚架的印子", "水边的快门线", "两只猫，一座桥", "渡口寄存处", "两盏迎客灯", "谁把船又划回来了", "灯塔上的朋友", "影子航标", "回到双拱桥", "都到齐了吗", "照片外的朋友"]
 const TEXT := [
@@ -51,56 +42,15 @@ const Coast := preload("res://coast_walk.gd")
 const WalkScene := preload("res://walk_scene.gd")
 var walk: WalkScene
 var oil_session: Puzzle
-const Art := preload("res://windmill_art.gd")
-var art: Art
-var loading := ""
 var previous: Array = []
 var motion := 1.0
 var game := Puzzle.new()
-var sound := AudioStreamPlayer.new()
-var buttons := Control.new()
 var comment := ""
 var hint_index := 0
 var album := -1
-var busy := false
-
-func begin(detail: Vector2i, cache: Art) -> void:
-	art = cache
-	size = Vector2(1280, 548)
-	get_viewport().size_changed.connect(_fit)
-	_fit()
-	add_child(sound)
-	add_child(buttons)
-	buttons.size = size
-	buttons.mouse_filter = MOUSE_FILTER_IGNORE
-	_load_art(detail)
-
-func _load_art(detail: Vector2i) -> void:
-	busy = true
-	loading = "正在加载第二关"
-	queue_redraw()
-	for b in buttons.get_children():
-		b.hide()
-		b.queue_free()
-	art.start(self)
-	while art.pending > 0:
-		loading = "正在加载第二关  %d / %d" % [art.textures.size(), art.NAMES.size()]
-		queue_redraw()
-		await art.updated
-	if art.textures.size() < art.NAMES.size():
-		loading = "第二关加载失败，请检查网络后重试"
-		_button("重试", Rect2(455,314,175,65), _load_art.bind(detail), true)
-		_button("回到标题", Rect2(650,314,175,65), _title)
-		return
-	loading = ""
-	busy = false
+func _resume(detail: Vector2i) -> void:
 	game.flags = detail.y
 	_enter(detail.x, detail == Vector2i.ZERO)
-
-func _fit() -> void:
-	var bounds := get_viewport_rect().size
-	scale = Vector2.ONE * minf(bounds.x / size.x, bounds.y / size.y)
-	position = (bounds - size * scale) * 0.5
 
 func _process(delta: float) -> void:
 	if motion < 1.0:
@@ -140,35 +90,6 @@ func _enter(stage: int, save := true) -> void:
 	_refresh()
 	if save:
 		checkpoint.emit(Vector2i(stage, game.flags))
-
-func _play(stream: AudioStream) -> void:
-	sound.stream = stream
-	sound.volume_db = -9
-	sound.play()
-
-func _button(title: String, area: Rect2, callback: Callable, primary := false, clear := false) -> void:
-	var b := Button.new()
-	b.text = title
-	b.position = area.position
-	b.size = area.size
-	b.add_theme_font_override("font", FONT)
-	b.add_theme_font_size_override("font_size", 23)
-	for mode in ["normal", "hover", "pressed", "focus"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color.TRANSPARENT if clear or mode == "focus" else (TEAL if primary else Color("#f3d9a9"))
-		style.set_corner_radius_all(12)
-		style.border_color = GOLD if mode != "normal" else Color("#ad7953")
-		style.set_border_width_all(0 if clear and mode == "normal" else 2)
-		b.add_theme_stylebox_override(mode, style)
-		b.add_theme_color_override("font_"+mode+"_color", PAPER if primary else INK)
-	b.add_theme_color_override("font_color", PAPER if primary else INK)
-	b.pressed.connect(callback)
-	buttons.add_child(b)
-
-func _row(labels: Array, action: Callable, y: int, active := -1) -> void:
-	var w := 370.0 / labels.size()
-	for i in labels.size():
-		_button(labels[i], Rect2(868 + w*i, y, w-6, 59), action.bind(i), active == i)
 
 func _next(title: String, target: int) -> void:
 	_button(title, Rect2(868, 362, 364, 64), _advance.bind(target), true)
@@ -238,7 +159,8 @@ func _refresh() -> void:
 			_button("上发条", Rect2(868,355,364,59), _act.bind(3), true)
 		S.END:
 			ClearScreen.stamp(buttons, "第二关 cleared")
-			ClearScreen.caption(buttons, "未完待续", Vector2(1064, 456), 39)
+			ending_shown.emit()
+			_button("进入下一关", Rect2(1020,450,222,65), next_level.emit, true)
 			ClearScreen.caption(buttons, "水獭轻轻地说\n「洗五张吧。\n  这回，我也要一张。」", Vector2(1000, 185), 23)
 			_button("旧合照", Rect2(38,270,194,58), _show_album.bind(0))
 			if game.flags & Puzzle.TEST_PHOTO:
@@ -248,9 +170,6 @@ func _refresh() -> void:
 		_row(["撤销","重来","问兮兮"], _tools, 427)
 		if s != S.PHOTO:
 			_button("相册", Rect2(694, 20, 120, 54), _show_album.bind(0))
-
-func _title() -> void:
-	get_tree().change_scene_to_file("res://title_screen.tscn")
 
 func _show_album(index: int) -> void:
 	if walk:
@@ -367,15 +286,6 @@ func _input(event: InputEvent) -> void:
 
 func _tile(i: int) -> Rect2:
 	return Rect2(PHOTO.position + Vector2(i%4,i/4)*164, Vector2(164,164))
-
-func _panel(r: Rect2, color: Color, radius := 18) -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(radius)
-	draw_style_box(style,r)
-
-func _label(text: String, at: Vector2, width: float, font_size := 24, color := INK) -> void:
-	draw_string(FONT,at,text,HORIZONTAL_ALIGNMENT_CENTER,width,font_size,color)
 
 func _portrait(index: int, center: Vector2, diameter: float) -> void:
 	draw_circle(center,diameter*0.5+4,Color("#926341"),true,-1,true)

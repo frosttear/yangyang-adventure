@@ -42,6 +42,7 @@ var save_notice_tween: Tween
 var touch_controls := TouchControls.new()
 var journal := TaskJournal.new()
 var chapter := MarketChapter.new()
+var snow_art := preload("res://windmill_art.gd").new("snow", ["slope", "posthouse", "winterletter", "parcel"])
 var second_art := preload("res://windmill_art.gd").new()
 var location_label: Label
 var dialogue: Label
@@ -130,6 +131,8 @@ func _ready() -> void:
 	add_child(dialogue_timer)
 	if checkpoint == ChapterSave.Checkpoint.WINDMILL:
 		_start_windmill(ChapterSave.load_windmill())
+	elif checkpoint == ChapterSave.Checkpoint.SNOW:
+		_start_snow(ChapterSave.load_detail(checkpoint))
 	elif checkpoint != ChapterSave.Checkpoint.NONE:
 		_restore_checkpoint()
 	elif show_opening:
@@ -535,19 +538,30 @@ func _show_market_ending_illustration() -> void:
 
 
 func _start_windmill(detail := Vector2i.ZERO) -> void:
+	var story := preload("res://windmill.gd").new()
+	story.ending_shown.connect(snow_art.start.bind(self))
+	story.next_level.connect(_start_snow)
+	_start_book(story, detail, second_art, ChapterSave.Checkpoint.WINDMILL, story.S.END)
+
+
+func _start_snow(detail := Vector2i.ZERO) -> void:
+	var story := preload("res://snow.gd").new()
+	_start_book(story, detail, snow_art, ChapterSave.Checkpoint.SNOW, story.S.END)
+
+
+func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: ChapterSave.Checkpoint, ending: int) -> void:
 	var shade := _open_story_layer()
 	shade.color = Color("#38251c")
 	opening_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	touch_controls.set_process_input(false)
 	set_process_unhandled_input(false)
-	var story := preload("res://windmill.gd").new()
 	story.checkpoint.connect(func(data: Vector2i) -> void:
-		_place_save_notice(112 if data.x == story.S.END else 8)
-		save_checkpoint(ChapterSave.Checkpoint.WINDMILL, data))
+		_place_save_notice(112 if data.x == ending else 8)
+		save_checkpoint(level, data))
 	shade.add_child(story)
 	save_notice.get_parent().reparent(opening_layer)
 	_place_save_notice(8)
-	story.begin(detail, second_art)
+	story.begin(detail, art)
 
 
 func _open_story_layer() -> ColorRect:

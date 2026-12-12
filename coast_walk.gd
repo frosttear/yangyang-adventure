@@ -1,5 +1,7 @@
 extends "res://walk_scene.gd"
 
+const S := preload("res://windmill_puzzles.gd").Stage
+
 const Puzzle := preload("res://windmill_puzzles.gd")
 const OBJECTIVES := {
 	S.LANDING: "前面的浮桥收起来了。喝喝追了上来。",
