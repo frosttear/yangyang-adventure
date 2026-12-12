@@ -28,6 +28,10 @@
 
 第一章路线、技术注意事项和接续计划见 [项目计划与交接](PROJECT.md)。
 
+## 第二部分 · 照片外的朋友
+
+吃过点心，看完第一部分回顾，在结局图右下角进入第二部分。进入后存档随关卡推进，重新加载时从当前谜题起点开始。点两块照片交换位置，选中一块后可旋转。推箱可用方向键或 WASD，双猫桥用左右方向键走、按住 Shift 跳。所有谜题都有屏幕操作。卡住时点「问兮兮」逐步获取提示。
+
 ## 角色照片
 
 - [羊羊](references/photos/yangyang/)有睁眼、午睡、绿垫午睡和仰躺在猫抓盆里的四张实拍。
@@ -43,11 +47,14 @@
 mkdir -p build/web
 godot --headless --path . --editor --import --quit
 godot --headless --path . --export-release Web build/web/index.html
+bash scripts/web-art.sh build/web
 cp web/loading.webp web/favicon.svg build/web/
 python3 -m http.server 8000 --directory build/web
 ```
 
 浏览器打开 `http://localhost:8000`，点击游戏画面后使用键盘。触屏设备可以横屏或竖屏游玩。界面字体随游戏打包，新增中文文案时需更新字形子集。
+
+第二部分的七张插画作为独立的 WebP 文件发布。进入第二部分时才发起下载，加载失败可以重试。Web 导出后要保留输出目录中的 `windmill/`，并使用同一构建生成的 HTML，页面中记录了每个文件的版本。GitHub Pages 和 EdgeOne 的构建均已包含这一步。
 
 ### EdgeOne Pages
 

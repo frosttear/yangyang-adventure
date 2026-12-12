@@ -126,7 +126,9 @@ func _ready() -> void:
 	dialogue_timer.one_shot = true
 	dialogue_timer.timeout.connect(func() -> void: dialogue_panel.hide())
 	add_child(dialogue_timer)
-	if checkpoint != ChapterSave.Checkpoint.NONE:
+	if checkpoint == ChapterSave.Checkpoint.WINDMILL:
+		_start_windmill(ChapterSave.load_windmill())
+	elif checkpoint != ChapterSave.Checkpoint.NONE:
 		_restore_checkpoint()
 	elif show_opening:
 		_show_opening()
@@ -435,14 +437,14 @@ func _place_save_notice(bottom_margin: float) -> void:
 	save_notice.offset_bottom = -bottom_margin
 
 
-func save_checkpoint(progress: ChapterSave.Checkpoint) -> void:
+func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO) -> void:
 	if save_notice_tween and save_notice_tween.is_running():
 		save_notice_tween.kill()
 	save_notice.modulate.a = 1.0
 	save_notice_icon.rotation = 0.0
 	save_notice_label.text = "自动保存中…"
 	save_notice.show()
-	var saved := ChapterSave.save_checkpoint(progress)
+	var saved := ChapterSave.save_checkpoint(progress, detail)
 	save_notice_tween = create_tween()
 	if saved:
 		save_notice_tween.tween_property(save_notice_icon, "rotation", TAU, 0.95)
@@ -523,15 +525,22 @@ func _show_market_ending_illustration() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer)
-	var continuation := Label.new()
-	continuation.text = "未完待续"
-	continuation.theme = hud_theme
-	continuation.add_theme_font_size_override("font_size", 32)
-	continuation.add_theme_color_override("font_color", Color("#fff3db"))
-	continuation.add_theme_color_override("font_outline_color", Color("#38251c"))
-	continuation.add_theme_constant_override("outline_size", 10)
-	continuation.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	footer.add_child(continuation)
+	footer.add_child(_story_button("第二部分 · 照片外的朋友", _start_windmill))
+
+
+func _start_windmill(detail := Vector2i.ZERO) -> void:
+	var shade := _open_story_layer()
+	shade.color = Color("#38251c")
+	opening_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	touch_controls.set_process_input(false)
+	set_process_unhandled_input(false)
+	var story := preload("res://windmill.gd").new()
+	story.checkpoint.connect(func(data: Vector2i) -> void:
+		save_checkpoint(ChapterSave.Checkpoint.WINDMILL, data))
+	shade.add_child(story)
+	save_notice.get_parent().reparent(opening_layer)
+	_place_save_notice(8)
+	story.begin(detail)
 
 
 func _open_story_layer() -> ColorRect:
