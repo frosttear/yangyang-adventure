@@ -1213,6 +1213,12 @@ func _build_service_door(art: Node2D, top_left: Vector2, width: float) -> void:
 		for side in [-4, width + 4]:
 			_stair_wood(art, top_left + Vector2(side, -3), top_left + Vector2(side, height), 10)
 		_stair_wood(art, top_left + Vector2(-12, -4), top_left + Vector2(width + 12, -4), 12)
+	else:
+		# Frame the market awning and cobbles behind the same removable boards.
+		_window_view("stone-market.webp", Rect2(278, 126, 414, 522), Rect2(top_left, Vector2(width, height)), art)
+		for edge in [2.0, width - 2.0]:
+			_mechanism_line(art, [top_left + Vector2(edge, 0), top_left + Vector2(edge, height)], 4, Color("#50392c"))
+		_mechanism_line(art, [top_left, top_left + Vector2(width, 0)], 6, Color("#38261e"))
 	var boards := Node2D.new()
 	boards.position = top_left
 	art.add_child(boards)

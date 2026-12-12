@@ -1,5 +1,6 @@
 extends Control
 
+signal opening
 signal visibility_toggled(open: bool)
 
 const INK := Color("#35251d")
@@ -101,7 +102,7 @@ func use_touch_label() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo:
+	if not is_visible_in_tree() or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.physical_keycode == KEY_J or (overlay.visible and event.physical_keycode == KEY_ESCAPE):
 		toggle()
@@ -109,6 +110,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func toggle() -> void:
+	if not overlay.visible:
+		opening.emit()
 	overlay.visible = not overlay.visible
 	open_button.visible = not overlay.visible
 	get_tree().paused = overlay.visible

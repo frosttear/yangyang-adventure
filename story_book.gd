@@ -20,6 +20,30 @@ var sound := AudioStreamPlayer.new()
 var buttons := Control.new()
 var level_name := "第二关"
 var busy := false
+var journal := preload("res://task_journal.gd").new()
+
+func _layout_journal(enabled: bool, walking: bool) -> void:
+	journal.visible = enabled
+	if not enabled:
+		return
+	journal.move_to_front()
+	journal.open_button.position = Vector2(1089,15) if walking else Vector2(1108,22)
+	journal.open_button.size = Vector2(172,57) if walking else Vector2(142,48)
+
+func _fill_journal() -> void:
+	pass
+
+# Each row describes one objective and the stages where it is still active.
+# Use story order, since later walking stages were appended to the save enum.
+func _record_tasks(rows: Array, stage: int, goal: String) -> void:
+	journal.tasks.clear()
+	for row in rows:
+		var active: bool = stage in row[0]
+		journal.add_task(row[1], row[1], goal if active else row[2])
+		if active:
+			break
+		journal.complete_task(row[1], row[2])
+
 
 func begin(detail: Vector2i, cache: Art) -> void:
 	art = cache
@@ -30,6 +54,13 @@ func begin(detail: Vector2i, cache: Art) -> void:
 	add_child(buttons)
 	buttons.size = size
 	buttons.mouse_filter = MOUSE_FILTER_IGNORE
+	journal.theme = Theme.new()
+	journal.theme.default_font = FONT
+	add_child(journal)
+	journal.hide()
+	journal.opening.connect(_fill_journal)
+	if preload("res://touch_controls.gd").device_has_touch():
+		journal.use_touch_label()
 	_load_art(detail)
 
 func _load_art(detail: Vector2i) -> void:

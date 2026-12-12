@@ -22,7 +22,7 @@ const TEXT := [
 	"奶奶「两盏灯要一样亮，还得把小罐空出来。」\n\n先点倒出的罐，再点接油的罐。每次倒满或倒空。",
 	"透镜绑在舱底。羊羊每趟还能带一位乘客或一件货物。\n\n羊羊不在时，麻雀会偷吃谷子，发条猫会吓飞麻雀。",
 	"水獭「昨晚看见你们集市的灯了。我也想给晚归的船留一盏。」\n\n他把发条猫放上工作台。小铜爪下压着一根细细的拉线。",
-	"挪动木片，让影子拼成帆船。\n换到靠近灯的轨道，影子高度\n和离中线的距离都会加倍。",
+	"选桅杆或帆，左右移动，让影子贴合金线。换到近轨，影子高度和离中线的距离都加倍。",
 	"灯光越过河面，黑黑举起柠檬软圈，像一轮小月亮。\n\n水獭带上发条猫，跟着羊羊走向小船。",
 	"水獭架好了相机。黑黑翻了翻以前的照片，又看了看取景框。",
 	"水獭的爪子搭在了羊羊肩上。\n「洗五张吧。\n这回，我也要一张。」\n第二部分完"]
@@ -83,6 +83,7 @@ func _enter(stage: int, save := true) -> void:
 		add_child(walk)
 		walk.setup(stage, art.textures, game.flags)
 		walk.reached.connect(_advance)
+		walk.journal_requested.connect(journal.toggle)
 		walk.map_requested.connect(_show_album.bind(1))
 	hint_index = 0
 	album = -1
@@ -91,7 +92,10 @@ func _enter(stage: int, save := true) -> void:
 	if save:
 		checkpoint.emit(Vector2i(stage, game.flags))
 
+var next_action := ""
+
 func _next(title: String, target: int) -> void:
+	next_action = title
 	_button(title, Rect2(868, 362, 364, 64), _advance.bind(target), true)
 
 func _advance(target: int) -> void:
@@ -99,6 +103,7 @@ func _advance(target: int) -> void:
 	_enter(target)
 
 func _refresh() -> void:
+	_layout_journal(not busy and album < 0 and game.stage != S.END, walk != null)
 	for b in buttons.get_children():
 		buttons.remove_child(b)
 		b.queue_free()
@@ -162,14 +167,11 @@ func _refresh() -> void:
 			ending_shown.emit()
 			_button("进入下一关", Rect2(1020,450,222,65), next_level.emit, true)
 			ClearScreen.caption(buttons, "水獭轻轻地说\n「洗五张吧。\n  这回，我也要一张。」", Vector2(1000, 185), 23)
-			_button("旧合照", Rect2(38,270,194,58), _show_album.bind(0))
 			if game.flags & Puzzle.TEST_PHOTO:
 				_button("试拍照", Rect2(38,342,194,58), _show_album.bind(2))
 			_button("回到标题", Rect2(38,454,194,62), _title, true)
 	if s in HINTS:
 		_row(["撤销","重来","问兮兮"], _tools, 427)
-		if s != S.PHOTO:
-			_button("相册", Rect2(694, 20, 120, 54), _show_album.bind(0))
 
 func _show_album(index: int) -> void:
 	if walk:
@@ -334,7 +336,7 @@ func _draw() -> void:
 		chapter = "第七章  ·  渡口"
 	elif s >= S.LIGHT and s <= S.END:
 		chapter = "第八章  ·  灯塔"
-	_label(chapter,Vector2(852,61),400,21,TEAL)
+	_label(chapter,Vector2(852,56),254,20,TEAL)
 	var title: String = "" if walk else TITLES[s]
 	var body: String = "" if walk else (comment if comment else TEXT[s])
 	if game.solved() and s != S.CAMERA:
@@ -530,3 +532,48 @@ func _ending() -> void:
 			_panel(Rect2(x-16,70,32,48),GOLD,13)
 			for y in [68,116]:
 				draw_line(Vector2(x-12,y),Vector2(x+12,y),INK,5)
+
+const JOURNAL_ROWS := [
+	[[S.INTRO,S.MEET,S.PHOTO], "散落的合照", "帮三只猫拼好了合照，找到了旧水路图。"],
+	[[S.MAP,S.MILL,S.TRAIN], "磨坊观察窗", "移开木箱，打开了观察窗。"],
+	[[S.SEARCH,S.STORE], "废渠里的水", "打开水闸，让河水退了下去。"],
+	[[S.BANK,S.VIEW], "石墩上的铜扣", "对齐旧照片，找到了快门线。"],
+	[[S.FIND,S.LANDING,S.BRIDGE], "两只猫，一座桥", "和喝喝一起放下了浮桥。"],
+	[[S.CROSSING,S.PIER], "渡口寄存处", "凭寄存票取回了透镜。"],
+	[[S.QUAY,S.OIL,S.FERRY], "渡船上的乘客", "把透镜和乘客安全送到了灯塔。"],
+	[[S.TOWER,S.LIGHT], "灯塔上的朋友", "把透镜交给水獭，装回灯座。"],
+	[[S.FOCUS], "灯塔调焦", "调好透镜，在白帆上找到了木片的影子。"],
+	[[S.SHADOW], "影子航标", "拼出帆船，点亮了灯塔。"],
+	[[S.LIT,S.RETURN,S.HOME], "回到双拱桥", "陪水獭回到了桥边。"],
+	[[S.GROUP,S.CAMERA], "照片外的朋友", "和水獭一起拍下了新合照。"]]
+const GOALS := {
+	S.INTRO:"去河边找三只猫。", S.MEET:"走到三个伙伴中间，查看散落的合照。",
+	S.PHOTO:"交换、转动碎片，拼好合照。", S.MAP:"带着水路图去磨坊。",
+	S.MILL:"爬上左侧窗台，查看观察窗。", S.TRAIN:"把木箱推到标记处。",
+	S.SEARCH:"去右侧的检修门查看水路。", S.STORE:"把木箱推到三处标记上。",
+	S.BANK:"查看石墩上的三枚铜扣。", S.VIEW:"调整取景位置，让桥栏和风车重合。",
+	S.FIND:"带上寄存票，去渡口。", S.LANDING:"到浮桥边查看绞盘。",
+	S.BRIDGE:"和喝喝同时踩住两枚铜扣。", S.CROSSING:"过桥，到黑黑身边出示寄存票。",
+	S.PIER:"带上透镜去码头。", S.QUAY:"带着透镜到右侧小船上。",
+	S.OIL:"帮奶奶平分灯油，也可以先回渡口。", S.FERRY:"把所有乘客和货物安全送到对岸。",
+	S.TOWER:"和灯塔里的水獭说话。", S.LIGHT:"把透镜装上灯座。",
+	S.SHADOW:"移动桅杆和两片帆，换轨调整大小，让影子贴合金线。",
+	S.LIT:"从左边的旋梯下塔。", S.RETURN:"和水獭乘船回渡口。",
+	S.HOME:"向左过浮桥，回双拱桥。", S.GROUP:"去右侧查看相机取景框。",
+	S.CAMERA:"想办法让水獭也能入镜。"}
+
+func _fill_journal() -> void:
+	if walk:
+		walk.controls.reset_input()
+	var s := game.stage
+	var goal: String = GOALS.get(s, "")
+	if s == S.FOCUS:
+		goal = walk.objective
+	elif s == S.BANK and walk.switches.all(func(v): return v):
+		goal = "站在石墩上举起旧照片。"
+	if game.solved():
+		goal = "给相机上发条。" if s == S.CAMERA else "已经解开了！" + next_action + "。"
+	_record_tasks(JOURNAL_ROWS, s, goal)
+	if game.flags & Puzzle.LAMPS:
+		journal.add_task(&"lamps", "两盏迎客灯", "")
+		journal.complete_task(&"lamps", "帮奶奶分好了灯油。")

@@ -8,7 +8,7 @@ const OBJECTIVES := {
 	S.CROSSING: "浮桥放下来了，黑黑在对岸招手。",
 	S.QUAY: "透镜已收好。渡口的船还在等你。",
 	S.TOWER: "水獭在塔顶等着修好的透镜。",
-	S.FOCUS: "透镜装好了，白帆上却只有一团散光。",
+	S.FOCUS: "白帆上的光还是散的。去工作台看看发条猫。",
 	S.LIT: "灯亮了！对岸也亮起一弯小月亮。",
 	S.HOME: "带水獭走过浮桥，回双拱桥边拍照。",
 	S.GROUP: "三只猫都摆好了姿势。快门在谁手里？"}
@@ -161,9 +161,9 @@ func _action() -> String:
 			if x < 209: return "走下旋梯"
 			if absf(x-285)<72: return "和水獭说话"
 			if stage == S.FOCUS:
-				if absf(x-415)<82: return "拧发条" if y<330 else "看看工作台"
-				if absf(x-852)<110: return "调焦" if y<364 else "查看灯座"
-				if x>1045: return "检查白帆"
+				if not clocked and absf(x-415)<82: return "拧发条" if y<330 else "看看工作台"
+				if not lens_ready and absf(x-852)<110: return "调焦" if y<364 else "查看灯座"
+				if x>1045: return "调整白帆上的影子" if lens_ready else "检查白帆"
 		S.HOME:
 			if x < 140: return "回双拱桥"
 			if absf(x-1261)<93: return "看看灯铺"
@@ -191,7 +191,7 @@ func interact() -> void:
 			if stage == S.TOWER:
 				reached.emit(S.LIGHT)
 			elif stage == S.FOCUS:
-				_say("水獭「灯座前的刻度磨平了。还好，桌上那小家伙记得。」")
+				_say(objective if clocked else "水獭「灯座前的刻度磨平了。还好，桌上那小家伙记得。」")
 			else:
 				_say("水獭「快走吧，要赶上那一抹晚霞！」")
 		"走下旋梯":
@@ -207,9 +207,10 @@ func interact() -> void:
 				_say("指针来回晃个不停。有什么能帮它停住呢？")
 			else:
 				lens_ready = true
+				countdown = 0.0
 				cat.touch_swat_requested = true
-				objective = "光束落在白帆上，三块木片的影子散开了。"
-		"检查白帆":
+				objective = "调焦完成。跳下灯座，向右走到白帆前互动，调整木片。"
+		"检查白帆", "调整白帆上的影子":
 			if lens_ready:
 				reached.emit(S.SHADOW)
 			else:
@@ -229,6 +230,8 @@ func _wind_toy() -> void:
 		toy.rotation = 0.0
 		await get_tree().create_timer(0.22,false).timeout
 	clocked = true
+	if not lens_ready:
+		objective = "指针停住了。跳上右边的灯座调焦。"
 	locked = false
 	_say("啪！第三声，铜猫一爪拍住了连着灯座的拉线。")
 

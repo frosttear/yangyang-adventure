@@ -57,6 +57,7 @@ func _enter(at: int, save := true) -> void:
 		add_child(walk)
 		walk.setup(at,art.textures,0)
 		walk.reached.connect(_enter)
+		walk.journal_requested.connect(journal.toggle)
 		walk.map_requested.connect(_notebook)
 	_refresh()
 	if save:
@@ -72,11 +73,14 @@ func _next() -> void:
 	_enter(game.stage+1)
 
 func _refresh() -> void:
+	_layout_journal(not notes and game.stage != S.END, walk != null)
 	for b in buttons.get_children():
 		buttons.remove_child(b)
 		b.queue_free()
 	queue_redraw()
 	var s := game.stage
+	if s in STORY or s in [S.RECIPIENT,S.WRITE]:
+		journal.open_button.position = Vector2(32,18)
 	if walk:
 		if notes: _button("收起笔记",Rect2(520,425,240,64),_notebook,true)
 		return
@@ -220,7 +224,7 @@ func _draw() -> void:
 	else:
 		_panel(Rect2(22,16,810,516),Color("#193b45eb"))
 		_panel(Rect2(844,16,416,516),PAPER)
-		_text(CHAPTERS[chapter],868,64,370,21,TEAL)
+		_text(CHAPTERS[chapter],860,56,246,20,TEAL)
 		_text(TASKS[s][0],868,113,370,32)
 		var line: String = DONE[s][0] if game.solved() else TASKS[s][1]
 		_text(line,868,161,364,23)
@@ -310,3 +314,32 @@ func _press() -> void:
 			if row==0: _panel(Rect2(x,y+7,115,88),GOLD,18)
 			else: draw_circle(Vector2(x+57,y+51),40,Color("#a44230"),false,3,true)
 			_label(Puzzle.ITEMS[items[i]],Vector2(x,y+67),115,41,INK if row==0 else Color("#a44230"))
+
+const JOURNAL_ROWS := [
+	[[S.INTRO,S.SIGNPOST,S.SIGN], "木纹里的路", "修好了通往冰场的路牌。"],
+	[[S.POND,S.FIRST], "第一趟雪橇", "送到了第一批热茶和毯子。"],
+	[[S.SECOND], "第二趟雪橇", "把两辆雪橇送到了冰面中央。"],
+	[[S.LAST], "第三趟雪橇", "送完最后一批物资，发现了一封旧信。"],
+	[[S.LETTER,S.DOOR], "金信封", "循着信上的记号进入了驿站。"],
+	[[S.SHELF], "两半寄存单", "找齐了寄存单上的线索。"],
+	[[S.RACK], "五格寄存架", "排好五件物品，拓下了三枚印记。"],
+	[[S.DESK,S.PRESS], "旧压印机", "比对邮戳，找到了收件人的画像。"],
+	[[S.RECIPIENT], "无名的信", "把去年的信交还给了收件人。"],
+	[[S.READ,S.MAILBOX,S.WRITE], "明年的邮戳", "寄出了给明年的信。"]]
+
+func _fill_journal() -> void:
+	if walk:
+		walk.controls.reset_input()
+	var s := game.stage
+	var goal := ""
+	if walk:
+		goal = walk.objective
+	elif s in TASKS:
+		goal = DONE[s][1] if game.solved() else TASKS[s][1]
+	elif s in STORY:
+		goal = STORY[s][3]
+	elif s == S.RECIPIENT:
+		goal = "对照画像，找出旧信的收件人。"
+	elif s == S.WRITE:
+		goal = "选一句话写给明年的自己。"
+	_record_tasks(JOURNAL_ROWS, s, goal)

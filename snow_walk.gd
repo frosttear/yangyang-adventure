@@ -16,7 +16,7 @@ var indoors := false
 
 func _build() -> void:
 	indoors = stage >= S.SHELF
-	journal_label = "随身笔记"
+	map_label = "随身笔记"
 	heading = "第九章   ·   雪坡驿站"
 	if stage == S.POND:
 		heading = "第十章   ·   冰上的热茶"

@@ -15,7 +15,7 @@ var switches := [true,false,true]
 
 func _build() -> void:
 	if stage == S.MEET:
-		journal_label = ""
+		map_label = ""
 	heading = "第五章   ·   双拱桥畔"
 	objective = OBJECTIVES[stage]
 	cat.sprite.flip_h = stage in [S.MILL,S.BANK]
