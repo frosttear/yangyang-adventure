@@ -89,3 +89,5 @@
 - [Monument Valley 开发团队介绍](https://ustwo.com/work/monument-valley/)启发了从视角关系找路的想法。石墩只改变取景，建筑保持原位。
 - [The Swapper](https://store.steampowered.com/app/231160/)提供了多角色协作的参考。双猫桥用错位落点把同步动作变成不同的结果。
 - [剑桥 NRICH 的过河问题](https://nrich.maths.org/problems/river-crossing?tab=help)与[三容器等分问题](https://www.cut-the-knot.org/wgraph.shtml)分别用于渡口主线和可跳过的灯油店。
+
+喝喝和水獭的跟随行走动画见 [绘图提示词 15–16](WORKSHOP_ART.md#补充-1516--第二关伙伴行走-sprite)。

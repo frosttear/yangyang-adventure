@@ -21,7 +21,8 @@ var bridge_angle := 0.0
 var locked := false
 var clocked := false
 var lens_ready := false
-var following := false
+var stride := 0.0
+var idle_time := 0.0
 
 func _build() -> void:
 	objective = OBJECTIVES[stage]
@@ -43,7 +44,7 @@ func _harbor() -> void:
 	_solid(BRIDGE_RIGHT,DOCK_Y,WIDTH-BRIDGE_RIGHT,180)
 	cat.position = Vector2(180, DOCK_Y)
 	if stage in [S.LANDING,S.CROSSING]:
-		companion = _actor(0,Vector2(71,DOCK_Y-46),0.195)
+		companion = _walker(71)
 		_actor(1,Vector2(864,DOCK_Y-46),0.19)
 		bridge_angle = -1.23
 		if stage == S.LANDING:
@@ -68,8 +69,23 @@ func _harbor() -> void:
 		else:
 			cat.position.x = 1490
 			cat.sprite.flip_h = true
-			companion = _actor(3,Vector2(1588,336),0.22)
+			companion = _walker(1588)
 			_actor(6,Vector2(1420,357),0.12)
+
+func _walker(x: float) -> Sprite2D:
+	var otter := stage == S.HOME
+	var actor := Sprite2D.new()
+	actor.texture = textures["otter_walk" if otter else "hehe_walk"]
+	actor.material = _material()
+	actor.hframes = 6
+	actor.frame = 1
+	actor.flip_h = otter
+	actor.position = Vector2(x, DOCK_Y)
+	actor.scale = Vector2.ONE * (0.34 if otter else 0.325)
+	# The two source strips have different amounts of white paper below the feet.
+	actor.offset.y = -171 if otter else -150
+	world.add_child(actor)
+	return actor
 
 func _finish_lowering() -> void:
 	_solid(BRIDGE_LEFT,DOCK_Y,BRIDGE_RIGHT-BRIDGE_LEFT,22)
@@ -111,14 +127,19 @@ func _physics_process(delta: float) -> void:
 	if not companion:
 		return
 	var distance := cat.position.x-companion.position.x
-	following = absf(distance)>84
-	if following:
-		companion.flip_h = distance < 0
-		companion.position.x = move_toward(companion.position.x,cat.position.x-signf(distance)*80,300*delta)
-		companion.position.y = DOCK_Y - (54 if stage == S.HOME else 46) - 5*absf(sin(elapsed*11))
-		companion.rotation = 0.045*sin(elapsed*11)
-	else:
-		companion.rotation = 0.0
+	if absf(distance) <= 84:
+		idle_time += delta
+		if idle_time < 0.1:
+			return
+		companion.frame = 1
+		stride = 0.0
+		return
+	idle_time = 0.0
+	companion.flip_h = distance < 0
+	var before := companion.position.x
+	companion.position.x = move_toward(before, cat.position.x - signf(distance)*80, 300*delta)
+	stride = fmod(stride + absf(companion.position.x - before), 108.0)
+	companion.frame = int(stride / 18.0)
 
 func _action() -> String:
 	if not cat.is_on_floor() or locked:

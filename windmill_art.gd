@@ -2,7 +2,7 @@ extends RefCounted
 
 signal updated
 
-const NAMES := ["places", "cast", "old", "map", "new", "trial", "view", "river", "harbor", "beacon"]
+const NAMES := ["places", "cast", "old", "map", "new", "trial", "view", "river", "harbor", "beacon", "hehe_walk", "otter_walk"]
 var textures: Dictionary[String, Texture2D] = {}
 
 var pending := 0

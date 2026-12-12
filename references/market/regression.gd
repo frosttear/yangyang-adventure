@@ -246,7 +246,7 @@ func run() -> void:
 	await tap(&"drop")
 	await frames(40)
 	await tap(&"interact")
-	if not require(chapter.room == chapter.Room.STREET and chapter.apple_cart.visible and not chapter.apple_stall.visible, "Opening the shortcut reveals the cart stopped by the drain"): return
+	if not require(chapter.room == chapter.Room.STREET and chapter.apple_cart.visible and chapter.apple_cart.position == chapter.APPLE_CART_SPOT, "Opening the shortcut reveals the cart stopped by the drain"): return
 	if not require(chapter.distant_window.texture == chapter.blue_window.texture and chapter.distant_window.texture != Market.BLUE_WINDOW_CLOSED, "Distant window matches the open courtyard window"): return
 	await walk_to(chapter.APPLE_CART_SPOT.x)
 	await tap(&"interact")
@@ -267,7 +267,7 @@ func run() -> void:
 	await frames(28)
 	if not require(chapter.cart_moving and chapter.cart_wheels[0].rotation < 0.0 and chapter.cart_bear.is_playing() and chapter.cart_bear.frame != original_bear, "Bear moves with the cart and its wheels spin"): return
 	await frames(175)
-	if not require(chapter.apples == chapter.Apples.AT_MARKET and chapter.apple_stall.visible and not chapter.apple_cart.visible, "Bear brings the apples across the plank"): return
+	if not require(chapter.apples == chapter.Apples.AT_MARKET and chapter.apple_cart.visible and not chapter.cart_bear.is_playing() and chapter.cart_bear.frame == 2 and chapter.apple_cart.position.x + chapter.cart_bear.position.x == chapter.APPLE_STALL_SPOT.x, "Bear brings the apples across the plank"): return
 	await walk_to(chapter.STREET_SERVICE_DOOR.x)
 	await tap(&"interact")
 	if not require(chapter.room == chapter.Room.BLUE_WINDOW_ROOF, "Service doorway works in both directions"): return

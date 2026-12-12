@@ -99,7 +99,8 @@ var street_service_door := Node2D.new()
 var courtyard_service_door := Node2D.new()
 var closed_service_doors: Array[Node2D] = []
 var service_bolt: Line2D
-var apple_stall := Node2D.new()
+
+
 var apple_route := Node2D.new()
 var drain_plank := Node2D.new()
 var spare_plank := Node2D.new()
@@ -502,11 +503,15 @@ func _send_apple_cart() -> void:
 	cart_moving = true
 	town._say(town.Speaker.BEAR, "木板稳了！我来把车推过来。")
 	var start := apple_cart.position.x
-	var destination := APPLE_STALL_SPOT.x + 5.0
+	var destination := APPLE_STALL_SPOT.x - cart_bear.position.x
 	var travel := destination - start
 	cart_bear.play(&"bear_push")
 	var trip := create_tween()
 	trip.tween_method(func(progress: float) -> void:
+		# Brake over the final 0.4 seconds, slowing legs and wheels together.
+		var brake := clampf((progress * 3.0 - 2.6) / 0.4, 0.0, 1.0)
+		cart_bear.speed_scale = 1.0 - brake
+		progress = (progress * 3.0 - 0.2 * brake * brake) / 2.8
 		apple_cart.position.x = lerpf(start, destination, progress)
 		for wheel in cart_wheels:
 			wheel.rotation = travel * progress / 8.0
@@ -517,11 +522,11 @@ func _send_apple_cart() -> void:
 func _bring_apples_to_market() -> void:
 	apples = Apples.AT_MARKET
 	cart_moving = false
-	cart_bear.stop()
-	apple_cart.hide()
+	cart_bear.pause()
+	cart_bear.frame = 2
+	apple_cart.position = APPLE_STALL_SPOT - Vector2(cart_bear.position.x, 0)
 	bear.hide()
 	window_apples.hide()
-	apple_stall.show()
 	town.journal.update_task(APPLES, "去点心摊找熊猫")
 
 
@@ -1067,10 +1072,6 @@ func _build_service_shortcut() -> void:
 	], 3, Color("#b18b58"))
 	service_bolt = _mechanism_line(courtyard_service_door, [Vector2(-5, 0), Vector2(13, 0)], 7, Color("#d6ab69"))
 	service_bolt.position = Vector2(line_x, 310)
-	add_child(apple_stall)
-	_sprite("delivery/bear-idle.png", Vector2(803, 384), 69, apple_stall)
-	_sprite("delivery/apple-basket.png", Vector2(824, 429), 48, apple_stall)
-	apple_stall.hide()
 	_build_apple_route()
 
 
@@ -1102,11 +1103,11 @@ func _build_apple_route() -> void:
 	var frame_durations: Array[float] = []
 	town.Cat.add_animation(cart_bear.sprite_frames, &"bear_push", 6, 11.0, true, frame_durations, "chapter/delivery/")
 	cart_bear.animation = &"bear_push"
+	cart_bear.frame = 2
 	cart_bear.position = Vector2(49, -41)
 	cart_bear.scale = Vector2.ONE * 0.44
-	apple_cart.add_child(cart_bear)
 	_sprite("delivery/apple-basket.png", Vector2(-19, -69), 39, apple_cart)
-	_mechanism_line(apple_cart, [Vector2(-24, -22), Vector2(33, -22), Vector2(42, -34)], 8, dark)
+	_mechanism_line(apple_cart, [Vector2(-24, -22), Vector2(20, -22), Vector2(25, -33), Vector2(35, -33)], 8, dark)
 	for wheel_x in [-15, 15]:
 		var wheel := Line2D.new()
 		wheel.position = Vector2(wheel_x, -10)
@@ -1120,6 +1121,7 @@ func _build_apple_route() -> void:
 		_mechanism_line(wheel, [Vector2(-7, 0), Vector2(7, 0)], 2, Color("#bd986d"))
 		_mechanism_line(wheel, [Vector2(0, -7), Vector2(0, 7)], 2, Color("#bd986d"))
 		cart_wheels.append(wheel)
+	apple_cart.add_child(cart_bear)
 	apple_route.hide()
 
 
@@ -1148,8 +1150,23 @@ func _build_lantern_chapter() -> void:
 	add_child(street_lantern)
 	_draw_lantern(street_lantern, 137)
 	street_lantern.hide()
-	lantern_guest = _sprite("mouse_4.png", Vector2(905, 431), 53)
+	lantern_guest = _sprite("mouse_4.png", Vector2(905, APPLE_STALL_SPOT.y - 48), 53)
 	lantern_guest.flip_h = true
+	# The flipped window portrait ends at row 197. Round off the body and
+	# add hind paws in texture coordinates, with soles at row 217.
+	for part in [
+		[Vector2(116, 182), Vector2(175, 182), 48, "#614c42"],
+		[Vector2(116, 181), Vector2(175, 181), 44, "#ad9d90"],
+		[Vector2(110, 184), Vector2(138, 184), 39, "#e1d4c6"],
+		[Vector2(93, 207), Vector2(121, 207), 20, "#614c42"],
+		[Vector2(93, 207), Vector2(121, 207), 14, "#eab29c"],
+		[Vector2(150, 207), Vector2(177, 207), 20, "#614c42"],
+		[Vector2(150, 207), Vector2(177, 207), 14, "#eab29c"],
+	]:
+		var stroke := _mechanism_line(lantern_guest, [part[0], part[1]], part[2], Color(part[3]))
+		stroke.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		stroke.end_cap_mode = Line2D.LINE_CAP_ROUND
+		stroke.show_behind_parent = true
 	lantern_guest.hide()
 
 	var carried_lantern := Node2D.new()
