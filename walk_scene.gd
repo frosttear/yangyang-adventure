@@ -1,0 +1,191 @@
+extends Node2D
+
+signal reached(stage: int)
+signal map_requested
+
+const S := preload("res://windmill_puzzles.gd").Stage
+const Touch := preload("res://touch_controls.gd")
+const FONT := preload("res://assets/town-ui.otf")
+const FLOOR_Y := 490
+const WIDTH := 1644
+const CREAM := Color("#fff1ce")
+const INK := Color("#4a2b1e")
+var cat := preload("res://cat.gd").new()
+var controls := Touch.new()
+var world := Node2D.new()
+var audio := AudioStreamPlayer.new()
+var stage: int
+var textures: Dictionary
+var offset_x := 0.0
+var flags := 0
+var objective := ""
+var heading := ""
+var world_width := WIDTH
+var speech := ""
+var countdown := 0.0
+var elapsed := 0.0
+var map_button := Button.new()
+var interact_button := Button.new()
+
+func setup(at: int, images: Dictionary, saved_flags: int) -> void:
+	stage = at
+	flags = saved_flags
+	textures = images
+	add_child(world)
+	add_child(audio)
+	# This canvas shares the town's physics space, but has independent terrain.
+	_build()
+	_solid(0,0,34,548)
+	_solid(world_width-34,0,34,548)
+	cat.collision_layer = 128
+	cat.collision_mask = 128
+	world.add_child(cat)
+	controls.visible = Touch.device_has_touch()
+	controls.activated.connect(controls.show)
+	controls.movement_changed.connect(_move)
+	controls.action_requested.connect(_touch)
+	# Keep the joystick in viewport coordinates, including the extra phone strip.
+	add_child(controls)
+	controls.top_level = true
+	get_viewport().size_changed.connect(controls.queue_redraw)
+	_button(map_button, "水路图", Rect2(1080,18,174,62), _map)
+	map_button.visible = stage != S.MEET
+	_button(interact_button,"",Rect2(498,98,284,58), interact)
+	interact_button.hide()
+	_update_view()
+
+func _button(b: Button, title: String, area: Rect2, callback: Callable) -> void:
+	b.text = title
+	b.position = area.position
+	b.size = area.size
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font",FONT)
+	b.add_theme_font_size_override("font_size",23)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#255650f5")
+	style.set_corner_radius_all(14)
+	style.border_color = CREAM
+	style.set_border_width_all(2)
+	for mode in ["normal","pressed","hover"]:
+		b.add_theme_stylebox_override(mode,style)
+	b.pressed.connect(callback)
+	add_child(b)
+
+func _solid(x: int, y: int, w: int, h: int, passable := false) -> void:
+	var body := StaticBody2D.new()
+	body.collision_layer = 128
+	body.collision_mask = 128
+	body.position = Vector2(x+w*0.5,y+h*0.5)
+	var hit := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(w,h)
+	hit.shape = box
+	hit.one_way_collision = passable
+	if passable:
+		body.add_to_group(&"drop_through")
+	body.add_child(hit)
+	world.add_child(body)
+
+func _material() -> ShaderMaterial:
+	var key := ShaderMaterial.new()
+	key.shader = Shader.new()
+	key.shader.code = """
+shader_type canvas_item;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float paper = min(c.r,min(c.g,c.b));
+	COLOR = vec4(c.rgb, c.a*(1.0-smoothstep(0.93,0.995,paper)));
+}
+"""
+	return key
+
+func _actor(frame: int, at: Vector2, scale_factor := 0.235) -> Sprite2D:
+	var actor := Sprite2D.new()
+	actor.texture = textures["cast"]
+	actor.hframes = 4
+	actor.vframes = 2
+	actor.frame = frame
+	actor.material = _material()
+	actor.scale = Vector2.ONE * scale_factor
+	actor.position = at
+	world.add_child(actor)
+	return actor
+
+func _build() -> void:
+	pass
+
+func _paint_bank() -> void:
+	pass
+
+func _action() -> String:
+	return ""
+
+func interact() -> void:
+	pass
+
+func _move(direction: float, running: bool) -> void:
+	cat.touch_direction = direction
+	cat.touch_running = running
+
+func _touch(action: StringName) -> void:
+	match action:
+		&"jump": cat.touch_jump_requested = true
+		&"drop": cat.touch_drop_requested = true
+		&"context": interact()
+
+func _map() -> void:
+	if stage != S.MEET:
+		map_requested.emit()
+
+func pause_walk(paused: bool) -> void:
+	controls.reset_input()
+	cat.touch_jump_requested = false
+	cat.touch_drop_requested = false
+	cat.velocity.x = 0
+	visible = not paused
+	process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
+
+func _input(event: InputEvent) -> void:
+	if event.is_echo():
+		return
+	if event.is_action_pressed(&"interact"):
+		get_viewport().set_input_as_handled()
+		interact()
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_J:
+		get_viewport().set_input_as_handled()
+		_map()
+
+func _process(delta: float) -> void:
+	elapsed += delta
+	countdown = maxf(0,countdown-delta)
+	_update_view()
+	queue_redraw()
+
+func _update_view() -> void:
+	offset_x = clampf(cat.position.x-640,0,world_width-1280)
+	world.position.x = -offset_x
+	var height := get_viewport_rect().size.y
+	world.position.y = minf(0, (height-548)*0.5-128) if controls.visible else 0.0
+	var action := _action()
+	interact_button.visible = not action.is_empty()
+	interact_button.text = action if controls.visible else "E  " + action
+
+func _say(line: String) -> void:
+	speech = line
+	countdown = 4.0
+
+func _draw() -> void:
+	draw_set_transform(world.position)
+	_paint_bank()
+	draw_set_transform(Vector2.ZERO)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#fff1d9f5")
+	style.set_corner_radius_all(14)
+	var line: String = speech if countdown > 0 else objective
+	var w := maxf(390,FONT.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+40)
+	draw_style_box(style,Rect2(18,14,w,80))
+	draw_string(FONT,Vector2(36,45),heading,HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#265450"))
+	draw_string(FONT,Vector2(36,78),line,HORIZONTAL_ALIGNMENT_LEFT,-1,23,INK)
+	if not controls.visible:
+		draw_style_box(style,Rect2(18,499,508,41))
+		draw_string(FONT,Vector2(31,527),"A / D 移动    Shift 跑    空格 跳    E 互动" + ("    J 水路图" if stage != S.MEET else ""),HORIZONTAL_ALIGNMENT_LEFT,-1,20,INK)

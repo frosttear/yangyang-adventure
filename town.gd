@@ -3,6 +3,7 @@ extends Node2D
 const Cat := preload("res://cat.gd")
 const TouchControls := preload("res://touch_controls.gd")
 const TaskJournal := preload("res://task_journal.gd")
+const ClearScreen := preload("res://clear_screen.gd")
 const MarketChapter := preload("res://market_chapter.gd")
 const ChapterSave := preload("res://chapter_save.gd")
 const SCARF_TASK := &"zaizai_scarf"
@@ -41,6 +42,7 @@ var save_notice_tween: Tween
 var touch_controls := TouchControls.new()
 var journal := TaskJournal.new()
 var chapter := MarketChapter.new()
+var second_art := preload("res://windmill_art.gd").new()
 var location_label: Label
 var dialogue: Label
 var dialogue_name: Label
@@ -512,20 +514,24 @@ func _show_market_ending_illustration() -> void:
 	illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.add_child(illustration)
 	illustration.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ClearScreen.stamp(shade, "第一关 cleared")
 	var footer := HBoxContainer.new()
 	shade.add_child(footer)
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	footer.offset_left = 24
 	footer.offset_right = -24
-	footer.offset_top = -76
+	footer.offset_top = -84
 	footer.offset_bottom = -21
 	var resume := _story_button("回到集市", _close_opening)
 	footer.add_child(resume)
-	resume.grab_focus()
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer)
-	footer.add_child(_story_button("第二部分 · 照片外的朋友", _start_windmill))
+	var next := _story_button("进入下一关", _start_windmill)
+	ClearScreen.primary(next)
+	footer.add_child(next)
+	next.grab_focus()
+	second_art.start(self)
 
 
 func _start_windmill(detail := Vector2i.ZERO) -> void:
@@ -536,11 +542,12 @@ func _start_windmill(detail := Vector2i.ZERO) -> void:
 	set_process_unhandled_input(false)
 	var story := preload("res://windmill.gd").new()
 	story.checkpoint.connect(func(data: Vector2i) -> void:
+		_place_save_notice(112 if data.x == story.S.END else 8)
 		save_checkpoint(ChapterSave.Checkpoint.WINDMILL, data))
 	shade.add_child(story)
 	save_notice.get_parent().reparent(opening_layer)
 	_place_save_notice(8)
-	story.begin(detail)
+	story.begin(detail, second_art)
 
 
 func _open_story_layer() -> ColorRect:

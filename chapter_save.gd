@@ -14,7 +14,7 @@ static func load_checkpoint() -> Checkpoint:
 	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.WINDMILL:
 		return Checkpoint.NONE
 	if checkpoint == Checkpoint.WINDMILL:
-		if file.get_length() != 4 or file.get_8() > preload("res://windmill_puzzles.gd").Stage.BANK:
+		if file.get_length() != 4 or file.get_8() > preload("res://windmill_puzzles.gd").Stage.GROUP:
 			return Checkpoint.NONE
 	elif file.get_length() != 2:
 		return Checkpoint.NONE

@@ -2,6 +2,7 @@ extends Control
 
 signal checkpoint(detail: Vector2i)
 
+const ClearScreen := preload("res://clear_screen.gd")
 const Puzzle := preload("res://windmill_puzzles.gd")
 const S := Puzzle.Stage
 const FONT := preload("res://assets/town-ui.otf")
@@ -29,9 +30,9 @@ const TEXT := [
 	"票上写着三只猫的名字。\n水獭托大家把透镜送去灯塔。\n岸边的奶奶守着两盏空油灯。",
 	"奶奶「两盏灯要一样亮，还得把小罐空出来。」\n\n先点倒出的罐，再点接油的罐。每次倒满或倒空。",
 	"透镜绑在舱底。羊羊每趟还能带一位乘客或一件货物。\n\n羊羊不在时，麻雀会偷吃谷子，发条猫会吓飞麻雀。",
-	"水獭「昨晚看见你们集市的灯了。我也想给晚归的船留一盏。」\n\n他给发条猫上了弦。响过三声，小铜爪啪地拍在桌上。",
+	"水獭「昨晚看见你们集市的灯了。我也想给晚归的船留一盏。」\n\n他把发条猫放上工作台。小铜爪下压着一根细细的拉线。",
 	"挪动木片，让影子拼成帆船。\n换到靠近灯的轨道，影子高度\n和离中线的距离都会加倍。",
-	"灯光越过河面，黑黑举起柠檬软圈，像一轮小月亮。\n\n水獭带上发条猫，和羊羊一起搭船回到了桥边。",
+	"灯光越过河面，黑黑举起柠檬软圈，像一轮小月亮。\n\n水獭带上发条猫，跟着羊羊走向小船。",
 	"水獭架好了相机。黑黑翻了翻以前的照片，又看了看取景框。",
 	"水獭的爪子搭在了羊羊肩上。\n「洗五张吧。\n这回，我也要一张。」\n第二部分完"]
 const HINTS := {
@@ -46,9 +47,12 @@ const HINTS := {
 	S.CAMERA: ["翻翻旧相片。谁一直站在镜头后面？", "发条猫会在第三声落爪。让快门钮落在它爪下。"]}
 
 const River := preload("res://river_walk.gd")
-var river: River
-var art := preload("res://windmill_art.gd").new()
-var pending := 0
+const Coast := preload("res://coast_walk.gd")
+const WalkScene := preload("res://walk_scene.gd")
+var walk: WalkScene
+var oil_session: Puzzle
+const Art := preload("res://windmill_art.gd")
+var art: Art
 var loading := ""
 var previous: Array = []
 var motion := 1.0
@@ -60,7 +64,8 @@ var hint_index := 0
 var album := -1
 var busy := false
 
-func begin(detail: Vector2i) -> void:
+func begin(detail: Vector2i, cache: Art) -> void:
+	art = cache
 	size = Vector2(1280, 548)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
@@ -72,24 +77,18 @@ func begin(detail: Vector2i) -> void:
 
 func _load_art(detail: Vector2i) -> void:
 	busy = true
-	loading = "正在打开相册"
+	loading = "正在加载第二关"
 	queue_redraw()
 	for b in buttons.get_children():
 		b.hide()
 		b.queue_free()
-	pending = art.NAMES.size()
-	for key in art.NAMES:
-		_fetch_one(key, detail)
-
-func _fetch_one(key: String, detail: Vector2i) -> void:
-	await art.fetch(self, key)
-	pending -= 1
-	loading = "正在打开相册  %d / %d" % [art.textures.size(), art.NAMES.size()]
-	queue_redraw()
-	if pending:
-		return
+	art.start(self)
+	while art.pending > 0:
+		loading = "正在加载第二关  %d / %d" % [art.textures.size(), art.NAMES.size()]
+		queue_redraw()
+		await art.updated
 	if art.textures.size() < art.NAMES.size():
-		loading = "插画加载失败，请检查网络后重试"
+		loading = "第二关加载失败，请检查网络后重试"
 		_button("重试", Rect2(455,314,175,65), _load_art.bind(detail), true)
 		_button("回到标题", Rect2(650,314,175,65), _title)
 		return
@@ -110,23 +109,31 @@ func _process(delta: float) -> void:
 
 func _enter(stage: int, save := true) -> void:
 	motion = 1.0
-	var stone := river._stone() if river and stage == S.VIEW else -1
-	if river:
-		river.pause_walk(true)
-		river.queue_free()
-		river = null
+	var stone := (walk as River)._stone() if walk is River and stage == S.VIEW else -1
+	if walk:
+		walk.pause_walk(true)
+		walk.queue_free()
+		walk = null
 	# Older saves used a multiple choice page for the maintenance door.
 	if stage == S.DOOR:
 		stage = S.SEARCH
-	game.start(stage)
+	var saved_flags := game.flags
+	if game.stage == S.OIL:
+		oil_session = null if game.solved() else game
+		game = Puzzle.new()
+	if stage == S.OIL and oil_session:
+		game = oil_session
+	else:
+		game.start(stage)
+	game.flags = saved_flags
 	if stone >= 0:
 		game.state[0] = stone
-	if stage in River.OBJECTIVES:
-		river = River.new()
-		add_child(river)
-		river.setup(stage, art.textures)
-		river.reached.connect(_advance)
-		river.map_requested.connect(_show_album.bind(1))
+	if stage in River.OBJECTIVES or stage in Coast.OBJECTIVES:
+		walk = River.new() if stage in River.OBJECTIVES else Coast.new()
+		add_child(walk)
+		walk.setup(stage, art.textures, game.flags)
+		walk.reached.connect(_advance)
+		walk.map_requested.connect(_show_album.bind(1))
 	hint_index = 0
 	album = -1
 	comment = ""
@@ -180,30 +187,33 @@ func _refresh() -> void:
 	if album >= 0:
 		_row(["合上相册"], _close_album, 368, 0)
 		return
-	if river:
+	if walk:
 		return
 	var s := game.stage
 	if game.solved() and s != S.CAMERA:
 		if s == S.OIL:
 			game.flags |= Puzzle.LAMPS
-			_next("挂好两盏灯", S.PIER)
+			_next("挂好两盏灯", S.QUAY)
+		elif s == S.BRIDGE:
+			_next("放下浮桥", S.CROSSING)
+		elif s == S.FERRY:
+			_next("登上灯塔", S.TOWER)
+		elif s == S.SHADOW:
+			_next("拉开帆幕", S.LIT)
 		elif s == S.STORE:
 			_next("拉开水闸", S.BANK)
 		elif s == S.TRAIN:
 			_next("推开观察窗", S.SEARCH)
 		else:
-			_next({S.PHOTO:"翻到背面", S.VIEW:"拨动细线", S.BRIDGE:"走过浮桥", S.FERRY:"登上灯塔", S.SHADOW:"拉开帆幕"}[s], s+1)
+			_next({S.PHOTO:"翻到背面", S.VIEW:"拨动细线"}[s], s+1)
 		return
 	match s:
 		S.INTRO: _next("去河边看看", S.MEET)
 		S.MAP: _next("去磨坊看看", S.MILL)
-		S.FIND: _next("去渡口找线索", S.BRIDGE)
-		S.LIGHT: _next("装上透镜", S.SHADOW)
-		S.RETURN: _next("拍一张纪念照", S.CAMERA)
-		S.PIER:
-			if not game.flags & Puzzle.LAMPS:
-				_button("帮奶奶分灯油", Rect2(868, 290, 364, 58), _advance.bind(S.OIL))
-			_next("带着透镜上船", S.FERRY)
+		S.FIND: _next("去渡口找线索", S.LANDING)
+		S.LIGHT: _next("装上透镜", S.FOCUS)
+		S.RETURN: _next("乘船回渡口", S.HOME)
+		S.PIER: _next("去码头", S.QUAY)
 		S.PHOTO:
 			if game.selected >= 0:
 				_button("顺时针转动", Rect2(868,355,364,59), _rotate_piece, true)
@@ -217,7 +227,7 @@ func _refresh() -> void:
 		S.BRIDGE: _row(["←跳","←走","走→","跳→"], _act, 355)
 		S.OIL:
 			_row(["大罐","中罐","小罐"], _act, 355, game.selected)
-			_button("回渡口", Rect2(55, 450, 165, 60), _advance.bind(S.PIER))
+			_button("回渡口", Rect2(55, 450, 165, 60), _advance.bind(S.QUAY))
 		S.FERRY:
 			_row(["空船","麻雀","谷袋","铜猫"], _act, 355)
 		S.SHADOW:
@@ -227,10 +237,13 @@ func _refresh() -> void:
 			_row(["试拍","摆铜猫","挪快门"], _act, 284)
 			_button("上发条", Rect2(868,355,364,59), _act.bind(3), true)
 		S.END:
-			_button("旧合照", Rect2(868,325,172,58), _show_album.bind(0))
+			ClearScreen.stamp(buttons, "第二关 cleared")
+			ClearScreen.caption(buttons, "未完待续", Vector2(1064, 456), 39)
+			ClearScreen.caption(buttons, "水獭轻轻地说\n「洗五张吧。\n  这回，我也要一张。」", Vector2(1000, 185), 23)
+			_button("旧合照", Rect2(38,270,194,58), _show_album.bind(0))
 			if game.flags & Puzzle.TEST_PHOTO:
-				_button("试拍照", Rect2(1052,325,176,58), _show_album.bind(2))
-			_button("回到标题", Rect2(868,398,364,60), _title, true)
+				_button("试拍照", Rect2(38,342,194,58), _show_album.bind(2))
+			_button("回到标题", Rect2(38,454,194,62), _title, true)
 	if s in HINTS:
 		_row(["撤销","重来","问兮兮"], _tools, 427)
 		if s != S.PHOTO:
@@ -240,14 +253,14 @@ func _title() -> void:
 	get_tree().change_scene_to_file("res://title_screen.tscn")
 
 func _show_album(index: int) -> void:
-	if river:
-		river.pause_walk(true)
+	if walk:
+		walk.pause_walk(true)
 	album = index
 	_refresh()
 
 func _close_album(_i: int) -> void:
-	if river:
-		river.pause_walk(false)
+	if walk:
+		walk.pause_walk(false)
 	album = -1
 	_refresh()
 
@@ -336,11 +349,11 @@ func _countdown() -> void:
 	_advance(S.END)
 
 func _input(event: InputEvent) -> void:
-	if river and album >= 0 and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_J,KEY_ESCAPE]:
+	if walk and album >= 0 and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_J,KEY_ESCAPE]:
 		get_viewport().set_input_as_handled()
 		_close_album(0)
 		return
-	if river or busy or album >= 0 or game.solved() or not event is InputEventKey or not event.pressed:
+	if walk or busy or album >= 0 or game.solved() or not event is InputEventKey or not event.pressed:
 		return
 	var key: int = event.keycode
 	if game.stage in [S.TRAIN,S.STORE]:
@@ -387,7 +400,10 @@ func _draw() -> void:
 	if loading:
 		_label(loading,Vector2(0,264),1280,32,PAPER)
 		return
-	if river and album < 0:
+	if game.stage == S.END and album < 0:
+		_ending()
+		return
+	if walk and album < 0:
 		return
 	var s := game.stage
 	var place := 0
@@ -409,8 +425,8 @@ func _draw() -> void:
 	elif s >= S.LIGHT and s <= S.END:
 		chapter = "第八章  ·  灯塔"
 	_label(chapter,Vector2(852,61),400,21,TEAL)
-	var title: String = "" if river else TITLES[s]
-	var body: String = "" if river else (comment if comment else TEXT[s])
+	var title: String = "" if walk else TITLES[s]
+	var body: String = "" if walk else (comment if comment else TEXT[s])
 	if game.solved() and s != S.CAMERA:
 		body = {S.PHOTO:"喝喝「咦，左边的水里，好像有谁举着相机……」",S.TRAIN:"咔哒。两道窗闩都松开了。",S.STORE:"三道锁栓同时弹开，水声从墙后传来。",S.VIEW:"桥栏和风车重合了！石墩边的芦苇里，有根细线轻轻晃动。",S.BRIDGE:"喝喝「原来一起走，也可以停在不同的地方。」",S.OIL:"奶奶「等天黑了，就能从桥下看见这两盏灯啦。」",S.FERRY:"一袋谷子，一只麻雀，一只发条猫。全都平安到岸了。",S.SHADOW:"帆幕上的小船完整了。"}[s]
 	if album >= 0:
@@ -461,13 +477,6 @@ func _scene(place: int) -> void:
 		S.FERRY: _ferry()
 		S.SHADOW: _shadows()
 		S.CAMERA: _camera()
-		S.END:
-			draw_texture_rect(art.textures["new"],PHOTO,false)
-			if game.flags & Puzzle.LAMPS:
-				for x in [62,790]:
-					draw_line(Vector2(x,20),Vector2(x,116),GOLD,3)
-					draw_circle(Vector2(x,130),32,Color("#ffd97044"))
-					_panel(Rect2(x-14,108,28,44),GOLD,12)
 		_:
 			_landscape(place,Rect2(36,32,782,286))
 			var cast := [0,1,2]
@@ -595,3 +604,19 @@ func _camera() -> void:
 	draw_circle(Vector2(585,482),21,INK,false,4,true)
 	draw_circle(button,15,Color("#c35232"))
 	_portrait(6,Vector2(614 if game.state[0] else 706,426),80)
+
+
+func _ending() -> void:
+	var image: Texture2D = art.textures["new"]
+	draw_texture_rect_region(image, Rect2(0,0,1280,548),Rect2(0,0,1448,620),Color("#534035"))
+	draw_rect(Rect2(0,0,1280,548),Color("#2a1512a0"))
+	_panel(Rect2(286,12,708,524),PAPER,8)
+	draw_texture_rect(image,Rect2(296,16,688,516),false)
+	if game.flags & Puzzle.LAMPS:
+		for x in [1058,1198]:
+			draw_line(Vector2(x,0),Vector2(x,76),GOLD,3)
+			draw_circle(Vector2(x,94),46,Color("#ffbf3540"))
+			draw_circle(Vector2(x,94),32,Color("#ffd66060"))
+			_panel(Rect2(x-16,70,32,48),GOLD,13)
+			for y in [68,116]:
+				draw_line(Vector2(x-12,y),Vector2(x+12,y),INK,5)
