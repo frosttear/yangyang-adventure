@@ -7,6 +7,7 @@ signal action_requested(action: StringName)
 const FONT := preload("res://assets/town-ui.otf")
 const SCENE_HEIGHT := 548
 const STRIP_HEIGHT := 162
+const COMPACT_STRIP := 104
 const MOVE_HIT_AREA := Rect2(45, -160, 280, 133)
 const MOVE_CENTER := Vector2(181, -90)
 const MOVE_RADIUS := 63.0
@@ -14,8 +15,9 @@ const DEAD_ZONE := 0.14
 const ACTION_Y := -89.0
 const ACTION_RADIUS := 62.0
 const ACTION_HIT_RADIUS := 68.0
-const ACTIONS: Array[StringName] = [&"speed", &"context", &"jump"]
+const ACTIONS: Array[StringName] = [&"journal", &"speed", &"context", &"jump"]
 
+var journal_available := true
 var movement_finger := -1
 var movement_offset := Vector2.ZERO
 var running := false
@@ -28,6 +30,16 @@ static func device_has_touch() -> bool:
 	if OS.has_feature("web"):
 		return JavaScriptBridge.eval("navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches") == true
 	return false
+
+
+func _ready() -> void:
+	get_window().size_changed.connect(_resize, CONNECT_DEFERRED)
+
+
+func _resize() -> void:
+	reset_input()
+	if is_visible_in_tree() and get_window().get_meta("touch_walking", false):
+		fit_game(get_window(), true)
 
 
 func _input(event: InputEvent) -> void:
@@ -43,7 +55,7 @@ func _input(event: InputEvent) -> void:
 				_update_movement(_control_point(event.position))
 			else:
 				for i in ACTIONS.size():
-					if _control_point(event.position).distance_to(_action_center(i)) <= ACTION_HIT_RADIUS:
+					if (i != 0 or journal_available) and _control_point(event.position).distance_to(_action_center(i)) <= ACTION_HIT_RADIUS:
 						action_fingers[event.index] = i
 						_press_action(ACTIONS[i])
 						break
@@ -91,16 +103,26 @@ func _press_action(action: StringName) -> void:
 
 
 func _action_center(index: int) -> Vector2:
-	return Vector2(750 + index * 177, ACTION_Y)
+	return Vector2((652 + index * 164) / _control_scale(), ACTION_Y)
+
+
+func _control_scale() -> float:
+	return 0.65 if get_window().size.aspect() > 1.0 and OS.has_feature("web") else 1.0
+
+
+func _strip_bottom() -> float:
+	return SCENE_HEIGHT + (COMPACT_STRIP if _control_scale() < 1.0 else STRIP_HEIGHT)
 
 
 # Keep the playfield and the controls in disjoint rectangles even on short screens.
 static func fit_game(window: Window, walking: bool) -> void:
+	window.set_meta("touch_walking", walking)
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE if OS.has_feature("web") else Window.CONTENT_SCALE_ASPECT_KEEP
-	var visible_height := SCENE_HEIGHT + (STRIP_HEIGHT if walking else 0)
+	var strip := COMPACT_STRIP if OS.has_feature("web") and window.size.aspect() > 1.0 else STRIP_HEIGHT
+	var visible_height := SCENE_HEIGHT + (strip if walking else 0)
 	# Web keeps a fixed backing viewport. Crop the unused control strip for illustrations.
 	window.content_scale_size = Vector2i(1280, SCENE_HEIGHT + STRIP_HEIGHT if OS.has_feature("web") else visible_height)
-	_sync_web_aspect(window, visible_height)
+	_sync_web_aspect(window, visible_height, walking)
 
 
 static func fit_touch_title(window: Window) -> void:
@@ -112,33 +134,35 @@ static func fit_touch_title(window: Window) -> void:
 	_sync_web_aspect(window, height)
 
 
-static func _sync_web_aspect(window: Window, visible_height: int) -> void:
+static func _sync_web_aspect(window: Window, visible_height: int, walking := false) -> void:
 	if OS.has_feature("web"):
 		var canvas = JavaScriptBridge.get_interface("document").getElementById("canvas")
 		# Keep the backing buffer stable while the control strip appears or hides.
-		canvas.fitScene(1280.0 / visible_height, float(window.content_scale_size.y) / visible_height)
+		canvas.fitScene(1280.0 / visible_height, float(window.content_scale_size.y) / visible_height, walking)
 
 
 func _control_point(point: Vector2) -> Vector2:
-	return point - Vector2(0, get_viewport_rect().size.y)
+	return (point - Vector2(0, _strip_bottom())) / _control_scale()
 
 
 func _draw() -> void:
-	var height := get_viewport_rect().size.y
+	var height := _strip_bottom()
 	var strip_height := maxf(0.0, height - SCENE_HEIGHT)
 	if strip_height > 0.0:
 		draw_rect(Rect2(0, SCENE_HEIGHT, 1280, strip_height), Color("#352820"))
 		draw_line(Vector2(0, SCENE_HEIGHT), Vector2(1280, SCENE_HEIGHT), Color("#b99b78"), 2.0)
-	draw_set_transform(Vector2(0, height))
+	draw_set_transform(Vector2(0, height), 0, Vector2.ONE * _control_scale())
 	draw_circle(MOVE_CENTER, 67, Color("#594332dd"), true, -1, true)
 	draw_arc(MOVE_CENTER, 67, 0, TAU, 64, Color("#b99b78"), 2, true)
 	_draw_caption(MOVE_CENTER + Vector2(-48, 0), "←", 19)
 	_draw_caption(MOVE_CENTER + Vector2(48, 0), "→", 19)
 	_draw_caption(MOVE_CENTER + Vector2(0, 48), "↓", 19)
 	draw_circle(MOVE_CENTER + movement_offset * 43, 25, Color("#a97d55"), true, -1, true)
-	_draw_caption(Vector2(478, ACTION_Y), "↓ ＋ 跳跃  下跳", 22)
-	var labels := ["奔跑" if running else "走路", "行动", "跳跃"]
+	_draw_caption(Vector2(280 / _control_scale(), ACTION_Y), "↓ ＋ 跳跃  下跳", 22)
+	var labels := ["日志", "奔跑" if running else "走路", "行动", "跳跃"]
 	for i in ACTIONS.size():
+		if i == 0 and not journal_available:
+			continue
 		var center := _action_center(i)
 		var active := i in action_fingers.values() or (ACTIONS[i] == &"speed" and running)
 		var fill := Color("#a97d55") if active else Color("#594332dd")

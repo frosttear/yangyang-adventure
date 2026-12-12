@@ -93,18 +93,20 @@
 			const frame = document.querySelector('#safe-frame');
 			const canvas = document.querySelector('#canvas');
 			const stage = document.querySelector('#stage');
-			let sceneAspect = 0, stretch = 1;
-			canvas.fitScene = (aspect, scale) => {
+			let sceneAspect = 0, stretch = 1, walking = false;
+			canvas.fitScene = (aspect, scale, controls) => {
+				walking = controls;
 				stretch = scale;
 				sceneAspect = aspect;
 				const w = frame.clientWidth;
 				const h = frame.clientHeight;
-				stage.style.width = Math.min(w, h * aspect) + 'px';
+				const fill = walking && w > h;
+				stage.style.width = (fill ? w : Math.min(w, h * aspect)) + 'px';
 				canvas.style.height = (stretch * 100) + "%";
-				stage.style.height = Math.min(h, w / aspect) + 'px';
+				stage.style.height = (fill ? h : Math.min(h, w / aspect)) + 'px';
 			};
 			function fitCanvas() {
-				if (sceneAspect) canvas.fitScene(sceneAspect, stretch);
+				if (sceneAspect) canvas.fitScene(sceneAspect, stretch, walking);
 				const ratio = window.devicePixelRatio || 1;
 				const width = Math.max(1, Math.round(frame.clientWidth * ratio));
 				const height = Math.max(1, Math.round(frame.clientHeight * ratio));

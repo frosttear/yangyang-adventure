@@ -617,7 +617,7 @@ func _close_opening() -> void:
 
 func _enable_touch_controls() -> void:
 	TouchControls.fit_game(get_window(), hud_layer.visible)
-	hint_panel.position = Vector2(394, TouchControls.SCENE_HEIGHT + 104)
+	hint_panel.position = Vector2(394, TouchControls.SCENE_HEIGHT + 30)
 	_place_save_notice(TouchControls.STRIP_HEIGHT + 8)
 	controls_panel.hide()
 	touch_controls.show()
@@ -641,6 +641,8 @@ func _on_touch_action(action: StringName) -> void:
 	if opening_layer:
 		return
 	match action:
+		&"journal":
+			journal.toggle()
 		&"jump":
 			cat.touch_jump_requested = true
 		&"drop":

@@ -32,7 +32,7 @@ func _ready() -> void:
 	open_button.focus_mode = Control.FOCUS_NONE
 	open_button.position = Vector2(1089, 15)
 	open_button.size = Vector2(172, 57)
-	open_button.pressed.connect(_toggle)
+	open_button.pressed.connect(toggle)
 	add_child(open_button)
 
 	overlay.color = Color("#21181199")
@@ -61,7 +61,7 @@ func _ready() -> void:
 	close.custom_minimum_size = Vector2(122, 58)
 	_style_button(close)
 	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(_toggle)
+	close.pressed.connect(toggle)
 	header.add_child(close)
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 18)
@@ -104,11 +104,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.physical_keycode == KEY_J or (overlay.visible and event.physical_keycode == KEY_ESCAPE):
-		_toggle()
+		toggle()
 		get_viewport().set_input_as_handled()
 
 
-func _toggle() -> void:
+func toggle() -> void:
 	overlay.visible = not overlay.visible
 	open_button.visible = not overlay.visible
 	get_tree().paused = overlay.visible

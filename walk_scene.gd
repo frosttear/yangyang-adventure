@@ -52,6 +52,7 @@ func setup(at: int, images: Dictionary, saved_flags: int) -> void:
 	get_viewport().size_changed.connect(controls.queue_redraw)
 	_button(map_button, journal_label, Rect2(1080,18,174,62), _map)
 	map_button.visible = not journal_label.is_empty()
+	controls.journal_available = map_button.visible
 	_button(interact_button,"",Rect2(498,98,284,58), interact)
 	interact_button.hide()
 	_update_view()
@@ -135,6 +136,7 @@ func _move(direction: float, running: bool) -> void:
 
 func _touch(action: StringName) -> void:
 	match action:
+		&"journal": _map()
 		&"jump": cat.touch_jump_requested = true
 		&"drop": cat.touch_drop_requested = true
 		&"context": interact()
