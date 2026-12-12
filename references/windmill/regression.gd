@@ -21,6 +21,26 @@ func check(ok):
 func render_stage():
 	await process_frame
 	await process_frame
+
+func frames(n):
+	for i in n:
+		await physics_frame
+
+func walk_to(x, jump := false):
+	var cat = w.river.cat
+	var direction = &"right" if cat.position.x < x else &"left"
+	if jump:
+		cat.touch_jump_requested = true
+	Input.action_press(direction)
+	for i in 500:
+		if absf(cat.position.x-x)<11:
+			break
+		await physics_frame
+	Input.action_release(direction)
+	await frames(60 if jump else 12)
+	print("River ", w.game.stage, " ", cat.position, " ", w.river._action())
+	check(absf(cat.position.x-x)<18 and cat.is_on_floor())
+
 func press(label):
 	for b in w.buttons.get_children():
 		if b.text == label:
@@ -39,7 +59,10 @@ func run():
 	town.opening_layer.find_children("*","Button",true,false)[1].pressed.emit()
 	w=town.opening_layer.get_child(0).get_child(0)
 	await render_stage()
-	press("帮忙拼合照")
+	press("去河边看看")
+	await frames(4)
+	await walk_to(716)
+	w.river.interact()
 	await render_stage()
 	w._act(1)
 	w._rotate_piece()
@@ -55,17 +78,37 @@ func run():
 	press("翻到背面")
 	await render_stage()
 	press("去磨坊看看")
+	await frames(4)
+	await walk_to(385)
+	await walk_to(306,true)
+	await walk_to(182,true)
+	w.river.interact()
 	await render_stage()
 	for c in "luuurDrRRlllDldRRRR".to_lower(): w._act("ludr".find(c))
 	press("推开观察窗")
-	w._act(1)
+	await frames(5)
+	check(w.game.stage == S.SEARCH)
+	var position = w.river.cat.position
+	w.river._map()
+	Input.action_press(&"right")
+	await frames(10)
+	Input.action_release(&"right")
+	check(w.river.cat.position == position)
 	await render_stage()
-	press("看水路图")
 	press("合上相册")
-	w._act(2)
+	await walk_to(1526)
+	w.river.interact()
 	await render_stage()
 	for c in "lluuullDldRRRurDDldllUdrruulLuRurDldR".to_lower(): w._act("ludr".find(c))
 	press("拉开水闸")
+	await frames(6)
+	await walk_to(1240)
+	for x in [1148,1006,864]:
+		await walk_to(x,true)
+		w.river.interact()
+		await frames(30)
+	check(w.river.switches == [true,true,true])
+	w.river.interact()
 	await render_stage()
 	press("蹲下")
 	press("右墩")

@@ -45,6 +45,8 @@ const HINTS := {
 	S.SHADOW: ["实心影子要刚好盖住金线。", "只有左帆要远离灯。把桅杆移到中间。"],
 	S.CAMERA: ["翻翻旧相片。谁一直站在镜头后面？", "发条猫会在第三声落爪。让快门钮落在它爪下。"]}
 
+const River := preload("res://river_walk.gd")
+var river: River
 var art := preload("res://windmill_art.gd").new()
 var pending := 0
 var loading := ""
@@ -108,7 +110,23 @@ func _process(delta: float) -> void:
 
 func _enter(stage: int, save := true) -> void:
 	motion = 1.0
+	var stone := river._stone() if river and stage == S.VIEW else -1
+	if river:
+		river.pause_walk(true)
+		river.queue_free()
+		river = null
+	# Older saves used a multiple choice page for the maintenance door.
+	if stage == S.DOOR:
+		stage = S.SEARCH
 	game.start(stage)
+	if stone >= 0:
+		game.state[0] = stone
+	if stage in River.OBJECTIVES:
+		river = River.new()
+		add_child(river)
+		river.setup(stage, art.textures)
+		river.reached.connect(_advance)
+		river.map_requested.connect(_show_album.bind(1))
 	hint_index = 0
 	album = -1
 	comment = ""
@@ -162,17 +180,23 @@ func _refresh() -> void:
 	if album >= 0:
 		_row(["合上相册"], _close_album, 368, 0)
 		return
+	if river:
+		return
 	var s := game.stage
 	if game.solved() and s != S.CAMERA:
 		if s == S.OIL:
 			game.flags |= Puzzle.LAMPS
 			_next("挂好两盏灯", S.PIER)
+		elif s == S.STORE:
+			_next("拉开水闸", S.BANK)
+		elif s == S.TRAIN:
+			_next("推开观察窗", S.SEARCH)
 		else:
-			_next({S.PHOTO:"翻到背面", S.TRAIN:"推开观察窗", S.STORE:"拉开水闸", S.VIEW:"拨动细线", S.BRIDGE:"走过浮桥", S.FERRY:"登上灯塔", S.SHADOW:"拉开帆幕"}[s], s+1)
+			_next({S.PHOTO:"翻到背面", S.VIEW:"拨动细线", S.BRIDGE:"走过浮桥", S.FERRY:"登上灯塔", S.SHADOW:"拉开帆幕"}[s], s+1)
 		return
 	match s:
-		S.INTRO: _next("帮忙拼合照", S.PHOTO)
-		S.MAP: _next("去磨坊看看", S.TRAIN)
+		S.INTRO: _next("去河边看看", S.MEET)
+		S.MAP: _next("去磨坊看看", S.MILL)
 		S.FIND: _next("去渡口找线索", S.BRIDGE)
 		S.LIGHT: _next("装上透镜", S.SHADOW)
 		S.RETURN: _next("拍一张纪念照", S.CAMERA)
@@ -187,9 +211,6 @@ func _refresh() -> void:
 				_button("", _tile(i), _act.bind(i), false, true)
 		S.TRAIN, S.STORE:
 			_row(["←", "↑", "↓", "→"], _act, 355)
-		S.DOOR:
-			_row(["单拱桥", "双拱上游", "双拱下游"], _act, 355)
-			_button("看水路图", Rect2(868, 277, 364, 59), _show_album.bind(1))
 		S.VIEW:
 			_row(["左墩","中墩","右墩"], _act, 355, game.state[0])
 			_row(["站起","蹲下"], _set_height, 285, game.state[1])
@@ -219,10 +240,14 @@ func _title() -> void:
 	get_tree().change_scene_to_file("res://title_screen.tscn")
 
 func _show_album(index: int) -> void:
+	if river:
+		river.pause_walk(true)
 	album = index
 	_refresh()
 
 func _close_album(_i: int) -> void:
+	if river:
+		river.pause_walk(false)
 	album = -1
 	_refresh()
 
@@ -267,11 +292,6 @@ func _act(i: int) -> void:
 			game.move([-1,-8,8,1][i])
 			if game.state.slice(1) != next.slice(1):
 				effect = SLIDE
-		S.DOOR:
-			if i == 2:
-				_advance(S.STORE)
-				return
-			comment = ["这里只有一座桥洞，岸边长满了水草。", "水从这里流进桥洞。墙上没有门。"][i]
 		S.VIEW: game.record([i, next[1]])
 		S.BRIDGE: game.walk([-2,-1,1,2][i])
 		S.FERRY: comment = game.cross(i)
@@ -316,7 +336,11 @@ func _countdown() -> void:
 	_advance(S.END)
 
 func _input(event: InputEvent) -> void:
-	if busy or album >= 0 or game.solved() or not event is InputEventKey or not event.pressed:
+	if river and album >= 0 and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_J,KEY_ESCAPE]:
+		get_viewport().set_input_as_handled()
+		_close_album(0)
+		return
+	if river or busy or album >= 0 or game.solved() or not event is InputEventKey or not event.pressed:
 		return
 	var key: int = event.keycode
 	if game.stage in [S.TRAIN,S.STORE]:
@@ -363,6 +387,8 @@ func _draw() -> void:
 	if loading:
 		_label(loading,Vector2(0,264),1280,32,PAPER)
 		return
+	if river and album < 0:
+		return
 	var s := game.stage
 	var place := 0
 	if s in [S.TRAIN,S.STORE]:
@@ -380,11 +406,11 @@ func _draw() -> void:
 		chapter = "第六章  ·  浮桥"
 	elif s >= S.PIER and s <= S.FERRY:
 		chapter = "第七章  ·  渡口"
-	elif s >= S.LIGHT:
+	elif s >= S.LIGHT and s <= S.END:
 		chapter = "第八章  ·  灯塔"
 	_label(chapter,Vector2(852,61),400,21,TEAL)
-	var title: String = TITLES[s]
-	var body: String = comment if comment else TEXT[s]
+	var title: String = "" if river else TITLES[s]
+	var body: String = "" if river else (comment if comment else TEXT[s])
 	if game.solved() and s != S.CAMERA:
 		body = {S.PHOTO:"喝喝「咦，左边的水里，好像有谁举着相机……」",S.TRAIN:"咔哒。两道窗闩都松开了。",S.STORE:"三道锁栓同时弹开，水声从墙后传来。",S.VIEW:"桥栏和风车重合了！石墩边的芦苇里，有根细线轻轻晃动。",S.BRIDGE:"喝喝「原来一起走，也可以停在不同的地方。」",S.OIL:"奶奶「等天黑了，就能从桥下看见这两盏灯啦。」",S.FERRY:"一袋谷子，一只麻雀，一只发条猫。全都平安到岸了。",S.SHADOW:"帆幕上的小船完整了。"}[s]
 	if album >= 0:
@@ -447,9 +473,6 @@ func _scene(place: int) -> void:
 			var cast := [0,1,2]
 			var labels := ["喝喝","黑黑","兮兮"]
 			match game.stage:
-				S.DOOR:
-					cast = [2,8]
-					labels = ["兮兮","羊羊"]
 				S.PIER:
 					cast = [4,5,6]
 					labels = ["麻雀","谷袋","发条猫"]

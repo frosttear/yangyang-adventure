@@ -1,6 +1,6 @@
 extends RefCounted
 
-const NAMES := ["places", "cast", "old", "map", "new", "trial", "view"]
+const NAMES := ["places", "cast", "old", "map", "new", "trial", "view", "river"]
 var textures: Dictionary[String, Texture2D] = {}
 
 func fetch(host: Node, key: String) -> bool:
