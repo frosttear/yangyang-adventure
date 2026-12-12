@@ -156,7 +156,7 @@ func run():
 	check(Save.load_detail(Save.Checkpoint.SNOW)==Vector2i(S.END,2))
 	await restore()
 	check(w.game.stage==S.END and w.wish==2)
-	for title in ["第三关 cleared","未完待续",w.WISHES[2]]:
+	for title in ["第三关 cleared",w.WISHES[2]]:
 		check(w.buttons.find_children("*","Label",true,false).any(func(l): return l.text==title))
 	town.queue_free()
 	await process_frame

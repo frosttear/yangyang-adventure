@@ -61,6 +61,7 @@ func _show_chapters() -> void:
 			first = button
 	var back := _menu_button("返回主菜单", 447)
 	back.reparent(picker, false)
+	if chapters.size()>15: back.position.x = 908
 	back.pressed.connect(func() -> void:
 		picker.queue_free()
 		for child in get_children():

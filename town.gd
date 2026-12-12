@@ -44,6 +44,7 @@ var save_notice_tween: Tween
 var touch_controls := TouchControls.new()
 var journal := TaskJournal.new()
 var chapter := MarketChapter.new()
+var workshop_art := preload("res://windmill_art.gd").new("workshop", preload("res://workshop_state.gd").ART)
 var snow_art := preload("res://windmill_art.gd").new("snow", ["slope", "posthouse", "winterletter", "parcel"])
 var second_art := preload("res://windmill_art.gd").new()
 var location_label: Label
@@ -126,6 +127,8 @@ func _ready() -> void:
 	add_child(dialogue_timer)
 	if checkpoint == ChapterSave.Checkpoint.WINDMILL:
 		_start_windmill(replay_detail if replaying else ChapterSave.load_windmill())
+	elif checkpoint == ChapterSave.Checkpoint.WORKSHOP:
+		_start_workshop(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 	elif checkpoint == ChapterSave.Checkpoint.SNOW:
 		_start_snow(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 	elif checkpoint != ChapterSave.Checkpoint.NONE:
@@ -552,7 +555,14 @@ func _start_windmill(detail := Vector2i.ZERO) -> void:
 
 func _start_snow(detail := Vector2i.ZERO) -> void:
 	var story := preload("res://snow.gd").new()
+	story.ending_shown.connect(workshop_art.start.bind(self))
+	story.next_level.connect(_start_workshop)
 	_start_book(story, detail, snow_art, ChapterSave.Checkpoint.SNOW, story.S.END)
+
+
+func _start_workshop(detail := Vector2i.ZERO) -> void:
+	var story := preload("res://workshop.gd").new()
+	_start_book(story, detail, workshop_art, ChapterSave.Checkpoint.WORKSHOP, story.S.END)
 
 
 func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: ChapterSave.Checkpoint, ending: int) -> void:

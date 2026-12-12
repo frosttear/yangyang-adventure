@@ -1,4 +1,6 @@
 extends "res://story_book.gd"
+signal ending_shown
+signal next_level
 
 const Puzzle := preload("res://snow_puzzles.gd")
 const Walk := preload("res://snow_walk.gd")
@@ -86,7 +88,8 @@ func _refresh() -> void:
 		return
 	if s == S.END:
 		ClearScreen.stamp(buttons,"第三关 cleared")
-		ClearScreen.caption(buttons,"未完待续",Vector2(1064,456),39)
+		ending_shown.emit()
+		_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
 		ClearScreen.caption(buttons,WISHES[wish],Vector2(320,477),25)
 		_button("回到标题",Rect2(38,454,194,62),_title,true)
 	elif s in STORY:

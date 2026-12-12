@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 site=${1:?Web output directory required}
-mkdir -p "$site/windmill" "$site/snow"
+mkdir -p "$site/windmill" "$site/snow" "$site/workshop"
 # Keep file names stable for the game and change the URL only when art changes.
-for image in assets/{windmill,snow}/*.webp; do
+for image in assets/{windmill,snow,workshop}/*.webp; do
   name=$(basename "$image")
   hash=$(sha256sum "$image" | cut -c1-16)
   cp "$image" "$site/${image#assets/}"

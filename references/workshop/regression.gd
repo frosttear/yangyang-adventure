@@ -1,0 +1,141 @@
+extends SceneTree
+const Save = preload("res://chapter_save.gd")
+const S = preload("res://workshop_state.gd").Stage
+var town
+var w
+
+
+func _initialize():
+	if FileAccess.file_exists(Save.SAVE_PATH):
+		push_error("测试需要独立的空存档目录。")
+		quit(1)
+		return
+	call_deferred("run")
+
+func check(ok):
+	if not ok:
+		print_stack()
+		quit(2)
+		assert(ok)
+
+func render_stage():
+	await process_frame
+	await process_frame
+
+func frames(n):
+	for i in n:
+		await physics_frame
+
+func walk_to(x, jump := false):
+	var cat = w.walk.cat
+	var direction = &"right" if cat.position.x < x else &"left"
+	if jump:
+		cat.touch_jump_requested = true
+	Input.action_press(direction)
+	for i in 500:
+		if absf(cat.position.x-x)<11:
+			break
+		await physics_frame
+	Input.action_release(direction)
+	await frames(60 if jump else 12)
+	print("Workshop ", w.stage, " ", cat.position, " ", w.walk._action())
+	check(absf(cat.position.x-x)<18 and cat.is_on_floor())
+
+func press(label):
+	for b in w.buttons.get_children():
+		if b is Button and b.text == label:
+			b.pressed.emit()
+			return
+	print("missing ",label)
+	check(false)
+
+func restore():
+	if town:
+		town.queue_free()
+		await process_frame
+	town=load("res://town.tscn").instantiate()
+	town.checkpoint=Save.load_checkpoint()
+	root.add_child(town)
+	await render_stage()
+	w=town.opening_layer.get_child(0).get_child(0)
+
+func use_at(x,action):
+	await walk_to(x*1.284375)
+	check(w.walk._action()==action)
+	w.walk.interact()
+	await render_stage()
+
+func run():
+	Save.save_checkpoint(Save.Checkpoint.SNOW,Vector2i(17,2))
+	await restore()
+	check(town.workshop_art.textures.size()==12)
+	press("进入下一关")
+	await render_stage()
+	w=town.opening_layer.get_child(0).get_child(0)
+	press("拉开工坊的门")
+	await use_at(1040,"拉快门绳")
+	w._pick(0)
+	w._pick(0)
+	await restore()
+	check(w.bits==1)
+	for i in range(1,5): w._pick(i)
+	press("继续")
+	await use_at(775,"拾起风车叶片")
+	await use_at(912,"检查风车")
+	await use_at(412,"拉木马环")
+	await use_at(255,"拨动钟摆")
+	press("收起手记")
+	await use_at(638,"检查戏台两端")
+	await use_at(638,"穿过戏台")
+	await walk_to(569,true)
+	await walk_to(714,true)
+	check(w.walk._action()=="转动镜灯")
+	w.walk.interact()
+	press("收起手记")
+	await use_at(735,"摆放纸偶")
+	check(w.bits==7)
+	press("试演")
+	check(w.stage==S.CAST)
+	w._swap(0)
+	w._swap(3)
+	await restore()
+	check(w.bits&7==7)
+	for i in 4:
+		w._swap(i)
+		w._swap(w.W.cast_order(w.bits).find(i))
+	press("试演")
+	await use_at(735,"穿线拉开抽屉")
+	w._thread(0)
+	w._thread(1)
+	press("打结拉开")
+	await use_at(960,"推开蓝门")
+	await use_at(800,"翻看排练照")
+	for i in 7: w._pick(i)
+	press("继续")
+	press("摇动绞盘")
+	w._pick(4)
+	check(w.bits==0)
+	for i in 5: w._pick(i)
+	press("取下描图片")
+	await use_at(555,"查看放映机")
+	await use_at(945,"拨开踢脚板")
+	await use_at(555,"搭布景车")
+	await frames(115)
+	await use_at(525,"踩下踏板")
+	press("走出正门")
+	press("回去看看")
+	await use_at(638,"插入鼠偶")
+	check(w.bits==16)
+	w._pick(5)
+	press("中")
+	press("朝左")
+	await restore()
+	press("检查门影")
+	press("拉动连杆")
+	await use_at(412,"拉木马环")
+	await use_at(525,"踩下踏板")
+	check(w.stage==S.END and Save.replay_chapters().size()==17)
+	await restore()
+	check(w.stage==S.END)
+	print("WORKSHOP PASS")
+	quit()
