@@ -31,10 +31,47 @@ func _ready() -> void:
 	var resume := _menu_button("加载存档", 382)
 	resume.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	resume.pressed.connect(_start_game.bind(checkpoint))
+	var replay := _menu_button("章节重玩", 466)
+	replay.disabled = checkpoint == ChapterSave.Checkpoint.NONE
+	replay.pressed.connect(_show_chapters)
 	if resume.disabled:
 		start.grab_focus()
 	else:
 		resume.grab_focus()
+
+
+func _show_chapters() -> void:
+	var picker := Control.new()
+	add_child(picker)
+	var backdrop := ColorRect.new()
+	backdrop.color = Color("#2c211a")
+	picker.add_child(backdrop)
+	backdrop.size = Vector2(1280, 720)
+	var chapters := ChapterSave.replay_chapters()
+	var first: Button
+	for i in chapters.size():
+		var entry := chapters[i]
+		var button := _menu_button(entry.title, 34 + (i / 3) * 80)
+		button.reparent(picker, false)
+		button.position.x = 53 + (i % 3) * 397
+		button.size = Vector2(380, 68)
+		button.add_theme_font_size_override("font_size", 25)
+		button.pressed.connect(_start_game.bind(entry.checkpoint, true, entry.detail))
+		if i == 0:
+			first = button
+	var back := _menu_button("返回主菜单", 447)
+	back.reparent(picker, false)
+	back.pressed.connect(func() -> void:
+		picker.queue_free()
+		for child in get_children():
+			if child is Button:
+				child.show()
+		get_children().filter(func(child): return child is Button).back().grab_focus())
+	for child in get_children():
+		if child is Button:
+			child.hide()
+	if first:
+		first.grab_focus()
 
 
 func _menu_button(label: String, y: float) -> Button:
@@ -63,10 +100,12 @@ func _menu_button(label: String, y: float) -> Button:
 	return start
 
 
-func _start_game(checkpoint: ChapterSave.Checkpoint) -> void:
+func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := Vector2i.ZERO) -> void:
 	get_window().content_scale_size = Vector2i(1280, 548)
 	var street := STREET.instantiate()
 	street.checkpoint = checkpoint
+	street.replaying = replay
+	street.replay_detail = detail
 	street.show_opening = checkpoint == ChapterSave.Checkpoint.NONE
 	get_tree().change_scene_to_node(street)
 

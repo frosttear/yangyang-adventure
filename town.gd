@@ -26,6 +26,8 @@ var dog := AnimatedSprite2D.new()
 var scarf := Sprite2D.new()
 var dog_scarf := Node2D.new()
 var scarf_state := ScarfState.HUNG
+var replaying := false
+var replay_detail := Vector2i.ZERO
 var checkpoint := ChapterSave.Checkpoint.NONE
 var show_opening := false
 var opening_layer: CanvasLayer
@@ -123,13 +125,21 @@ func _ready() -> void:
 	dialogue_timer.timeout.connect(func() -> void: dialogue_panel.hide())
 	add_child(dialogue_timer)
 	if checkpoint == ChapterSave.Checkpoint.WINDMILL:
-		_start_windmill(ChapterSave.load_windmill())
+		_start_windmill(replay_detail if replaying else ChapterSave.load_windmill())
 	elif checkpoint == ChapterSave.Checkpoint.SNOW:
-		_start_snow(ChapterSave.load_detail(checkpoint))
+		_start_snow(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 	elif checkpoint != ChapterSave.Checkpoint.NONE:
 		_restore_checkpoint()
 	elif show_opening:
 		_show_opening()
+	if replaying:
+		var overlay := CanvasLayer.new()
+		overlay.layer = 10
+		add_child(overlay)
+		var leave := _story_button("退出重玩", func() -> void:
+			get_tree().change_scene_to_file("res://title_screen.tscn"))
+		overlay.add_child(leave)
+		leave.position = Vector2(1084, 88)
 	_update_hud()
 
 
@@ -437,6 +447,8 @@ func _place_save_notice(bottom_margin: float) -> void:
 
 
 func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO) -> void:
+	if replaying:
+		return
 	if save_notice_tween and save_notice_tween.is_running():
 		save_notice_tween.kill()
 	save_notice.modulate.a = 1.0

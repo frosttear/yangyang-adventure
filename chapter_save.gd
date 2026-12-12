@@ -53,3 +53,38 @@ static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO) -> 
 	if error != OK:
 		push_warning("Could not write the chapter save: %s" % error_string(error))
 	return error == OK
+
+
+static func replay_chapters() -> Array[Dictionary]:
+	var checkpoint := load_checkpoint()
+	if checkpoint == Checkpoint.NONE:
+		return []
+	var wind := preload("res://windmill_puzzles.gd").Stage
+	var snow := preload("res://snow_puzzles.gd").Stage
+	var entries: Array[Dictionary] = []
+	var titles := ["序章 · 仔仔的围巾", "第一章 · 集市开张", "第二章 · 送到蓝窗的信",
+		"第三章 · 苹果从哪边来", "第四章 · 留一盏灯", "第五章 · 风车房的水闸",
+		"第六章 · 浮桥", "第七章 · 渡口寄存处", "第八章 · 灯塔上的朋友",
+		"第九章 · 雪坡驿站", "第十章 · 冰上的热茶", "第十一章 · 无名的信",
+		"第十二章 · 明年的邮戳"]
+	var latest := mini(checkpoint, Checkpoint.APPLES_DELIVERED)
+	if checkpoint == Checkpoint.WINDMILL:
+		var stage := load_windmill().x
+		latest = 5
+		if stage in [wind.LANDING, wind.BRIDGE, wind.CROSSING]:
+			latest = 6
+		elif stage in [wind.PIER, wind.QUAY, wind.OIL, wind.FERRY]:
+			latest = 7
+		elif stage in [wind.TOWER, wind.LIGHT, wind.FOCUS, wind.SHADOW, wind.LIT,
+				wind.RETURN, wind.HOME, wind.GROUP, wind.CAMERA, wind.END]:
+			latest = 8
+	elif checkpoint == Checkpoint.SNOW:
+		var stage := load_detail(checkpoint).x
+		latest = 12 if stage >= snow.DESK else (11 if stage >= snow.DOOR else (10 if stage >= snow.POND else 9))
+	var starts := [wind.INTRO, wind.LANDING, wind.PIER, wind.TOWER,
+		snow.INTRO, snow.POND, snow.DOOR, snow.DESK]
+	for i in range(latest + 1):
+		var level := i if i < 5 else (Checkpoint.WINDMILL if i < 9 else Checkpoint.SNOW)
+		var detail := Vector2i(starts[i - 5], 0) if i >= 5 else Vector2i.ZERO
+		entries.append({"title": titles[i], "checkpoint": level, "detail": detail})
+	return entries
