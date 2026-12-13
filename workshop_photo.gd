@@ -17,6 +17,9 @@ var paired := true
 var secret := false
 
 func _gui_input(event: InputEvent) -> void:
+	# Ignore mouse events synthesized from a touch already handled here.
+	if event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT or event is InputEventScreenTouch) and event.pressed:
 		accept_event()
 		var p: Vector2 = event.position*480.0/size.x
@@ -98,4 +101,11 @@ func _draw() -> void:
 	if traced>=0:
 		for i in 5:
 			draw_arc(SECOND[i],23,0,TAU,32,TEAL if i<traced else GOLD,5,true)
-			if i>0 and i<traced: draw_line(SECOND[i-1],SECOND[i],Color.WHITE,3,true)
+			if i>0 and i<traced:
+				draw_line(SECOND[i-1],SECOND[i],DARK,6,true)
+				draw_line(SECOND[i-1],SECOND[i],Color.WHITE,3,true)
+		for i in traced:
+			var badge: Vector2 = SECOND[i]+Vector2(19,-19)
+			draw_circle(badge,13,Color.WHITE)
+			draw_circle(badge,11,TEAL)
+			draw_string(preload("res://assets/town-ui.otf"),badge+Vector2(-10,6),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,20,16,Color.WHITE)

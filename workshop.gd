@@ -225,9 +225,9 @@ func _test(i: int) -> void:
 		if order==[0,1,2,3]:
 			_play(GATE)
 			_enter(S.STRING)
+			walk._say("试演成功！小鸟带来一根粗线，落在抽屉旁。")
 			return
-		feedback = "铃声依次响起  "
-		for id in order: feedback += W.ORDER[id]+"  "
+		feedback = "试演失败，请再试一次。"
 		_play(CLICK)
 	_refresh()
 
@@ -301,9 +301,10 @@ func _pick(i: int) -> void:
 		if i==bits and i<5:
 			bits+=1
 			feedback = "线连起来了！" if bits==5 else ""
-		elif i==bits-1: bits-=1
+		elif i<bits or bits==5:
+			return
 		else:
-			feedback = "纸带上下一枚印子对不上。"
+			feedback = "印记顺序不对。"
 			_refresh()
 			return
 	elif stage in [S.FLASH,S.COMPARE]:
@@ -407,9 +408,11 @@ func _draw() -> void:
 				draw_texture_rect_region(art.textures.friends,Rect2(41+i*238,179,246,246),Rect2(i%2*627,i/2*627,627,627))
 			_text("初雪的夜里，羊羊刚寄出信，就被三个伙伴拉进了驿站隔壁的逃跑屋。门闩咔哒一响。\n\n喝喝「一、二、三、四……谁多按了一下？」\n兮兮「第五枚爪印怎么还在动？」",868,116,364)
 		S.CAST:
-			_text("点两只纸偶交换位置，再拉动把手试演。",864,105,376,21)
+			_text("点两只纸偶交换位置，再点「试演」。",864,105,376,21)
 			_text(_clues(),864,173,376,19,TEAL)
-			_label(feedback,Vector2(32,455),770,26,PAPER)
+			if feedback:
+				_panel(Rect2(210,391,414,70),Color("#44251df5"))
+				_label(feedback,Vector2(210,435),414,26,GOLD)
 			var order := W.cast_order(bits)
 			for i in 4:
 				var id: int = order[i]
@@ -424,7 +427,7 @@ func _draw() -> void:
 			_text("描图片下，月亮和系带同时复原了。\n纸带反着卷，起点沾了面粉。按顺序点图里的五处印记。",865,111,372,22)
 			_panel(Rect2(856,247,390,62),Color("#e6ca95"))
 			_label("奶酪 · 方块 · 线轴 · 杯 · 麦穗",Vector2(855,287),390,22)
-			_label(feedback,Vector2(860,349),380,21,TEAL)
+			_label("已连接 %d / 5  %s" % [bits,feedback],Vector2(855,349),390,19,TEAL)
 		S.OUTSIDE:
 			if outside:
 				_detail(3)
