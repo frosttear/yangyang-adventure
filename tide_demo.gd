@@ -24,6 +24,10 @@ var board := ""
 var progress := 0
 var history := []
 var selected := -1
+const NAMES := ["太阳","菱形","月亮","花朵","星星","爱心"]
+const ALERT := Color("#a33028")
+var error := ""
+var wave_index := 0
 var message := ""
 var cut := {}
 var drag := -1
@@ -44,6 +48,7 @@ func _ready() -> void:
 func _start(index: int) -> void:
 	if busy: return
 	level = index
+	error = ""
 	board = BOARDS[mode][index]
 	order = ORDERS[mode][index]
 	progress = 0
@@ -166,6 +171,7 @@ func _input(event: InputEvent) -> void:
 
 func _tap(cell: int) -> void:
 	if busy or board[cell]=="." or progress==order.length(): return
+	error = ""
 	if selected==cell:
 		selected = -1
 		message = ""
@@ -183,25 +189,33 @@ func _tap(cell: int) -> void:
 		queue_redraw()
 		return
 	selected = -1
-	if not _valid(waves,progress):
-		message = "光序不符，窗片已回位。连消也要对上下一枚印记。"
-		_play(CLICK)
-		queue_redraw()
-		return
-	history.append([board,progress])
+	var original := board
+	var start := progress
 	busy = true
-	for wave in waves:
-		progress += 1
+	for i in waves.size():
+		var wave: Dictionary = waves[i]
+		wave_index = start+i
 		board = wave.before
 		cut = wave.cut
-		message = "透光 · "+"日菱月花星心"[int(wave.symbol)]
-		sound.pitch_scale = 1.0+int(wave.symbol)*0.12
-		_play(LATCH)
+		var symbol: String = wave.symbol
+		var first_error := false
+		if error.is_empty():
+			error = _wave_error(symbol,wave_index)
+			first_error = not error.is_empty()
+		if error.is_empty():
+			progress += 1
+			message = "透光 · "+NAMES[int(symbol)]
+			sound.pitch_scale = 1.0+int(symbol)*0.12
+			_play(LATCH)
+		else:
+			message = error
+			sound.pitch_scale = 0.85
+			_play(CLICK)
 		queue_redraw()
-		await get_tree().create_timer(0.38).timeout
+		await get_tree().create_timer(1.05 if first_error else 0.38).timeout
 		board = wave.after
 		cut = {}
-		if mode!=Mode.CLASSIC:
+		if mode!=Mode.CLASSIC or waves.size()>1 or not error.is_empty():
 			falls = wave.offsets
 			motion = 0.0
 			var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -209,6 +223,13 @@ func _tap(cell: int) -> void:
 			await tween.finished
 			falls = {}
 	busy = false
+	if not error.is_empty():
+		board = original
+		progress = start
+		message = error+"已回位。"
+		_refresh()
+		return
+	history.append([original,start])
 	if progress==order.length():
 		message = ENDINGS[level] if mode==Mode.CLASSIC else "光序全部点亮了！"
 	elif _hint_cell(board,progress)<0:
@@ -217,12 +238,21 @@ func _tap(cell: int) -> void:
 		message = "下一道光 · "+"日菱月花星心"[int(order[progress])]
 	_refresh()
 
+func _wave_error(symbol: String, at: int) -> String:
+	if symbol=="!": return "同一波亮了多种图案，只能亮一种。"
+	var actual: String = NAMES[int(symbol)]
+	if at>=order.length(): return "目标已满，连消多亮了"+actual+"。"
+	if order[at]!=symbol:
+		return "第%d道应亮%s，却亮了%s。" % [at+1,NAMES[int(order[at])],actual]
+	return ""
+
 func _animate_fall(value: float) -> void:
 	motion = value
 	queue_redraw()
 
 func _undo_step() -> void:
 	if busy or history.is_empty(): return
+	error = ""
 	var last: Array = history.pop_back()
 	board = last[0]
 	progress = last[1]
@@ -233,6 +263,7 @@ func _undo_step() -> void:
 
 func _help() -> void:
 	if busy: return
+	error = ""
 	selected = _hint_cell(board,progress)
 	message = "从白框里的窗片想一想。" if selected>=0 else "先撤销，留住后面需要的窗片。"
 	queue_redraw()
@@ -277,17 +308,22 @@ func _draw() -> void:
 			_panel(r,GOLD if echo else Color.WHITE,9)
 			_panel(r.grow(-5),Color("#142d43"),8)
 		_gem(int(board[i]),r.grow(-9 if selected==i or echo else -3),true)
-		if cut.has(i): _panel(r.grow(-3),Color("#ffffffbb"),10)
+		if cut.has(i):
+			if error.is_empty():
+				_panel(r.grow(-3),Color("#ffffffbb"),10)
+			else:
+				draw_rect(r.grow(-3),Color.WHITE,false,7)
+				draw_rect(r.grow(-3),Color("#df3826"),false,5)
 	if mode==Mode.MIRROR:
 		draw_line(Vector2(358,14),Vector2(358,534),GOLD,4)
 	elif mode==Mode.TIDAL and (busy or progress<order.length()):
-		var up := rises(progress-1 if busy else progress)
+		var up := rises(wave_index if busy else progress)
 		for y in [130,282,434]:
 			_label("↑" if up else "↓",Vector2(29,y),62,43,GOLD)
 	_panel(Rect2(679,14,578,520),PAPER)
 	_text_line([TITLES[level],"镜像窗","涨落潮"][mode],74,31,TEAL)
 	if mode==Mode.TIDAL and (busy or progress<order.length()):
-		_label("涨潮 ↑ 上浮" if rises(progress-1 if busy else progress) else "退潮 ↓ 下落",Vector2(954,213),243,22,TEAL)
+		_label("涨潮 ↑ 上浮" if rises(wave_index if busy else progress) else "退潮 ↓ 下落",Vector2(954,213),243,22,TEAL)
 	_text_line("从左到右点亮光序",213,21,INK)
 	for i in order.length():
 		var r := Rect2(720+i*70,230,58,58)
@@ -295,11 +331,11 @@ func _draw() -> void:
 		_gem(int(order[i]),r,i<=progress)
 		if i<progress: draw_line(r.position+Vector2(4,65),r.end+Vector2(-4,7),TEAL,5)
 	var rules := [
-		["轻扫或点相邻两片，横竖三连。每波只能亮一种","图案，落下的连消也算下一道光。"],
+		["轻扫或点相邻两片，横竖三连。每波只亮一种。","连消也算一道光，最后一枚亮起后不能再消。"],
 		["左右同步交换，跨中线只交换一次。","两侧都不能碰空格。每波只能亮一种图案。"],
 		["相邻交换，横竖三连。涨潮上浮，退潮下落。","每消一波就换向，连消也要按光序。"]]
 	for i in 2: _text_line(rules[mode][i],338+i*28,20,INK)
-	draw_multiline_string(FONT,Vector2(720,405),message,HORIZONTAL_ALIGNMENT_LEFT,490,21,-1,TEAL,TextServer.BREAK_MANDATORY|TextServer.BREAK_GRAPHEME_BOUND)
+	draw_multiline_string(FONT,Vector2(720,405),message,HORIZONTAL_ALIGNMENT_LEFT,490,21,-1,ALERT if error else TEAL,TextServer.BREAK_MANDATORY|TextServer.BREAK_GRAPHEME_BOUND)
 
 func _text_line(line: String,y: int,pt: int,color: Color) -> void:
 	draw_string(FONT,Vector2(720,y),line,HORIZONTAL_ALIGNMENT_LEFT,500,pt,color)

@@ -33,6 +33,20 @@ func test_mode(arcade,mode):
 	arcade._launch_demo()
 	var demo = arcade.demo
 	assert(not demo.adjacent(7,8) and demo.mode==mode)
+	if mode==0:
+		for pair in [[8,16],[7,15]]:
+			demo._tap(pair[0])
+			await demo._tap(pair[1])
+		var before = demo.board
+		assert(demo.progress==2)
+		demo._tap(32)
+		await demo._tap(33)
+		assert("多亮了星星" in demo.message and not demo.busy)
+		assert(demo.board==before and demo.progress==2 and demo.history.size()==2)
+		demo._undo_step()
+		assert(demo.progress==1 and demo.error.is_empty())
+		assert("多种图案" in demo._wave_error("!",1))
+		assert("应亮菱形" in demo._wave_error("0",1))
 	if mode==1:
 		assert(demo.reflected(3)==4)
 		var center = demo.resolve(demo.board,43,44,0)
