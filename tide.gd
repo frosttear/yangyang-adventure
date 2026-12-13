@@ -1,0 +1,250 @@
+extends "res://story_book.gd"
+
+const T := preload("res://tide_state.gd")
+const S := T.Stage
+const Walk := preload("res://tide_walk.gd")
+const Board := preload("res://tide_demo.gd")
+const GLASS := Rect2(114,75,402,402)
+const MARKS := [-2,0,3]
+var stage := S.INTRO
+var bits := 0
+var moves := PackedByteArray()
+var walk: Walk
+var board: Board
+var feedback := ""
+var flipped := false
+var shift := 0
+var wiping := false
+
+func _init() -> void:
+	level_name = "第五关"
+
+func _resume(detail: Vector2i) -> void:
+	_enter(detail.x,detail.y)
+
+func _save() -> void:
+	checkpoint.emit(Vector2i(stage,bits))
+
+func _enter(at: int,data := 0) -> void:
+	if walk:
+		walk.pause_walk(true)
+		walk.queue_free()
+		walk = null
+	if board:
+		board.hide()
+		board.queue_free()
+		board = null
+	for child in buttons.get_children():
+		buttons.remove_child(child)
+		child.queue_free()
+	stage = at
+	bits = data & 15 if stage==S.FIND else data
+	if stage not in T.WINDOWS: moves.clear()
+	feedback = ""
+	wiping = false
+	if stage in T.WINDOWS:
+		board = Board.new()
+		board.campaign = true
+		board.art = art
+		board.level = T.WINDOWS.find(stage)
+		add_child(board)
+		board.restore_moves(moves)
+		board.settled.connect(_board_saved)
+		board.finished.connect(_leave_board)
+		_board_saved()
+	elif stage==S.INTRO:
+		_button("走下旋梯",Rect2(804,395,254,64),_enter.bind(S.KNOCK),true)
+	elif stage==S.CLEAN:
+		bits &= 63
+		if bits==63: _clean_done()
+	elif stage==S.END:
+		ClearScreen.stamp(buttons,"第五关 cleared")
+		ClearScreen.caption(buttons,"未完待续",Vector2(1060,465),34)
+		_button("回到标题",Rect2(35,453,182,62),_title,true)
+	else:
+		walk = Walk.new()
+		add_child(walk)
+		walk.setup(stage,art.textures,bits)
+		walk.reached.connect(_reached)
+		walk.journal_requested.connect(journal.toggle)
+		walk.controls.activated.connect(journal.set_strip_visible.bind(true))
+	_layout_journal(stage!=S.END,walk)
+	if board:
+		journal.open_button.position = Vector2(1065,32)
+		journal.open_button.size = Vector2(156,60)
+	else: _save()
+	queue_redraw()
+
+func _reached(next: int) -> void:
+	if next==stage:
+		bits = walk.flags
+		_save()
+	elif stage==S.POOL:
+		walk.pause_walk(true)
+		_layout_journal(true,null)
+		_button("去借一束光",Rect2(830,408,277,63),_enter.bind(S.BACK),true)
+		queue_redraw()
+	elif stage==S.ALIGN:
+		walk.pause_walk(true)
+		_layout_journal(true,null)
+		_button("左移",Rect2(754,324,135,60),_shift.bind(-1))
+		_button("翻面",Rect2(899,324,135,60),_flip)
+		_button("右移",Rect2(1044,324,135,60),_shift.bind(1))
+		_button("对光",Rect2(754,413,425,62),_align,true)
+		queue_redraw()
+	else:
+		_play(LATCH)
+		_enter(next)
+
+func _shift(direction: int) -> void:
+	shift = clampi(shift+direction,-2,1)
+	feedback = ""
+	_play(CLICK)
+	queue_redraw()
+
+func _flip() -> void:
+	flipped = not flipped
+	feedback = ""
+	_play(CLICK)
+	queue_redraw()
+
+func _groove(mark: int) -> int:
+	return shift+1+(mark if flipped else -mark)
+
+func _align() -> void:
+	if MARKS.all(func(mark): return _groove(mark) in MARKS):
+		_play(LATCH)
+		_enter(S.CROSS)
+	else:
+		feedback = "最宽的间隔在另一边。" if not flipped else "间距对了，反光还没穿过刻痕。"
+		_play(CLICK)
+		queue_redraw()
+
+func _board_saved() -> void:
+	moves = PackedByteArray()
+	for snapshot in board.history:
+		moves.append(snapshot[3])
+		moves.append(snapshot[4])
+	_save()
+
+func _leave_board() -> void:
+	if board.progress==board.order.length():
+		_play(GATE)
+		_enter(stage+1)
+	else:
+		journal.toggle()
+
+func _fill_journal() -> void:
+	if walk: walk.controls.reset_input()
+	var goal: String = T.GOALS[stage]
+	if walk: goal = walk.objective
+	if board:
+		var sequence := ""
+		for digit in board.order: sequence += "日菱月花星心"[int(digit)]
+		goal += " · "+sequence+"（%d/%d）" % [board.progress,board.order.length()]
+	_record_tasks([
+		[[S.INTRO,S.KNOCK,S.CLEAN],"窗外的访客","小螃蟹在找捡贝壳的妹妹。"],
+		[[S.FIRST],"雾里的浮标","心、菱、日照亮了礁滩。"],
+		[[S.OUT,S.FIND,S.INSTALL],"散落的铜簧","找齐四枚铜簧，装回窗框。"],
+		[[S.SECOND],"一拨两响","日、心、月、菱、花照出足迹。"],
+		[[S.FOLLOW,S.TRACK,S.POOL],"横着走的脚印","妹妹守着三只怕黑的小蟹。"],
+		[[S.BACK,S.RETURN,S.TURN,S.THIRD],"留给回程的光","花、月、心、星、心、花、菱照亮两岸。"],
+		[[S.TAKE,S.CARRY,S.SHORE,S.ALIGN],"反过来的刻片","水面反光标出了能落脚的石阶。"],
+		[[S.CROSS],"走过的路","小蟹们平安过了潮池。"]
+	],stage,goal,T.GUIDES[stage])
+
+func _input(event: InputEvent) -> void:
+	if stage!=S.CLEAN or busy or bits==63 or journal.overlay.visible: return
+	if event.device==InputEvent.DEVICE_ID_EMULATION: return
+	if event is InputEventScreenTouch or event is InputEventMouseButton:
+		wiping = event.pressed and GLASS.has_point(make_canvas_position_local(event.position))
+	elif not (event is InputEventScreenDrag or event is InputEventMouseMotion):
+		return
+	if not wiping: return
+	var p := make_canvas_position_local(event.position)
+	if not GLASS.has_point(p): return
+	get_viewport().set_input_as_handled()
+	var i := int((p.x-GLASS.position.x)/134)+3*int((p.y-GLASS.position.y)/201)
+	if bits&(1<<i): return
+	bits |= 1<<i
+	_play(SLIDE)
+	if bits==63: _clean_done()
+	_save()
+	queue_redraw()
+
+func _clean_done() -> void:
+	_button("打开潮汐窗",Rect2(765,390,314,62),_enter.bind(S.FIRST),true)
+
+func _backdrop(key: String) -> void:
+	draw_texture_rect(art.textures[key],Rect2(0,0,1280,548) if key=="tower" else Rect2(-182,0,1644,548),false)
+	draw_rect(Rect2(0,0,1280,548),Color("#11243499"))
+
+func _draw() -> void:
+	if loading:
+		_label(loading,Vector2(0,260),1280,32,PAPER)
+		return
+	if board or (walk and walk.visible): return
+	match stage:
+		S.INTRO:
+			_backdrop("tower")
+			_panel(Rect2(170,79,940,403),PAPER)
+			_label("第五关　潮汐窗",Vector2(170,151),940,38,TEAL)
+			_label("开春了。羊羊回到渡口，海雾正漫过灯塔脚下的礁滩。",Vector2(170,224),940,26)
+			_label("水獭把灯转了一圈，又一圈。海上的船都回来了。",Vector2(170,273),940,26)
+			_label("「可我这盏灯照得见船，照不见自己的脚底。」",Vector2(170,322),940,26)
+			_label("笃，笃。旋梯下又响了两声。",Vector2(204,435),550,24,TEAL)
+		S.CLEAN:
+			_backdrop("tower")
+			draw_texture_rect_region(art.textures.tower,GLASS,Rect2(1082,200,306,230))
+			draw_texture_rect(art.textures.brass,GLASS.grow(45),false)
+			draw_texture_rect_region(art.textures.siblings,Rect2(220,265,193,193),Rect2(0,0,256,256))
+			for i in 6:
+				if bits&(1<<i): continue
+				var pos := Vector2(i%3*134,i/3*201)
+				var patch := Rect2(GLASS.position+pos,Vector2(134,201))
+				draw_rect(patch,Color("#d9eef8a8"))
+				draw_rect(patch.grow(-1),Color("#f4ffff9a"),false,2)
+				draw_texture_rect_region(art.textures.frost,patch,Rect2(Vector2(62,62)+pos*1.48,Vector2(134,201)*1.48))
+			_panel(Rect2(616,94,610,390),PAPER)
+			_label("雾里的浮标",Vector2(616,160),610,33,TEAL)
+			_label("「退潮时，妹妹跟着亮点去捡贝壳了。」",Vector2(616,226),610)
+			_label("「现在……亮点全没了。」",Vector2(616,269),610)
+			_label("水獭翻开旧笔记，第一页画着心、菱和太阳。",Vector2(616,338),610,23)
+			if bits!=63: _label("滑动或轻点玻璃，擦去盐霜",Vector2(616,429),610,25,TEAL)
+		S.POOL:
+			_backdrop("pool")
+			_panel(Rect2(102,89,1076,402),PAPER)
+			draw_texture_rect_region(art.textures.siblings,Rect2(132,129,280,280),Rect2(256,0,256,256))
+			draw_texture_rect(art.textures.babies,Rect2(147,348,270,90),false)
+			_label("留给回程的光",Vector2(420,153),720,32,TEAL)
+			_label("「我捡到的贝壳，一个个都长了脚。」",Vector2(420,218),720,25)
+			_label("妹妹张开钳子，三只幼蟹紧挨着她。",Vector2(420,262),720,23)
+			_label("「刚才我试着领他们往前走，可一盏灯挪到前面，",Vector2(420,323),720)
+			_label("落在最后的那只就看不见家了。」",Vector2(420,363),720)
+		S.ALIGN: _draw_alignment()
+		S.END:
+			draw_texture_rect(art.textures.tide_end,Rect2(153,0,974,548),false)
+			_panel(Rect2(254,469,773,58),Color("#352617e0"))
+			_label("水獭说，这次大家都在照片里。数一数脚印就知道了。",Vector2(254,507),773,24,PAPER)
+
+func _draw_alignment() -> void:
+	_backdrop("pool")
+	_panel(Rect2(708,90,520,416),PAPER)
+	_label("走过的路",Vector2(708,151),520,32,TEAL)
+	_label("刻片上有三道缺口。水面上，",Vector2(708,205),520)
+	_label("三盏灯也在一明一暗地闪。",Vector2(708,242),520)
+	_label(feedback,Vector2(708,289),520,22,Color("#9b4029"))
+	_panel(Rect2(36,74,639,406),Color("#143844cb"))
+	for i in range(-5,6):
+		var x := 355+i*54
+		draw_line(Vector2(x,147),Vector2(x,392),Color("#d9fdff31"),2)
+		if i in MARKS: draw_circle(Vector2(x,270),13,GOLD)
+	var center := 355+shift*54
+	draw_set_transform(Vector2(center+54,269),0,Vector2(-1 if flipped else 1,1))
+	draw_texture_rect(art.textures.shard,Rect2(-221,-200,442,400),false,Color(1,1,1,0.65))
+	draw_set_transform(Vector2.ZERO)
+	for mark in MARKS:
+		var x := 355+54*_groove(mark)
+		draw_circle(Vector2(x,270),19,GOLD if _groove(mark) in MARKS else Color.WHITE,false,4,true)
+		draw_line(Vector2(x,232),Vector2(x,245),PAPER,4)
+	_label("让三个光点同时落在刻痕里",Vector2(36,446),639,24,PAPER)

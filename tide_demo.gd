@@ -1,6 +1,9 @@
 extends "res://story_book.gd"
 
 signal finished
+signal settled
+var campaign := false
+var remaining := -1
 
 enum Mode { CLASSIC, MIRROR, TIDAL }
 var mode := Mode.CLASSIC
@@ -60,14 +63,17 @@ func _ready() -> void:
 	buttons.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(journal)
 	journal.hide()
-	_start(0)
+	_start(level)
 
 func _start(index: int) -> void:
 	if busy: return
 	level = index
 	error = ""
 	board = BOARDS[mode][index]
+	# In the story B1 opens a second flower match that strands the return lights.
+	if campaign and index==2: board[1] = "3"
 	order = ORDERS[mode][index]
+	remaining = 4 if campaign and index==1 else -1
 	progress = 0
 	tide = 0
 	_reset_help()
@@ -79,6 +85,7 @@ func _start(index: int) -> void:
 	if mode==Mode.MIRROR: message = "白框和金框两侧同步交换，不能碰空格。"
 	if mode==Mode.TIDAL: message = "第一波消除后，窗片会浮到顶部。"
 	_refresh()
+	settled.emit()
 
 static func adjacent(a: int,b: int) -> bool:
 	return a>=0 and b>=0 and a<64 and b<64 and absi(a%8-b%8)+absi(a/8-b/8)==1
@@ -143,9 +150,10 @@ func _next_target(waves: Array, at: int) -> int:
 	return at
 
 # Prefer a complete route that makes visible progress on each exchange.
-func _hint_move(state: String, at: int, phase: int) -> Vector2i:
+func _hint_move(state: String, at: int, phase: int, budget := remaining) -> Vector2i:
 	if at==order.length(): return Vector2i(64,64)
-	var key := str(at)+str(phase%2)+state
+	if budget==0: return Vector2i(-1,-1)
+	var key := str(budget)+":"+str(at)+str(phase%2)+state
 	if hints.has(key): return hints[key]
 	var target := order[at]
 	for i in 64:
@@ -156,7 +164,7 @@ func _hint_move(state: String, at: int, phase: int) -> Vector2i:
 			elif level>0 and state[i]!=target and state[j]!=target: continue
 			var waves := resolve(state,i,j,phase)
 			var following := _next_target(waves,at)
-			if following>at and _hint_move(waves.back().after,following,phase+waves.size()).x>=0:
+			if following>at and _hint_move(waves.back().after,following,phase+waves.size(),maxi(-1,budget-1)).x>=0:
 				hints[key] = Vector2i(i,j)
 				return hints[key]
 	hints[key] = Vector2i(-1,-1)
@@ -221,7 +229,7 @@ func _input(event: InputEvent) -> void:
 			if preview or drag>=0:
 				_cancel_preview()
 				_refresh()
-			else: finished.emit()
+			elif not campaign or not busy: finished.emit()
 			return
 		if waiting and event.keycode==KEY_SPACE:
 			get_viewport().set_input_as_handled()
@@ -278,6 +286,11 @@ func _tap(cell: int) -> void:
 		selected = -1
 		queue_redraw()
 		return
+	if remaining==0:
+		message = "铜簧用完了。撤销几步，找找能连消的位置。"
+		queue_redraw()
+		return
+	var from := selected
 	var waves := resolve(board,selected,cell,tide)
 	if waves.is_empty():
 		message = "再点上下左右的一枚窗片。" if selected<0 else "没有三连，已改选这枚窗片。"
@@ -319,7 +332,7 @@ func _tap(cell: int) -> void:
 			await advance_wave
 			_refresh()
 		else:
-			await get_tree().create_timer(1.05 if first_error or speed==Speed.SLOW else 0.38).timeout
+			await get_tree().create_timer(1.05 if first_error or speed==Speed.SLOW else 0.38,false).timeout
 		board = wave.after
 		cut = {}
 		if speed!=Speed.NORMAL or mode!=Mode.CLASSIC or waves.size()>1 or not error.is_empty():
@@ -336,10 +349,14 @@ func _tap(cell: int) -> void:
 		message = error+"已回位。"
 		_refresh()
 		return
-	history.append([original,start,tide])
+	history.append([original,start,tide,from,cell])
+	if remaining>0: remaining -= 1
 	tide += waves.size()
+	settled.emit()
 	if progress==order.length():
 		message = ENDINGS[level] if mode==Mode.CLASSIC else "光序全部点亮了！"
+	elif remaining==0:
+		message = "铜簧用完了。撤销几步，找找能连消的位置。"
 	elif _hint_move(board,progress,tide).x<0:
 		message = "找不到连续点亮的路线，试试撤销。"
 	elif guiding:
@@ -370,6 +387,8 @@ func _undo_step() -> void:
 	board = last[0]
 	progress = last[1]
 	tide = last[2]
+	if remaining>=0: remaining += 1
+	settled.emit()
 	_reset_help()
 	selected = -1
 	drag = -1
@@ -420,11 +439,12 @@ func _refresh() -> void:
 	for child in buttons.get_children():
 		buttons.remove_child(child)
 		child.queue_free()
-	_button("回合集",Rect2(1065,32,156,60),finished.emit)
+	if not campaign: _button("回合集",Rect2(1065,32,156,60),finished.emit)
 	_button(["常速","慢速","逐波"][speed],Rect2(924,32,126,60),_cycle_speed,speed!=Speed.NORMAL)
-	var tabs := ["轻松","进阶","挑战"]
-	for i in 3:
-		_button(tabs[i],Rect2(719+i*170,109,160,58),_start.bind(i),level==i)
+	if not campaign:
+		var tabs := ["轻松","进阶","挑战"]
+		for i in 3:
+			_button(tabs[i],Rect2(719+i*170,109,160,58),_start.bind(i),level==i)
 	if busy:
 		for child in buttons.get_children():
 			if child.text=="回合集": continue
@@ -442,12 +462,18 @@ func _refresh() -> void:
 	buttons.get_child(-1).disabled = history.is_empty()
 	_button("重来",Rect2(865,448,133,62),_start.bind(level))
 	if progress==order.length():
-		_button(("下一扇窗" if mode==Mode.CLASSIC else "下一难度") if level<2 else "再玩一次",Rect2(1011,448,202,62),_start.bind((level+1)%3),true)
+		if campaign:
+			_button("收起窗框",Rect2(1011,448,202,62),finished.emit,true)
+		else: _button(("下一扇窗" if mode==Mode.CLASSIC else "下一难度") if level<2 else "再玩一次",Rect2(1011,448,202,62),_start.bind((level+1)%3),true)
 	else:
 		_button(GUIDE[help_level],Rect2(1011,448,202,62),_help,true)
 	queue_redraw()
 
 func _gem(index: int, rect: Rect2, lit: bool, alpha := 1.0) -> void:
+	if campaign:
+		var tex: Texture2D = art.textures[["sun","diamond","moon","flower","star","heart"][index]]
+		draw_texture_rect_region(tex,rect,Rect2(23,23,146,146),Color(1,1,1,alpha if lit else alpha*0.58))
+		return
 	var color := Color(COLORS[index],alpha)
 	_panel(rect,color if lit else PAPER,10)
 	var c := rect.get_center()
@@ -524,6 +550,10 @@ func _draw_board() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(0,0,1280,548),Color("#142d43"))
+	if campaign:
+		draw_texture_rect(art.textures.tower,Rect2(0,0,1280,548),false)
+		draw_rect(Rect2(0,0,1280,548),Color("#112741a0"))
+		draw_texture_rect(art.textures.brass,GRID.grow(70),false)
 	_panel(GRID.grow(6),Color("#366076"),12)
 	if preview: _draw_preview()
 	else: _draw_board()
@@ -538,6 +568,10 @@ func _draw() -> void:
 	_text_line([TITLES[level],"镜像窗","涨落潮"][mode],72,25,TEAL)
 	if mode==Mode.TIDAL and (busy or progress<order.length()):
 		_label("涨潮 ↑ 上浮" if rises(phase) else "退潮 ↓ 下落",Vector2(954,213),243,22,TEAL)
+	if campaign:
+		var info: String = ["横竖三连透光。","连消只用一枚铜簧。","同时照亮来路和回路。"][level]
+		_text_line(info,131,22,INK)
+		_text_line("剩余铜簧  %d / 4" % remaining if level==1 else "水獭的笔记在日志里。",166,20,TEAL)
 	_text_line("从左到右点亮光序",213,21,INK)
 	for i in order.length():
 		var r := Rect2(720+i*70,230,58,58)
@@ -559,3 +593,21 @@ func _draw() -> void:
 
 func _text_line(line: String,y: int,pt: int,color: Color) -> void:
 	draw_string(FONT,Vector2(720,y),line,HORIZONTAL_ALIGNMENT_LEFT,500,pt,color)
+
+# Rebuild undo snapshots with exactly the same rules as a live exchange.
+func restore_moves(data: PackedByteArray) -> void:
+	for i in range(0,data.size()-1,2):
+		if remaining==0 or progress==order.length(): break
+		var a := data[i]
+		var b := data[i+1]
+		var waves := resolve(board,a,b,tide)
+		var next := _next_target(waves,progress)
+		if waves.is_empty() or next<0: break
+		history.append([board,progress,tide,a,b])
+		if remaining>0: remaining -= 1
+		board = waves.back().after
+		tide += waves.size()
+		progress = next
+	if progress==order.length(): message = ENDINGS[level]
+	elif history: message = "上次的光序还在，可以接着试。"
+	_refresh()

@@ -1,0 +1,30 @@
+extends RefCounted
+
+enum Stage { INTRO, KNOCK, CLEAN, FIRST, OUT, FIND, INSTALL, SECOND, FOLLOW, TRACK,
+	POOL, BACK, RETURN, TURN, THIRD, TAKE, CARRY, SHORE, ALIGN, CROSS, END }
+const S := Stage
+const STARTS := [S.INTRO,S.OUT,S.POOL,S.TAKE]
+const TITLES := ["第十七章 · 雾里的浮标","第十八章 · 一拨两响","第十九章 · 留给回程的光","第二十章 · 走过的路"]
+const WINDOWS := [S.FIRST,S.SECOND,S.THIRD]
+const ART := ["tower","reef","pool","knock","siblings","brother","sister","babies","tracks",
+	"brass","sun","diamond","moon","flower","star","heart","spring","trough","shard",
+	"frost","buoy","stones","tide_end","otter_walk"]
+const GOALS := [
+	"听听灯塔下层的声音","找到敲窗的小家伙","擦净窗上的盐霜","点亮雾里的浮标",
+	"去塔外看看浮标照亮了什么","找回四枚铜簧","把铜簧装回潮汐窗","用四枚铜簧点亮五盏灯",
+	"到礁滩寻找妹妹的脚印","沿着蟹足迹走向潮池","问问妹妹为什么还没回来",
+	"回礁滩，替小蟹们照亮回程","穿过礁滩回灯塔","回到塔窗前，转动回程窗","把来路和回路一起照亮",
+	"看看回收槽里落下了什么","带着刻片去塔外","把刻片带回潮池","让刻片上的足迹与倒影重合",
+	"循着反光跳上石阶，压住铜簧","小蟹们都到家了"]
+const GUIDES := [
+	"旋梯下面传来两声轻响。","靠近大窗，听听是谁在敲玻璃。","沿窗面滑动，或逐块点去白霜。","三片同图案连成一线就能透光。按住第二片可以预览。",
+	"从窗户右边的拱门出去。","找找两岸和水中的石阶。靠近闪光的铜簧再拾起。","从礁滩左端的门回塔，检查大窗。","一次拨动只用一枚铜簧。留意一波消除后落下的窗片。",
+	"穿过右侧拱门。","顺着浮标下新露出的浅滩，到最右边的礁台。","在水边听妹妹说话。","沿左岸退回礁滩。",
+	"逆着足迹走回左边的木门。","靠近大窗，水獭把两排灯接在了一起。","第一步相同的光，可能留下不同的窗片。试着预览下一步。",
+	"窗台下的长铜槽响了一声。","从右边的拱门出去。","越过礁滩，走到最右侧。","在左岸举起刻片。比较脚印的间距和方向，再对准水中的三处反光。",
+	"只有反光的石阶能承重。落在最后一块的铜簧上，等最后一只小蟹走完。","水獭拍下了回家的路。"]
+
+static func chapter(stage: int) -> int:
+	for i in range(3,0,-1):
+		if stage>=STARTS[i]: return i
+	return 0

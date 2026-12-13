@@ -44,6 +44,7 @@ var save_notice_tween: Tween
 var touch_controls := TouchControls.new()
 var journal := TaskJournal.new()
 var chapter := MarketChapter.new()
+var tide_art := preload("res://windmill_art.gd").new("tide", preload("res://tide_state.gd").ART)
 var workshop_art := preload("res://windmill_art.gd").new("workshop", preload("res://workshop_state.gd").ART)
 var snow_art := preload("res://windmill_art.gd").new("snow", ["slope", "posthouse", "winterletter", "parcel"])
 var second_art := preload("res://windmill_art.gd").new()
@@ -127,6 +128,8 @@ func _ready() -> void:
 	add_child(dialogue_timer)
 	if checkpoint == ChapterSave.Checkpoint.WINDMILL:
 		_start_windmill(replay_detail if replaying else ChapterSave.load_windmill())
+	elif checkpoint == ChapterSave.Checkpoint.TIDE:
+		_start_tide(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 	elif checkpoint == ChapterSave.Checkpoint.WORKSHOP:
 		_start_workshop(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 	elif checkpoint == ChapterSave.Checkpoint.SNOW:
@@ -432,6 +435,7 @@ func _build_save_notice(hud: CanvasLayer) -> void:
 	save_notice_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(save_notice_icon)
 	save_notice_label = Label.new()
+	save_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	save_notice_label.add_theme_font_size_override("font_size", 18)
 	save_notice_label.add_theme_color_override("font_color", INK)
 	row.add_child(save_notice_label)
@@ -443,7 +447,7 @@ func _place_save_notice(bottom_margin: float) -> void:
 	save_notice.offset_bottom = -bottom_margin
 
 
-func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO) -> void:
+func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO, moves := PackedByteArray()) -> void:
 	if replaying:
 		return
 	if save_notice_tween and save_notice_tween.is_running():
@@ -452,7 +456,7 @@ func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO) 
 	save_notice_icon.rotation = 0.0
 	save_notice_label.text = "自动保存中…"
 	save_notice.show()
-	var saved := ChapterSave.save_checkpoint(progress, detail)
+	var saved := ChapterSave.save_checkpoint(progress, detail, moves)
 	save_notice_tween = create_tween()
 	if saved:
 		save_notice_tween.tween_property(save_notice_icon, "rotation", TAU, 0.95)
@@ -556,7 +560,15 @@ func _start_snow(detail := Vector2i.ZERO) -> void:
 
 func _start_workshop(detail := Vector2i.ZERO) -> void:
 	var story := preload("res://workshop.gd").new()
+	story.ending_shown.connect(tide_art.start.bind(self))
+	story.next_level.connect(_start_tide)
 	_start_book(story, detail, workshop_art, ChapterSave.Checkpoint.WORKSHOP, story.S.END)
+
+
+func _start_tide(detail := Vector2i.ZERO) -> void:
+	var story := preload("res://tide.gd").new()
+	if not replaying: story.moves = ChapterSave.load_moves()
+	_start_book(story, detail, tide_art, ChapterSave.Checkpoint.TIDE, story.S.END)
 
 
 func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: ChapterSave.Checkpoint, ending: int) -> void:
@@ -567,10 +579,12 @@ func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: Chapt
 	set_process_unhandled_input(false)
 	story.checkpoint.connect(func(data: Vector2i) -> void:
 		var margin := 112 if data.x == ending else 8
+		if level==ChapterSave.Checkpoint.TIDE and data.x in story.T.WINDOWS:
+			margin = 380
 		if get_window().content_scale_size.y > TouchControls.SCENE_HEIGHT:
 			margin += TouchControls.STRIP_HEIGHT
 		_place_save_notice(margin)
-		save_checkpoint(level, data))
+		save_checkpoint(level, data, story.moves if level==ChapterSave.Checkpoint.TIDE else PackedByteArray()))
 	shade.add_child(story)
 	save_notice.get_parent().reparent(opening_layer)
 	_place_save_notice(8 + maxi(0, get_window().content_scale_size.y - TouchControls.SCENE_HEIGHT))

@@ -1,4 +1,6 @@
 extends "res://story_book.gd"
+signal ending_shown
+signal next_level
 
 const W := preload("res://workshop_state.gd")
 const S := W.Stage
@@ -160,7 +162,8 @@ func _refresh() -> void:
 	if walk: return
 	if stage==S.END:
 		ClearScreen.stamp(buttons,"第四关 cleared")
-		ClearScreen.caption(buttons,"未完待续",Vector2(1054,457),36)
+		ending_shown.emit()
+		_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
 		ClearScreen.caption(buttons,"「明年，换我躲，你们来找。」",Vector2(401,480),26)
 		_button("回到标题",Rect2(36,449,180,64),_title,true)
 		return

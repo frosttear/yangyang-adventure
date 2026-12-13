@@ -1,6 +1,7 @@
 extends RefCounted
 
-enum Checkpoint { NONE, PROLOGUE, MARKET_OPENED, LETTER_DELIVERED, APPLES_DELIVERED, MARKET_LIT, WINDMILL, SNOW, WORKSHOP }
+enum Checkpoint { NONE, PROLOGUE, MARKET_OPENED, LETTER_DELIVERED, APPLES_DELIVERED, MARKET_LIT, WINDMILL, SNOW, WORKSHOP, TIDE }
+const Tide := preload("res://tide_state.gd")
 const Workshop := preload("res://workshop_state.gd")
 
 const SAVE_PATH := "user://chapter.save"
@@ -9,11 +10,17 @@ const FORMAT_VERSION := 1
 
 static func load_checkpoint() -> Checkpoint:
 	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if file == null or file.get_length() not in [2, 4] or file.get_8() != FORMAT_VERSION:
+	if file == null or file.get_length() < 2 or file.get_8() != FORMAT_VERSION:
 		return Checkpoint.NONE
 	var checkpoint := file.get_8()
-	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.WORKSHOP:
+	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.TIDE:
 		return Checkpoint.NONE
+	if checkpoint == Checkpoint.TIDE:
+		var length := file.get_length()
+		if length<4 or length>46 or length%2: return Checkpoint.NONE
+		var stage := file.get_8()
+		if stage>Tide.Stage.END or (length>4 and stage not in Tide.WINDOWS): return Checkpoint.NONE
+		return Checkpoint.TIDE
 	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP]:
 		var last: int = preload("res://windmill_puzzles.gd").Stage.GROUP if checkpoint == Checkpoint.WINDMILL else preload("res://snow_puzzles.gd").Stage.END
 		if checkpoint == Checkpoint.WORKSHOP:
@@ -37,7 +44,14 @@ static func load_detail(expected: Checkpoint) -> Vector2i:
 	return Vector2i(file.get_8(), file.get_8())
 
 
-static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO) -> bool:
+static func load_moves() -> PackedByteArray:
+	if load_checkpoint()!=Checkpoint.TIDE: return PackedByteArray()
+	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
+	file.seek(4)
+	return file.get_buffer(file.get_length()-4) if file.get_length()>4 else PackedByteArray()
+
+
+static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO, moves := PackedByteArray()) -> bool:
 	var temporary_path := SAVE_PATH + ".tmp"
 	var file := FileAccess.open(temporary_path, FileAccess.WRITE)
 	if file == null:
@@ -45,9 +59,10 @@ static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO) -> 
 		return false
 	file.store_8(FORMAT_VERSION)
 	file.store_8(checkpoint)
-	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP]:
+	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP, Checkpoint.TIDE]:
 		file.store_8(detail.x)
 		file.store_8(detail.y)
+	if checkpoint==Checkpoint.TIDE and not moves.is_empty(): file.store_buffer(moves)
 	file.flush()
 	var error := file.get_error()
 	file.close()
@@ -71,6 +86,7 @@ static func replay_chapters() -> Array[Dictionary]:
 		"第九章 · 雪坡驿站", "第十章 · 冰上的热茶", "第十一章 · 无名的信",
 		"第十二章 · 明年的邮戳"]
 	titles.append_array(Workshop.TITLES)
+	titles.append_array(Tide.TITLES)
 	var latest := mini(checkpoint, Checkpoint.APPLES_DELIVERED)
 	if checkpoint == Checkpoint.WINDMILL:
 		var stage := load_windmill().x
@@ -87,12 +103,16 @@ static func replay_chapters() -> Array[Dictionary]:
 		latest = 12 if stage >= snow.DESK else (11 if stage >= snow.DOOR else (10 if stage >= snow.POND else 9))
 	elif checkpoint == Checkpoint.WORKSHOP:
 		latest = 13 + Workshop.chapter(load_detail(checkpoint).x)
+	elif checkpoint == Checkpoint.TIDE:
+		latest = 17 + Tide.chapter(load_detail(checkpoint).x)
 	var starts := [wind.INTRO, wind.LANDING, wind.PIER, wind.TOWER,
 		snow.INTRO, snow.POND, snow.DOOR, snow.DESK]
 	starts.append_array(Workshop.STARTS)
+	starts.append_array(Tide.STARTS)
 	for i in range(latest + 1):
 		var level := i if i < 5 else (Checkpoint.WINDMILL if i < 9 else Checkpoint.SNOW)
 		if i >= 13: level = Checkpoint.WORKSHOP
+		if i >= 17: level = Checkpoint.TIDE
 		var detail := Vector2i(starts[i - 5], 0) if i >= 5 else Vector2i.ZERO
 		entries.append({"title": titles[i], "checkpoint": level, "detail": detail})
 	return entries

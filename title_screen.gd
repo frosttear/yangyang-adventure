@@ -62,7 +62,7 @@ func _show_chapters() -> void:
 	page.offset_right = 538
 	page.offset_bottom = 255
 	var chapters := ChapterSave.replay_chapters()
-	var names := ["第一关　石板集市", "第二关　照片外的朋友", "第三关　寄给明年的我", "第四关　门外的第五只爪"]
+	var names := ["第一关　石板集市", "第二关　照片外的朋友", "第三关　寄给明年的我", "第四关　门外的第五只爪", "第五关　潮汐窗"]
 	var tabs := ButtonGroup.new()
 	var entries: Array[Button] = []
 	for i in chapters.size():

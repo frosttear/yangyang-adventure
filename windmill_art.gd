@@ -32,15 +32,16 @@ func _fetch(host: Node, key: String) -> bool:
 	if textures.has(key):
 		return true
 	var file := key + ".webp"
+	var directory := "windmill" if key == "otter_walk" else folder
 	if not OS.has_feature("web"):
-		var tex := load("res://assets/" + folder + "/" + file) as Texture2D
+		var tex := load("res://assets/" + directory + "/" + file) as Texture2D
 		if not tex:
 			return false
 		textures[key] = tex
 		return true
 	var doc := JavaScriptBridge.get_interface("document")
 	var meta = doc.querySelector('meta[name="%s"]' % file)
-	var url := str(JavaScriptBridge.create_object("URL", folder + "/" + file, doc.baseURI).href)
+	var url := str(JavaScriptBridge.create_object("URL", directory + "/" + file, doc.baseURI).href)
 	if meta:
 		url += "?v=" + str(meta.content)
 	var request := HTTPRequest.new()
