@@ -1,0 +1,271 @@
+extends "res://snow.gd"
+
+const Generator := preload("res://arcade_puzzles.gd")
+const K := Generator.Kind
+# Each demo is a standalone 1280x548 Control that emits finished to return.
+const DEMOS := [{
+	"title":"潮汐窗 · 三消",
+	"description":"交换相邻窗片，让三枚相同图案连成一线。按顺序点亮潮标，连消也要算进去。",
+	"scene":preload("res://tide_demo.gd")
+}]
+var testing := false
+var demo_index := 0
+var demo: Control
+const NAMES := ["仓库推箱子","三猫合照","木纹路牌","冰面雪橇","旧压印机"]
+const LOCKS := ["第二章交信后","第五章拼图时","第九章修路牌时","第十章冰场上","第十二章压印时"]
+const LEVELS := ["轻松","进阶","挑战"]
+const RULES := [
+	"用方向键移动羊羊，把每只木箱推到圆环上。箱子只能推，不能拉。",
+	"点两块交换位置。按住「看原图」可以对照完整合照。",
+	"交换木片，接通两枚铜钉。选中木片后可以左右翻面。",
+	"让两辆雪橇停在对应的圆印上。雪堆、岸边和另一辆车都能让它停下。",
+	"每根手柄带动两个字轮。让试印纸和寄存票完全相同。"]
+const PHOTO_RECT := Rect2(100,28,656,492)
+var available := 0
+var kind := 0
+var level := 0
+var playing := false
+var mill := Warehouse.new()
+var initial := []
+var preview := false
+var photo_size := Vector2i.ZERO
+
+func _ready() -> void:
+	preload("res://touch_controls.gd").fit_game(get_window(),false)
+	size = Vector2(1280,548)
+	add_child(sound)
+	add_child(buttons)
+	buttons.size = size
+	buttons.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(journal)
+	journal.hide()
+	available = Generator.unlocked()
+	testing = available==0
+	art = Art.new("windmill",["old"])
+	art.updated.connect(_refresh)
+	_refresh()
+
+func _input(event: InputEvent) -> void:
+	if demo: return
+	if not event is InputEventKey or not event.pressed or event.echo: return
+	if event.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		if playing: _gallery()
+		else: _title()
+		return
+	if not playing or _won(): return
+	if kind==K.ICE: super._input(event)
+	if kind==K.BOX:
+		var key := [KEY_LEFT,KEY_UP,KEY_DOWN,KEY_RIGHT,KEY_A,KEY_W,KEY_S,KEY_D].find(event.keycode)
+		if key>=0:
+			get_viewport().set_input_as_handled()
+			_push(key%4)
+
+func _tab(show_tests: bool) -> void:
+	testing = show_tests
+	_refresh()
+
+func _select_demo(i: int) -> void:
+	demo_index = i
+	_refresh()
+
+func _launch_demo() -> void:
+	demo = DEMOS[demo_index].scene.new()
+	buttons.hide()
+	demo.connect("finished",_close_demo,CONNECT_ONE_SHOT)
+	add_child(demo)
+
+func _close_demo() -> void:
+	demo.queue_free()
+	demo = null
+	buttons.show()
+	_refresh()
+
+func _gallery() -> void:
+	playing = false
+	preview = false
+	_refresh()
+
+func _choose_kind(i: int) -> void:
+	kind = i
+	if kind==K.PHOTO and art.textures.is_empty(): art.start(self)
+	_refresh()
+
+func _difficulty(i: int) -> void:
+	level = i
+	_refresh()
+
+func _new_round() -> void:
+	if kind>=available: return
+	if kind==K.PHOTO and art.textures.is_empty():
+		art.start(self)
+		_refresh()
+		return
+	playing = true
+	var old := [initial,mill.goals.duplicate(),game.ticket,game.grooves,game.destination]
+	for attempt in 4:
+		if kind==K.BOX:
+			Generator.crates(mill,level)
+		elif kind==K.PHOTO:
+			mill.start(Warehouse.Stage.PHOTO)
+			photo_size = Vector2i(4+level,3+level)
+			mill.state = range(photo_size.x*photo_size.y)
+			mill.state.shuffle()
+			if mill.state == range(mill.state.size()): mill.state.reverse()
+		else:
+			Generator.snow_board(game,kind,level)
+		initial = (mill.state if kind<=K.PHOTO else game.state).duplicate()
+		if old != [initial,mill.goals,game.ticket,game.grooves,game.destination]: break
+	press_help = 0
+	_restart()
+
+func _restart() -> void:
+	asked = false
+	preview = false
+	feedback = ""
+	motion = 1.0
+	if kind<=K.PHOTO:
+		mill.state = initial.duplicate()
+		mill.history.clear()
+		mill.selected = -1
+	else:
+		game.state = initial.duplicate()
+		game.history.clear()
+		game.selected = 0 if kind==K.ICE else -1
+	_refresh()
+
+func _won() -> bool:
+	if kind==K.PHOTO: return mill.state==range(mill.state.size())
+	return mill.solved() if kind==K.BOX else game.solved()
+
+func _tools(i: int) -> void:
+	if i==1: _restart()
+	elif kind<=K.PHOTO:
+		mill.undo()
+		feedback = ""
+		_refresh()
+	else: super._tools(i)
+
+func _push(i: int) -> void:
+	if _won(): return
+	var count := mill.history.size()
+	mill.move(Generator.STEPS[i])
+	feedback = "这里推不动，试试绕到另一边。" if count==mill.history.size() else ""
+	_play(LATCH if _won() else CLICK)
+	_refresh()
+
+func _tile_press(i: int) -> void:
+	if preview: return
+	mill.pair(i)
+	_play(LATCH if _won() else CLICK)
+	_refresh()
+
+func _preview(show: bool) -> void:
+	preview = show
+	queue_redraw()
+
+func _tile_rect(i: int) -> Rect2:
+	var extent := PHOTO_RECT.size / Vector2(photo_size)
+	return Rect2(PHOTO_RECT.position + Vector2(i%photo_size.x,i/photo_size.x)*extent,extent)
+
+func _refresh() -> void:
+	for child in buttons.get_children():
+		buttons.remove_child(child)
+		child.queue_free()
+	queue_redraw()
+	if not playing:
+		_button("返回主菜单",Rect2(991,28,224,62),_title)
+		_button("剧情小游戏",Rect2(420,28,224,62),_tab.bind(false),not testing)
+		_button("新玩法试玩",Rect2(661,28,224,62),_tab.bind(true),testing)
+		if testing:
+			for i in DEMOS.size():
+				_button(DEMOS[i].title,Rect2(70,114+i*79,492,66),_select_demo.bind(i),i==demo_index)
+			_button("开始试玩",Rect2(868,408,364,70),_launch_demo,true)
+			return
+		for i in NAMES.size():
+			var text: String = NAMES[i] if i<available else NAMES[i]+"  ·  "+LOCKS[i]+"解锁"
+			_button(text,Rect2(70,114+i*79,492,66),_choose_kind.bind(i),i==kind and available>0)
+			var tab := buttons.get_child(-1) as Button
+			tab.disabled = i>=available
+			tab.add_theme_color_override("font_disabled_color",Color("#dacdbb"))
+		if available:
+			_row(LEVELS,_difficulty,317,level)
+			var label := "开始游戏"
+			if kind==K.PHOTO and art.textures.is_empty(): label = "加载中" if art.pending else "重新加载合照"
+			_button(label,Rect2(868,408,364,70),_new_round,true)
+			if kind==K.PHOTO and art.pending: buttons.get_child(-1).disabled = true
+		return
+	_button("回合集",Rect2(1094,30,142,58),_gallery)
+	if _won():
+		_row(["再来一题"],_again,360,0)
+		_button("换个玩法",Rect2(868,440,364,60),_gallery)
+		return
+	_button("换题",Rect2(868,30,142,58),_new_round)
+	if kind>=K.SIGN:
+		_puzzle_controls(game.stage)
+		return
+	_row(["撤销","重来"],_tools,447)
+	if kind==K.BOX:
+		_row(ARROWS,_push,362)
+	else:
+		for i in mill.state.size(): _button("",_tile_rect(i),_tile_press.bind(i),false,true)
+		_button("看原图",Rect2(868,360,364,62),func(): pass)
+		var peek := buttons.get_child(-1) as Button
+		peek.button_down.connect(_preview.bind(true))
+		peek.button_up.connect(_preview.bind(false))
+
+func _again(_i: int) -> void:
+	_new_round()
+
+func _photo_board() -> void:
+	if preview or _won():
+		draw_texture_rect(art.textures.old,PHOTO_RECT,false)
+		return
+	var ratio := Vector2(art.textures.old.get_size()) / PHOTO_RECT.size
+	for i in mill.state.size():
+		var src := _tile_rect(mill.state[i])
+		draw_texture_rect_region(art.textures.old,_tile_rect(i).grow(-1),Rect2((src.position-PHOTO_RECT.position)*ratio,src.size*ratio))
+	if mill.selected>=0: draw_rect(_tile_rect(mill.selected).grow(-3),GOLD,false,6)
+
+func _draw() -> void:
+	draw_texture_rect(preload("res://assets/title.webp"),Rect2(0,0,1280,548),false)
+	draw_rect(Rect2(0,0,1280,548),Color("#261917bb"))
+	if not playing:
+		_label("小游戏合集",Vector2(70,76),320,42,PAPER)
+		_panel(Rect2(608,114,650,382),PAPER)
+		if testing:
+			_text(DEMOS[demo_index].title,646,174,540,34)
+			_text(DEMOS[demo_index].description,646,235,540,24)
+			_text("无需解锁，试玩不影响剧情存档。",646,368,550,22,TEAL)
+		elif available:
+			_text(NAMES[kind],646,174,520,34)
+			_text(RULES[kind],646,225,548,23)
+			var detail: String = [["一只木箱","两只木箱","三只木箱"],["12 块","20 块","30 块"],["只需交换","两片反向","四片反向"],["最少 3 步","最少 6 步","最少 10 步"],["2 至 4 次","5 至 7 次","8 至 10 次"]][kind][level]
+			_label(detail,Vector2(622,355),235,23,TEAL)
+			_label("每局随机出题",Vector2(622,451),235,22,TEAL)
+		else:
+			_text("从石板集市出发",650,200,555,34)
+			_text("把信交给蓝窗里的小熊，就能解锁第一个小游戏。之后遇到的新玩法也会收进这里。",650,266,525,25)
+		if not testing: _label("独立游玩，不影响剧情存档",Vector2(65,535),500,21,PAPER)
+		return
+	_panel(Rect2(22,16,810,516),Color("#193b45f5"))
+	_panel(Rect2(844,16,416,516),PAPER)
+	match kind:
+		K.BOX: _warehouse_board(mill)
+		K.PHOTO: _photo_board()
+		K.SIGN: _sign()
+		K.ICE: _pond()
+		K.PRESS: _press()
+	if _won():
+		_label("挑战完成！",Vector2(850,194),395,36,TEAL)
+		var moves := mill.history.size() if kind<=K.PHOTO else game.history.size()
+		_label("%s  ·  %d 步" % [LEVELS[level],moves],Vector2(850,268),395,26)
+	elif kind==K.PRESS and press_help:
+		_press_guide()
+	else:
+		_text(NAMES[kind]+"  ·  "+LEVELS[level],868,142,368,28)
+		_text(RULES[kind],868,188,365,20)
+		if feedback:
+			_text(feedback,868,265,365,19,TEAL)
+		elif kind<=K.PHOTO:
+			_label("已走 %d 步" % mill.history.size(),Vector2(868,314),365,22,TEAL)

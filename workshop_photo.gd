@@ -12,7 +12,9 @@ var images: Dictionary
 var second := false
 var mask := 0
 var after := true
-var traced := -1
+var path: Array = []
+var tracing := false
+var selected := 0
 var paired := true
 var secret := false
 
@@ -98,14 +100,16 @@ func _draw() -> void:
 			if second and i==5 and after and paired: p.x+=40
 			draw_arc(p,27,0,TAU,40,Color.WHITE,5,true)
 			draw_arc(p,27,0,TAU,40,TEAL,3,true)
-	if traced>=0:
+			if selected & (1<<i):
+				draw_arc(p,23,0,TAU,40,GOLD,6,true)
+	if tracing:
 		for i in 5:
-			draw_arc(SECOND[i],23,0,TAU,32,TEAL if i<traced else GOLD,5,true)
-			if i>0 and i<traced:
-				draw_line(SECOND[i-1],SECOND[i],DARK,6,true)
-				draw_line(SECOND[i-1],SECOND[i],Color.WHITE,3,true)
-		for i in traced:
-			var badge: Vector2 = SECOND[i]+Vector2(19,-19)
+			draw_arc(SECOND[i],23,0,TAU,32,TEAL if i in path else GOLD,5,true)
+		for i in path.size():
+			if i>0:
+				draw_line(SECOND[path[i-1]],SECOND[path[i]],DARK,6,true)
+				draw_line(SECOND[path[i-1]],SECOND[path[i]],Color.WHITE,3,true)
+			var badge: Vector2 = SECOND[path[i]]+Vector2(19,-19)
 			draw_circle(badge,13,Color.WHITE)
 			draw_circle(badge,11,TEAL)
 			draw_string(preload("res://assets/town-ui.otf"),badge+Vector2(-10,6),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,20,16,Color.WHITE)

@@ -34,6 +34,9 @@ var wish := 0
 var notes := false
 var feedback := ""
 var asked := false
+var press_help := 0
+const HELP_LABELS := ["问兔子","再问问","带我做","收起帮助"]
+const HANDLES := ["左＋中","中＋右","左＋右"]
 var motion := 1.0
 var previous := []
 
@@ -51,6 +54,7 @@ func _enter(at: int, save := true) -> void:
 		walk = null
 	game.start(at)
 	asked = false
+	press_help = 0
 	notes = false
 	motion = 1.0
 	feedback = ""
@@ -60,6 +64,7 @@ func _enter(at: int, save := true) -> void:
 		walk.setup(at,art.textures,0)
 		walk.reached.connect(_enter)
 		walk.journal_requested.connect(journal.toggle)
+		walk.controls.activated.connect(journal.set_strip_visible.bind(true))
 		walk.map_requested.connect(_notebook)
 	_refresh()
 	if save:
@@ -75,7 +80,7 @@ func _next() -> void:
 	_enter(game.stage+1)
 
 func _refresh() -> void:
-	_layout_journal(not notes and game.stage != S.END, walk != null)
+	_layout_journal(not notes and game.stage != S.END, walk)
 	for b in buttons.get_children():
 		buttons.remove_child(b)
 		b.queue_free()
@@ -101,18 +106,25 @@ func _refresh() -> void:
 	elif game.solved():
 		_button(DONE[s][1],Rect2(868,370,364,70),_next,true)
 	else:
-		_row(["撤销","重来","问兔子"],_tools,447)
-		if s in [S.SIGN,S.RACK]:
-			for i in 5:
-				_button("",_slot(i),_act.bind(i),false,true)
-			if s == S.SIGN: _row(["左右翻面"],_flip,361)
-		elif s == S.PRESS:
-			_row(["左＋中","中＋右","左＋右"],_act,362)
-		else:
-			for i in 2:
-				_button("",Rect2(_ice(game.state[i]),Vector2(66,66)),_select.bind(i),false,true)
-			_row(["热茶","毯子"],_select,280,game.selected)
-			_row(ARROWS,_act,355)
+		_puzzle_controls(s)
+
+func _puzzle_controls(s: int) -> void:
+	_row(["撤销","重来",HELP_LABELS[press_help]],_tools,447)
+	if s in [S.SIGN,S.RACK]:
+		for i in 5:
+			_button("",_slot(i),_act.bind(i),false,true)
+		if s == S.SIGN: _row(["左右翻面"],_flip,361)
+	elif s == S.PRESS:
+		var next := -1
+		if press_help==3:
+			var counts := game.lever_counts()
+			next = counts.find_custom(func(n): return n>0)
+		_row(HANDLES,_act,362,next)
+	else:
+		for i in 2:
+			_button("",Rect2(_ice(game.state[i]),Vector2(66,66)),_select.bind(i),false,true)
+		_row(["热茶","毯子"],_select,280,game.selected)
+		_row(ARROWS,_act,355)
 
 func _choose(i: int) -> void:
 	if game.stage == S.WRITE:
@@ -133,6 +145,8 @@ func _tools(i: int) -> void:
 	match i:
 		0: game.undo()
 		1: game.start(game.stage)
+		2 when game.stage == S.PRESS:
+			press_help = (press_help+1)%HELP_LABELS.size()
 		2:
 			feedback = TASKS[game.stage][2]
 			if asked and game.stage in [S.FIRST,S.SECOND,S.LAST]:
@@ -230,7 +244,10 @@ func _draw() -> void:
 		_text(CHAPTERS[chapter],860,56,246,20,TEAL)
 		_text(TASKS[s][0],868,113,370,32)
 		var line: String = DONE[s][0] if game.solved() else TASKS[s][1]
-		_text(line,868,161,364,23)
+		if s==S.PRESS and press_help and not game.solved():
+			_press_guide()
+		else:
+			_text(line,868,161,364,23)
 		if feedback: _text(feedback,868,255 if s in [S.FIRST,S.SECOND,S.LAST] else 281,364,21,TEAL)
 		match s:
 			S.SIGN: _sign()
@@ -260,7 +277,7 @@ func _sign() -> void:
 	_label("铜钉之间的刻痕要连成一条线",Vector2(22,496),810,23,PAPER)
 
 func _pond() -> void:
-	var goal: Array = Puzzle.GOAL[game.stage-S.FIRST]
+	var goal := game.destination
 	_panel(Rect2(185,35,478,478),GOLD,10)
 	for i in 49:
 		var p := _ice(i)
@@ -305,12 +322,32 @@ func _rack() -> void:
 	for i in 4:
 		_text("·  "+Walk.NOTES[i],93,326+i*48,690,25,PAPER)
 
+func _press_guide() -> void:
+	var target := game.ticket.map(func(i): return Puzzle.ITEMS[i])
+	var paper := "、".join(target)
+	target.reverse()
+	_text("兔子「试印纸左右是反的。要印出%s，字轮就得排成%s。」" % [paper,"、".join(target)],868,156,364,21)
+	if press_help==1:
+		_text("再问问我，一起数字轮还差几格。",868,284,364,20,TEAL)
+	elif press_help==2:
+		_text("每次会动两个轮。转满五格就回到原字。需要我带你做吗？",868,275,364,20,TEAL)
+	else:
+		_text("按亮起的手柄。下方是各自还要按的次数。",868,259,364,19,TEAL)
+		var counts := game.lever_counts()
+		for i in 3:
+			_label("%d 次" % counts[i],Vector2(868+123*i,343),117,24,TEAL)
+
 func _press() -> void:
 	_label("字轮顺序     帽  →  杯  →  信  →  灯  →  铃  →  帽",Vector2(22,79),810,24,PAPER)
+	if press_help>=2 and not game.solved():
+		_label("字轮还差",Vector2(66,509),155,22,GOLD)
+		var gaps := game.wheel_gaps()
+		for i in 3:
+			_label("已对齐" if gaps[i]==0 else "%d 格" % gaps[i],Vector2(270+157*i,509),115,22,GOLD)
 	for row in 3:
 		var y := 110+row*130
 		_label(["字  轮","试印纸","寄存票"][row],Vector2(66,y+64),155,26,PAPER)
-		var items: Array = [game.state,game.imprint(),Puzzle.PRINT][row]
+		var items: Array = [game.state,game.imprint(),game.ticket][row]
 		_panel(Rect2(238,y,496,103),Color("#9d643d") if row==0 else PAPER,13)
 		for i in 3:
 			var x := 270+i*157
@@ -345,4 +382,16 @@ func _fill_journal() -> void:
 		goal = "对照画像，找出旧信的收件人。"
 	elif s == S.WRITE:
 		goal = "选一句话写给明年的自己。"
-	_record_tasks(JOURNAL_ROWS, s, goal)
+	var guide: String = {
+		S.SIGNPOST:"沿雪坡向右走，到木牌下查看。",
+		S.POND:"走到冰面中央，靠近装货的雪橇。",
+		S.DOOR:"沿冰面往右走，留意门上的邮戳。",
+		S.SHELF:"跳到高处找纸片，随身笔记会记下找到的线索。" if s==S.SHELF and walk.slips!=3 else "两张纸上的条件要同时满足。",
+		S.DESK:"压印机在右边的高台上。",
+		S.MAILBOX:"跳上右侧邮筒旁的小凳子。"
+	}.get(s,"")
+	if s in TASKS and not game.solved():
+		guide = TASKS[s][2]
+	if s==S.PRESS and not game.solved():
+		guide = "点「问兔子」看试印方向，再问可查看差几格。选「带我做」可跟着当前盘面逐步操作。"
+	_record_tasks(JOURNAL_ROWS, s, goal, guide)

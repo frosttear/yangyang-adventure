@@ -21,7 +21,7 @@ func _ready() -> void:
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var logo := Logo.new()
-	logo.position = Vector2(36, 121)
+	logo.position = Vector2(127, 121)
 	logo.size = Vector2(516, 144)
 	add_child(logo)
 
@@ -31,48 +31,85 @@ func _ready() -> void:
 	var resume := _menu_button("加载存档", 382)
 	resume.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	resume.pressed.connect(_start_game.bind(checkpoint))
-	var replay := _menu_button("章节重玩", 466)
+	var replay := _menu_button("章节重玩", 291)
+	replay.position.x = 396
 	replay.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	replay.pressed.connect(_show_chapters)
+	var arcade := _menu_button("小游戏合集", 382)
+	arcade.position.x = 396
+	arcade.pressed.connect(_show_arcade)
 	if resume.disabled:
 		start.grab_focus()
 	else:
 		resume.grab_focus()
 
 
+func _show_arcade() -> void:
+	var arcade := preload("res://arcade.gd").new()
+	get_tree().change_scene_to_node(arcade)
+
+
 func _show_chapters() -> void:
-	var picker := Control.new()
+	var picker := ColorRect.new()
+	picker.color = Color("#291e17ee")
 	add_child(picker)
-	var backdrop := ColorRect.new()
-	backdrop.color = Color("#2c211a")
-	picker.add_child(backdrop)
-	backdrop.size = Vector2(1280, 720)
+	picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var page := Control.new()
+	picker.add_child(page)
+	page.set_anchors_preset(Control.PRESET_CENTER)
+	page.offset_left = -538
+	page.offset_top = -255
+	page.offset_right = 538
+	page.offset_bottom = 255
 	var chapters := ChapterSave.replay_chapters()
-	var first: Button
+	var names := ["第一关　石板集市", "第二关　照片外的朋友", "第三关　寄给明年的我", "第四关　门外的第五只爪"]
+	var tabs := ButtonGroup.new()
+	var entries: Array[Button] = []
 	for i in chapters.size():
 		var entry := chapters[i]
-		var button := _menu_button(entry.title, 34 + (i / 3) * 80)
-		button.reparent(picker, false)
-		button.position.x = 53 + (i % 3) * 397
-		button.size = Vector2(380, 68)
-		button.add_theme_font_size_override("font_size", 25)
+		var button := _menu_button(entry.title, 12 + (i if i<=4 else (i-1)%4)*83)
+		button.reparent(page, false)
+		button.position.x = 456
+		button.size = Vector2(620, 70)
+		button.add_theme_font_size_override("font_size", 26)
 		button.pressed.connect(_start_game.bind(entry.checkpoint, true, entry.detail))
-		if i == 0:
-			first = button
-	var back := _menu_button("返回主菜单", 447)
-	back.reparent(picker, false)
-	if chapters.size()>15: back.position.x = 908
+		button.hide()
+		entries.append(button)
+	var latest := maxi(0, chapters.size()-2)/4
+	for level in latest+1:
+		var tab := _menu_button(names[level], 12 + level*83)
+		tab.reparent(page, false)
+		tab.position.x = 0
+		tab.size = Vector2(408,70)
+		tab.add_theme_font_size_override("font_size", 26)
+		tab.toggle_mode = true
+		tab.button_group = tabs
+		tab.add_theme_stylebox_override("pressed", _button_style(Color("#ffbf69")))
+		tab.toggled.connect(func(active: bool) -> void:
+			for i in range(0 if level==0 else level*4+1, mini(entries.size(),level*4+5)):
+				entries[i].visible = active)
+		if level == latest:
+			tab.button_pressed = true
+			tab.grab_focus()
+	var back := _menu_button("返回主菜单", 425)
+	back.reparent(page, false)
+	back.position.x = 0
+	var note := Label.new()
+	note.text = "重玩不会覆盖存档。可在任务日志中退出。"
+	note.add_theme_font_override("font", FONT)
+	note.add_theme_font_size_override("font_size", 23)
+	note.position = Vector2(456,445)
+	page.add_child(note)
 	back.pressed.connect(func() -> void:
 		picker.queue_free()
 		for child in get_children():
 			if child is Button:
 				child.show()
-		get_children().filter(func(child): return child is Button).back().grab_focus())
+		get_children().filter(func(child): return child is Button)[2].grab_focus())
 	for child in get_children():
 		if child is Button:
 			child.hide()
-	if first:
-		first.grab_focus()
+
 
 
 func _menu_button(label: String, y: float) -> Button:

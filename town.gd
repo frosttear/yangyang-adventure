@@ -135,14 +135,6 @@ func _ready() -> void:
 		_restore_checkpoint()
 	elif show_opening:
 		_show_opening()
-	if replaying:
-		var overlay := CanvasLayer.new()
-		overlay.layer = 10
-		add_child(overlay)
-		var leave := _story_button("退出重玩", func() -> void:
-			get_tree().change_scene_to_file("res://title_screen.tscn"))
-		overlay.add_child(leave)
-		leave.position = Vector2(1084, 88)
 	_update_hud()
 
 
@@ -406,8 +398,10 @@ func _build_hud() -> void:
 	touch_controls.activated.connect(_enable_touch_controls)
 	touch_controls.movement_changed.connect(_on_touch_movement)
 	touch_controls.action_requested.connect(_on_touch_action)
+	journal.replaying = replaying
 	journal.theme = hud_theme
 	hud.add_child(journal)
+	journal.opening.connect(_guide_market)
 	journal.visibility_toggled.connect(_on_journal_toggled)
 	_build_save_notice(hud)
 	if TouchControls.device_has_touch():
@@ -580,6 +574,7 @@ func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: Chapt
 	shade.add_child(story)
 	save_notice.get_parent().reparent(opening_layer)
 	_place_save_notice(8 + maxi(0, get_window().content_scale_size.y - TouchControls.SCENE_HEIGHT))
+	story.journal.replaying = replaying
 	story.begin(detail, art)
 
 
@@ -632,6 +627,26 @@ func _enable_touch_controls() -> void:
 	controls_panel.hide()
 	touch_controls.show()
 	journal.use_touch_label()
+	journal.set_strip_visible(true)
+
+
+func _guide_market() -> void:
+	var guides := {
+		"去找集市入口的仔仔":"沿石板街走近小狗，等它停下来再说话。",
+		"跳上雨棚，拨下仔仔的围巾":"先借旁边的矮箱垫脚。",
+		"从雨棚跳上阁楼窗台":"站到雨棚高的一侧，再向窗台跳。",
+		"解开屋顶上卡住铃绳的两处地方":"顺着绳子看，一处在高处，一处贴着地面。",
+		"集市开张了！回街面找熊猫":"屋顶右侧的木梯已经放下来了。",
+		"换个高处，看清蓝窗边的木牌":"试试街边的石窗台，看看木牌和信封有什么相同的地方。",
+		"穿过集市拱门，去里面的蓝窗":"往回走，拱门在点心摊右边。",
+		"找路去二楼的蓝窗":"先看看挡门旁的铜线通到哪里。",
+		"找出挡门的开法":"踩上铜线尽头的踏板，再走开，留意门的变化。",
+		"帮小熊打开楼下的小门":"从蓝窗往下看，中间平台有根插销。",
+		"找一块能盖住排水沟的木板":"回后院看看柴堆旁边。",
+		"去屋顶外檐挂灯笼":"街道右边的木梯也可以爬上去。",
+		"从外檐下跳，看看灯光照向哪里":"留意灯罩的方向，巷口还暗着吗？"}
+	for task in journal.tasks.values():
+		task.guide = guides.get(task.progress, "")
 
 
 func _on_journal_toggled(open: bool) -> void:

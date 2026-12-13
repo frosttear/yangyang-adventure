@@ -19,10 +19,29 @@ var closeup := -1
 var outside := false
 var last_hint := -1
 var aligned := false
+var paths := W.trace_paths()
+const GUIDES := {
+	S.CAMERA:"快门绳垂在前厅右侧的三脚架旁。",
+	S.FLASH:"先看轮廓，再比较那些在原地转动的东西。",
+	S.BLADE:"从风车往下看，留意戏台脚边。",
+	S.AXLE:"检查前厅右侧的高架，看看轴头的形状。",
+	S.CLUES:"前厅的钟和戏台、道具间的镜灯都值得检查。手记会记下发现。",
+	S.CAST:"分清哪些线索来自镜子，哪些是直接看到或听到的。",
+	S.STRING:"看看长桌抽屉上留下的孔。",
+	S.ROLL:"排练照在白幕右侧的工作台上。",
+	S.COMPARE:"放大后切换原图和变化图，留意物件移动的方向。",
+	S.CRANK:"绳子只能拉动物件。比较原图和变化图，看哪些东西整体移动了。",
+	S.TRACE:"把五处痕迹想成五个位置。先确定两端，再考虑哪两处必须相邻。",
+	S.PROJECT:"查看白幕前的放映机。",
+	S.MOUSE:"顺着光点检查墙脚的木板。",
+	S.RIDE:"沿轨道走回白幕前。",
+	S.PLATES:"戏台左边还有一块空踏板。",
+	S.INSERT:"对比鼠偶的底座和戏台中央的小孔。",
+	S.ALIGN:"先比较门框大小，再看把手的位置。",
+	S.WELCOME:"回到戏台左边，和伙伴们一起踩下踏板。"}
 
 func _init() -> void:
 	level_name = "第四关"
-	process_mode = Node.PROCESS_MODE_PAUSABLE
 
 func _resume(detail: Vector2i) -> void:
 	_enter(detail.x,detail.y)
@@ -36,7 +55,7 @@ func _enter(at: int, data := 0, room := -1, x := -1) -> void:
 		walk.queue_free()
 		walk = null
 	stage = at
-	bits = data
+	bits = 0 if at==S.TRACE and data>=paths.size() else data
 	feedback = ""
 	closeup = -1
 	last_hint = -1
@@ -54,6 +73,7 @@ func _enter(at: int, data := 0, room := -1, x := -1) -> void:
 		walk.setup(stage,art.textures,bits)
 		walk.used.connect(_use)
 		walk.journal_requested.connect(journal.toggle)
+		walk.controls.activated.connect(journal.set_strip_visible.bind(true))
 		walk.map_requested.connect(_notes)
 		if stage==S.CLUES and bits&7==7: walk.objective = "线索齐了。到道具间的长桌试演。"
 		if stage==S.RIDE: walk._say("小老鼠「我没玩过……我每次都听得很清楚。」")
@@ -106,7 +126,9 @@ func _fill_journal() -> void:
 		var goal: String = walk.objective if walk else W.GOALS[stage]
 		if stage==S.ALIGN and bits>=16: goal = "找出放映后多出来的影子。"
 		journal.add_task(key,key,goal)
-		if i<W.chapter(stage):
+		if i==W.chapter(stage):
+			journal.tasks[key].guide = "比较两张图的墙脚。" if stage==S.ALIGN and bits>=16 else GUIDES.get(stage,"")
+		else:
 			journal.complete_task(key,["补好风车，开启戏台。","排好纸偶，取到描图片。","找到鼠偶，搭车回到前厅。"][i])
 
 func _input(event: InputEvent) -> void:
@@ -121,11 +143,12 @@ func _refresh() -> void:
 	for child in buttons.get_children():
 		buttons.remove_child(child)
 		child.queue_free()
-	_layout_journal(not notes and stage!=S.END,walk!=null)
+	_layout_journal(not notes and stage!=S.END,walk)
 	queue_redraw()
 	if notes:
 		_button("收起手记",Rect2(874,395,315,58),_notes,true)
-		_button("拉红绳离场",Rect2(874,464,315,56),_title)
+		if not journal.replaying:
+			_button("拉红绳离场",Rect2(874,464,315,56),_title)
 		if closeup==2:
 			for i in 2: _button("",Rect2(284+158*i,205,112,112),_thread.bind(i),false,true)
 			if bits==3: _button("打结拉开",Rect2(875,300,310,60),_go.bind(0),true)
@@ -240,8 +263,10 @@ func _photo(current: bool, rect: Rect2, interactive := true) -> void:
 	photo.mask = bits if stage in [S.FLASH,S.COMPARE] else (127 if photo.second else (31 if stage>S.FLASH else 0))
 	photo.after = current
 	photo.paired = stage<S.TRACE
-	if stage==S.TRACE: photo.traced = clampi(bits,0,5)
-	if not interactive and photo.second: photo.traced = 5
+	if stage==S.CRANK: photo.selected = bits
+	if stage==S.TRACE or (not interactive and photo.second):
+		photo.tracing = true
+		photo.path = paths[bits] if stage==S.TRACE else range(5)
 	if stage==S.ALIGN:
 		photo.second = false
 		photo.mask = 31
@@ -257,8 +282,10 @@ func _comparison() -> void:
 		for i in 2: _photo(i==1,Rect2(22+626*i,92,606,404))
 	if stage==S.TRACE:
 		_row(["退一步","拉纸角"],_undo,371)
-		if bits==5: _row(["取下描图片"],_go,448)
-	elif stage==S.CRANK: _row(["摇动绞盘"],_go,432)
+		if paths[bits].size()==5: _row(["取下描图片"],_verify_trace,448)
+	elif stage==S.CRANK:
+		_row(["看原图" if after else "看变化"],_flip,358)
+		_row(["摇动绞盘"],_verify_crank,432)
 	else:
 		var done := bits==(31 if stage==S.FLASH else 127)
 		var y := 430 if large else 16
@@ -291,22 +318,44 @@ func _assist() -> void:
 			break
 	_refresh()
 
+func _verify_crank(_i: int) -> void:
+	if bits == (1<<5 | 1<<6):
+		_go(0)
+		return
+	feedback = "绳子没绷紧，再检查两处挂点。"
+	_play(CLICK)
+	_refresh()
+
+func _verify_trace(_i: int) -> void:
+	if paths[bits] == range(5):
+		_go(0)
+		return
+	feedback = "路线与排练记录不符。"
+	_play(CLICK)
+	_refresh()
+
 func _pick(i: int) -> void:
 	if stage==S.ALIGN and bits>=16:
 		if i==5:
 			_play(LATCH)
 			_enter(S.ALIGN,1)
 		return
-	if stage==S.TRACE:
-		if i==bits and i<5:
-			bits+=1
-			feedback = "线连起来了！" if bits==5 else ""
-		elif i<bits or bits==5:
-			return
-		else:
-			feedback = "印记顺序不对。"
+	if stage==S.CRANK:
+		if not bits & (1<<i) and bits & (bits-1):
+			feedback = "先点金圈取消一处挂点。"
 			_refresh()
 			return
+		bits ^= 1<<i
+		feedback = ""
+	elif stage==S.TRACE:
+		var path: Array = paths[bits]
+		if i in path: return
+		if i>=5 or (not path and i!=0):
+			feedback = "从面粉袋起笔。" if not path else "这件布景已经复原了。"
+			_refresh()
+			return
+		bits = paths.find(path+[i])
+		feedback = ""
 	elif stage in [S.FLASH,S.COMPARE]:
 		if bits & (1<<i): return
 		bits |= 1<<i
@@ -317,7 +366,7 @@ func _pick(i: int) -> void:
 	_save()
 
 func _undo(i: int) -> void:
-	bits = 0 if i else maxi(0,bits-1)
+	bits = 0 if i else paths.find(paths[bits].slice(0,-1))
 	feedback = ""
 	_refresh()
 	_save()
@@ -421,13 +470,13 @@ func _draw() -> void:
 				draw_texture_rect_region(art.textures.players,Rect2(x+6,152,166,166),Rect2(id%2*627,id/2*627,627,627))
 				_label(W.ORDER[id],Vector2(x,348),178)
 		S.CRANK:
-			_text("七处变化，可纸带上只有五格。\n\n黑黑「月亮和幕布的绳子，怎么绕在同一个轮子上？」",866,132,366)
-			_item(4,Rect2(957,245,162,162))
+			_text("七处变化，只有五处是小老鼠留下的。另两处是布景师收绳时一起动的。",866,105,366,22)
+			_text("绞盘有两根绳，一根向右拉，一根向上提。点出两个挂点，再试转。",866,218,366,22,TEAL)
+			_label(feedback,Vector2(855,337),390,20)
 		S.TRACE:
-			_text("描图片下，月亮和系带同时复原了。\n纸带反着卷，起点沾了面粉。按顺序点图里的五处印记。",865,111,372,22)
-			_panel(Rect2(856,247,390,62),Color("#e6ca95"))
-			_label("奶酪 · 方块 · 线轴 · 杯 · 麦穗",Vector2(855,287),390,22)
-			_label("已连接 %d / 5  %s" % [bits,feedback],Vector2(855,349),390,19,TEAL)
+			_text("月亮和系带归位了。按排练记录，依次点出小老鼠走过的五处。",865,105,372,21)
+			_text("它从面粉袋出发，最后吃到奶酪。\n杯子和积木桥之间恰好隔了一站。\n线轴滚走后，它紧接着就跳上了积木桥。",865,202,372,20,TEAL)
+			_label("已连接 %d / 5  %s" % [paths[bits].size(),feedback],Vector2(855,349),390,19,TEAL)
 		S.OUTSIDE:
 			if outside:
 				_detail(3)

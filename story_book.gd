@@ -22,11 +22,15 @@ var level_name := "第二关"
 var busy := false
 var journal := preload("res://task_journal.gd").new()
 
-func _layout_journal(enabled: bool, walking: bool) -> void:
+const JournalWalk := preload("res://walk_scene.gd")
+
+func _layout_journal(enabled: bool, scene: JournalWalk) -> void:
+	var walking := scene != null
 	journal.visible = enabled
 	if not enabled:
 		return
 	journal.move_to_front()
+	journal.set_strip_visible(walking and scene.controls.visible)
 	journal.open_button.position = Vector2(1089,15) if walking else Vector2(1108,22)
 	journal.open_button.size = Vector2(172,57) if walking else Vector2(142,48)
 
@@ -35,17 +39,19 @@ func _fill_journal() -> void:
 
 # Each row describes one objective and the stages where it is still active.
 # Use story order, since later walking stages were appended to the save enum.
-func _record_tasks(rows: Array, stage: int, goal: String) -> void:
+func _record_tasks(rows: Array, stage: int, goal: String, guide := "") -> void:
 	journal.tasks.clear()
 	for row in rows:
 		var active: bool = stage in row[0]
 		journal.add_task(row[1], row[1], goal if active else row[2])
 		if active:
+			journal.tasks[row[1]].guide = guide
 			break
 		journal.complete_task(row[1], row[2])
 
 
 func begin(detail: Vector2i, cache: Art) -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	art = cache
 	size = Vector2(1280, 548)
 	get_viewport().size_changed.connect(_fit)
@@ -135,3 +141,29 @@ func _panel(r: Rect2, color: Color, radius := 18) -> void:
 
 func _label(text: String, at: Vector2, width: float, font_size := 24, color := INK) -> void:
 	draw_string(FONT,at,text,HORIZONTAL_ALIGNMENT_CENTER,width,font_size,color)
+
+const Warehouse := preload("res://windmill_puzzles.gd")
+
+func _warehouse_board(game: Warehouse) -> void:
+	var a := game.state
+	for y in game.board.size():
+		for x in 8:
+			var cell := y*8+x
+			var r := Rect2(145+x*70,274+(y-game.board.size()*0.5)*70,69,69)
+			var c := r.get_center()
+			if game.wall(cell):
+				_panel(r,Color("#88664f"),6)
+				draw_line(r.position+Vector2(6,6),r.position+Vector2(62,6),Color("#b38e6b"),4)
+				continue
+			_panel(r,Color("#efd6ac"),4)
+			var goal := cell in game.goals
+			if goal:
+				draw_circle(c,24,TEAL,false,6,true)
+			if cell == a[0]:
+				draw_texture_rect(preload("res://assets/idle_0.png"),r.grow(3),false)
+			elif cell in a:
+				_panel(r.grow(-4),TEAL if goal else Color("#aa542e"),6)
+				draw_rect(r.grow(-10),PAPER,false,3)
+				for sign_x in [-1,1]:
+					var d := Vector2(22*sign_x,22)
+					draw_line(c-d,c+d,PAPER,3,true)

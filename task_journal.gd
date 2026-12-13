@@ -9,6 +9,7 @@ const MUTED_INK := Color("#786047")
 class Task:
 	var title: String
 	var progress: String
+	var guide := ""
 	var completed := false
 
 	func _init(task_title: String, first_step: String) -> void:
@@ -17,6 +18,10 @@ class Task:
 
 
 var tasks: Dictionary[StringName, Task] = {}
+var replaying := false
+var strip_visible := false
+var confirm := HBoxContainer.new()
+var header := HBoxContainer.new()
 var open_button := Button.new()
 var overlay := ColorRect.new()
 var active_list: VBoxContainer
@@ -51,19 +56,23 @@ func _ready() -> void:
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 14)
 	panel.add_child(body)
-	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 36)
 	body.add_child(header)
 	var title := _label("任务日志", 30, INK)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	var close := Button.new()
-	close.text = "关闭"
-	close.custom_minimum_size = Vector2(122, 58)
-	_style_button(close)
-	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(toggle)
-	header.add_child(close)
+	body.add_child(confirm)
+	confirm.hide()
+	if replaying:
+		header.add_child(_action("退出重玩", _confirm_exit.bind(true)))
+		confirm.add_theme_constant_override("separation", 36)
+		var question := _label("退出重玩？本次进度不会保存。", 24, INK)
+		question.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		confirm.add_child(_action("确认退出", _leave))
+		confirm.add_child(question)
+		confirm.add_child(_action("继续重玩", _confirm_exit.bind(false)))
+	header.add_child(_action("关闭", toggle))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 18)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -71,6 +80,31 @@ func _ready() -> void:
 	active_list = _section(columns, "进行中")
 	completed_list = _section(columns, "已完成")
 	overlay.hide()
+
+
+func _action(caption: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(142, 58)
+	_style_button(button)
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(action)
+	return button
+
+
+func _confirm_exit(enabled: bool) -> void:
+	header.visible = not enabled
+	confirm.visible = enabled
+
+
+func _leave() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://title_screen.tscn")
+
+
+func set_strip_visible(enabled: bool) -> void:
+	strip_visible = enabled
+	open_button.visible = not enabled and not overlay.visible
 
 
 func add_task(id: StringName, title: String, first_step: String) -> void:
@@ -113,7 +147,8 @@ func toggle() -> void:
 	if not overlay.visible:
 		opening.emit()
 	overlay.visible = not overlay.visible
-	open_button.visible = not overlay.visible
+	_confirm_exit(false)
+	set_strip_visible(strip_visible)
 	get_tree().paused = overlay.visible
 	_refresh_if_open()
 	visibility_toggled.emit(overlay.visible)
@@ -135,6 +170,8 @@ func _refresh_if_open() -> void:
 		card.add_child(text)
 		text.add_child(_label(task.title, 26, INK))
 		text.add_child(_label(task.progress, 22, MUTED_INK))
+		if not task.completed and task.guide:
+			text.add_child(_label("线索 · " + task.guide, 21, Color("#225b59")))
 	if active_list.get_child_count() == 0:
 		active_list.add_child(_label("暂无进行中的任务", 18, MUTED_INK))
 	if completed_list.get_child_count() == 0:

@@ -65,7 +65,20 @@ func use_at(x,action):
 	w.walk.interact()
 	await render_stage()
 
+func check_press():
+	var puzzle = preload("res://snow_puzzles.gd").new()
+	for n in 125:
+		puzzle.start(S.PRESS)
+		puzzle.state = [n%5, n/5%5, n/25]
+		var counts = puzzle.lever_counts()
+		for i in 3:
+			for step in counts[i]:
+				check(puzzle.lever_counts()[i]==counts[i]-step)
+				puzzle.act(i)
+		check(puzzle.solved() and puzzle.lever_counts()==[0,0,0])
+
 func run():
+	check_press()
 	var end = preload("res://windmill_puzzles.gd").Stage.END
 	Save.save_checkpoint(Save.Checkpoint.WINDMILL,Vector2i(end,3))
 	await restore()
@@ -142,6 +155,19 @@ func run():
 	await walk_to(1135,true)
 	await walk_to(1248,true)
 	await use_at(1250,"查看压印机")
+	press("问兔子")
+	press("再问问")
+	press("带我做")
+	check(w.press_help==3 and w.game.lever_counts()==[2,3,4])
+	press("中＋右")
+	check(w.game.lever_counts()==[2,2,4])
+	press("撤销")
+	check(w.game.lever_counts()==[2,3,4])
+	press("左＋右")
+	press("重来")
+	check(w.game.lever_counts()==[2,3,4])
+	press("收起帮助")
+	check(w.press_help==0)
 	for i in [0,0,1,1,1,2,2,2,2]: w._act(i)
 	check(w.game.solved())
 	press("翻看画像")

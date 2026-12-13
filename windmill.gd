@@ -84,6 +84,7 @@ func _enter(stage: int, save := true) -> void:
 		walk.setup(stage, art.textures, game.flags)
 		walk.reached.connect(_advance)
 		walk.journal_requested.connect(journal.toggle)
+		walk.controls.activated.connect(journal.set_strip_visible.bind(true))
 		walk.map_requested.connect(_show_album.bind(1))
 	hint_index = 0
 	album = -1
@@ -103,7 +104,7 @@ func _advance(target: int) -> void:
 	_enter(target)
 
 func _refresh() -> void:
-	_layout_journal(not busy and album < 0 and game.stage != S.END, walk != null)
+	_layout_journal(not busy and album < 0 and game.stage != S.END, walk)
 	for b in buttons.get_children():
 		buttons.remove_child(b)
 		b.queue_free()
@@ -366,7 +367,7 @@ func _scene(place: int) -> void:
 			if game.selected != -1:
 				draw_rect(_tile(game.selected).grow(-4),GOLD,false,8)
 		S.MAP: draw_texture_rect(art.textures["map"],PHOTO,false)
-		S.TRAIN,S.STORE: _warehouse()
+		S.TRAIN,S.STORE: _warehouse_board(game)
 		S.VIEW:
 			draw_texture_rect(art.textures["view"],PHOTO,false)
 			var shift := Vector2((a[0]-2)*30,(a[1]-1)*22)
@@ -404,30 +405,6 @@ func _scene(place: int) -> void:
 				var x := 427.0 + (i-(cast.size()-1)*0.5)*248
 				_portrait(cast[i],Vector2(x,386),146)
 				_label(labels[i],Vector2(x-90,501),180,25,PAPER)
-
-func _warehouse() -> void:
-	var a := game.state
-	for y in game.board.size():
-		for x in 8:
-			var cell := y*8+x
-			var r := Rect2(145+x*70,274+(y-game.board.size()*0.5)*70,69,69)
-			var c := r.get_center()
-			if game.wall(cell):
-				_panel(r,Color("#88664f"),6)
-				draw_line(r.position+Vector2(6,6),r.position+Vector2(62,6),Color("#b38e6b"),4)
-				continue
-			_panel(r,Color("#efd6ac"),4)
-			var goal := cell in game.goals
-			if goal:
-				draw_circle(c,24,TEAL,false,6,true)
-			if cell == a[0]:
-				draw_texture_rect(CAT,r.grow(3),false)
-			elif cell in a:
-				_panel(r.grow(-4),TEAL if goal else Color("#aa542e"),6)
-				draw_rect(r.grow(-10),PAPER,false,3)
-				for sign_x in [-1,1]:
-					var d := Vector2(22*sign_x,22)
-					draw_line(c-d,c+d,PAPER,3,true)
 
 func _bridge() -> void:
 	_landscape(2,Rect2(36,32,782,482))
@@ -573,7 +550,17 @@ func _fill_journal() -> void:
 		goal = "站在石墩上举起旧照片。"
 	if game.solved():
 		goal = "给相机上发条。" if s == S.CAMERA else "已经解开了！" + next_action + "。"
-	_record_tasks(JOURNAL_ROWS, s, goal)
+	var guide := ""
+	if not game.solved():
+		if s in HINTS:
+			guide = HINTS[s][0]
+		elif s == S.BANK and goal == GOALS[s]:
+			guide = "拨一枚铜扣时，观察相邻的灯。"
+		elif s == S.FOCUS:
+			guide = "工作台、灯座和白帆从左到右排开。站到台面上才能操作高处的机关。"
+		elif s == S.QUAY:
+			guide = "灯铺在船边，帮奶奶分油是顺路可以做的事。"
+	_record_tasks(JOURNAL_ROWS, s, goal, guide)
 	if game.flags & Puzzle.LAMPS:
 		journal.add_task(&"lamps", "两盏迎客灯", "")
 		journal.complete_task(&"lamps", "帮奶奶分好了灯油。")
