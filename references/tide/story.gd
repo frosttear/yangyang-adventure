@@ -54,7 +54,7 @@ func use(x,jump := false):
 	await frames()
 
 func reef(back := false):
-	var points := [580,698,843,980,1100] if story.stage==S.FIND else []
+	var points := [660,840,1020] if story.stage==S.FIND else []
 	if back: points.reverse()
 	for i in points.size(): await walk(points[i],i!=0)
 	await use(216 if back else 1490)
@@ -119,16 +119,15 @@ func run():
 	await use(430)
 	await restore()
 	assert(story.walk.flags==1)
-	await walk(580)
+	await use(660)
 	Input.action_press(&"right")
-	await frames(37)
+	await frames(27)
 	Input.action_release(&"right")
 	await frames(55)
-	assert(story.walk.cat.position.x<=610 and story.walk.flags==1)
-	await use(698,true)
-	await use(843,true)
-	await walk(980,true)
-	await walk(1100,true)
+	assert(story.walk.cat.position.distance_to(Vector2(660,374))<2 and story.walk.flags==3)
+	await use(840,true)
+	await walk(1020,true)
+	await walk(1100)
 	await use(1240)
 	assert(story.bits==15)
 	await reef(true)

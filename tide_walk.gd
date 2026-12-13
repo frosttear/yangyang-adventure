@@ -4,8 +4,10 @@ const T := preload("res://tide_state.gd")
 const S := T.Stage
 const REEF := [S.FIND,S.TRACK,S.RETURN,S.SHORE]
 const POOL := [S.POOL,S.BACK,S.ALIGN,S.CROSS]
-const SPRINGS := [Vector2(430,374),Vector2(698,356),Vector2(843,320),Vector2(1240,374)]
-const REEF_STEPS := [SPRINGS[1],SPRINGS[2],Vector2(980,352)]
+const BANK_Y := 374
+const ROCK_HALF := 54
+const REEF_STEPS := [Vector2(660,BANK_Y),Vector2(840,349),Vector2(1020,BANK_Y)]
+const SPRINGS := [Vector2(430,BANK_Y),REEF_STEPS[0],REEF_STEPS[1],Vector2(1240,BANK_Y)]
 const STEPS := [Vector2(570,365),Vector2(716,331),Vector2(862,353)]
 const CLICK := preload("res://assets/audio/lantern-click.wav")
 const LAMP := Color("#ffdf89")
@@ -22,12 +24,15 @@ func _build() -> void:
 	heading = T.TITLES[T.chapter(stage)]
 	objective = T.GOALS[stage]
 	if stage in REEF:
-		_solid(0,374,632,180)
-		_solid(1042,374,602,180)
 		if stage==S.FIND:
-			for p in REEF_STEPS: _solid(int(p.x)-64,int(p.y),128,20,true)
+			# The two outer rocks are continuous extensions of their shores.
+			var left := int(REEF_STEPS[0].x)+ROCK_HALF
+			var right := int(REEF_STEPS[2].x)-ROCK_HALF
+			_solid(0,BANK_Y,left,180)
+			_solid(right,BANK_Y,WIDTH-right,180)
+			_solid(int(REEF_STEPS[1].x)-ROCK_HALF,int(REEF_STEPS[1].y),2*ROCK_HALF,180)
 		else:
-			_solid(632,374,410,182)
+			_solid(0,BANK_Y,WIDTH,180)
 		if stage==S.TRACK: _say("潮水退了。脚印一路穿过浅滩，去往右边的潮池。")
 		spawn = Vector2(1420 if stage==S.RETURN else 226,374)
 		if stage==S.FIND: update_springs()
@@ -138,8 +143,11 @@ func _process(delta: float) -> void:
 		cat.position = rest
 		cat.velocity = Vector2.ZERO
 		_say("水有点凉。靠近边缘，再跳到下一块石阶。")
-	if cat.is_on_floor() and stage in REEF:
-		if cat.position.x<610 or cat.position.x>1070: rest = cat.position
+	if cat.is_on_floor() and stage==S.FIND:
+		if cat.position.x<REEF_STEPS[0].x or cat.position.x>REEF_STEPS[2].x:
+			rest = cat.position
+		elif cat.position.y>BANK_Y-1:
+			rest = REEF_STEPS[0] if cat.position.x<REEF_STEPS[1].x else REEF_STEPS[2]
 	if stage!=S.CROSS: return
 	if cat.is_on_floor() and visited<3 and cat.position.distance_to(STEPS[visited])<65:
 		rest = STEPS[visited]
@@ -177,11 +185,37 @@ func _stone(p: Vector2,i: int,lit: bool) -> void:
 		draw_line(p-Vector2(40,0),p+Vector2(40,0),LAMP,3,true)
 		_light(p,18+3*sin(elapsed*3))
 
+func _reef_rock(i: int) -> void:
+	var p: Vector2 = REEF_STEPS[i]
+	var width := 2*ROCK_HALF+28
+	# Submerge the foot of each rock at a common waterline.
+	var water_y := 426
+	var top: int = [136,122,108][i]
+	var bottom: int = [221,224,215][i]
+	var face := Rect2(p.x-width/2,p.y-14,width,water_y-p.y+14)
+	draw_set_transform(Vector2(p.x,water_y-4),0,Vector2(1,0.16))
+	draw_circle(Vector2.ZERO,57,Color("#173c4444"))
+	draw_set_transform(Vector2.ZERO)
+	var source := Rect2(i*320,top,320,bottom-top)
+	var fade := 14
+	var ratio := source.size.y/face.size.y
+	draw_texture_rect_region(textures.stones,Rect2(face.position,Vector2(width,face.size.y-fade)),
+		Rect2(source.position,Vector2(320,source.size.y-fade*ratio)))
+	for j in fade:
+		var line := Rect2(face.position.x,water_y-fade+j,width,1)
+		var row := Rect2(source.position.x,bottom-(fade-j)*ratio,320,ratio)
+		draw_texture_rect_region(textures.stones,line,row,Color(1,1,1,1.0-float(j)/fade))
+	for j in 5:
+		if (i==0 and j<2) or (i==2 and j>2): continue
+		var x := p.x-50+j*21
+		var y := water_y-5+sin(elapsed*2+i+j)*3
+		draw_line(Vector2(x,y),Vector2(x+16,y+1),Color("#d4f6e99c"),2,true)
+
 func _paint_bank() -> void:
 	if stage in REEF:
 		draw_texture_rect(textures.reef,Rect2(0,0,WIDTH,548),false)
 		if stage==S.FIND:
-			for i in 3: _stone(REEF_STEPS[i],i,false)
+			for i in 3: _reef_rock(i)
 			for i in 4:
 				if flags&(1<<i): continue
 				var p: Vector2 = SPRINGS[i]-Vector2(0,20)
