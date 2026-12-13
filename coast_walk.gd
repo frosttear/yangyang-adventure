@@ -182,7 +182,7 @@ func interact() -> void:
 		"和喝喝说话": _say("喝喝「我能跟上你！你走一步，我就走一步。」")
 		"查看绞盘": reached.emit(S.BRIDGE)
 		"出示寄存票": reached.emit(S.PIER)
-		"看看小船": _say("黑黑「票在你那儿吗？我在寄存处等你！」")
+		"看看小船": _say("黑黑「咱们捡到的票上，写的是这儿吧？」")
 		"帮奶奶分灯油": reached.emit(S.OIL)
 		"看灯": _say("奶奶「等你们回来，两盏灯会照着桥。」")
 		"和黑黑说话": _say("黑黑「我在岸边等你。岛上亮灯，我就朝你挥挥爪！」")
@@ -191,7 +191,7 @@ func interact() -> void:
 			if stage == S.TOWER:
 				reached.emit(S.LIGHT)
 			elif stage == S.FOCUS:
-				_say(objective if clocked else "水獭「灯座前的刻度磨平了。还好，桌上那小家伙记得。」")
+				_say(objective if clocked else "水獭「灯座上的刻度都磨没了。还好，这小家伙记得从前的位置。」")
 			else:
 				_say("水獭「快走吧，要赶上那一抹晚霞！」")
 		"走下旋梯":

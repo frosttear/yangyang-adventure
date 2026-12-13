@@ -1,4 +1,4 @@
-extends "res://story_book.gd"
+extends "res://water_story.gd"
 
 signal ending_shown
 signal next_level
@@ -26,7 +26,10 @@ func _enter(at: int,data := 0) -> void:
 	for child in buttons.get_children():
 		child.hide()
 		child.queue_free()
+	mechanism = -1
 	match at:
+		S.STACK: _open_lock(Lock.BOARDS,data,_lock_saved,_enter.bind(S.OPEN))
+		S.FLOW: _open_lock(Lock.CHANNEL,data,_lock_saved,_enter.bind(S.FORK))
 		S.INTRO: _button("去看小船",Rect2(829,416,250,64),_enter.bind(S.GATE),true)
 		S.REUNION: _button("回花园门口",Rect2(829,416,250,64),_enter.bind(S.LAUNCH),true)
 		S.PHOTO: _button("看看船舱",Rect2(1007,458,240,62),_enter.bind(S.END),true)
@@ -46,6 +49,9 @@ func _enter(at: int,data := 0) -> void:
 	_layout_journal(at!=S.END,walk)
 	_record(at,data)
 	queue_redraw()
+
+func _lock_saved(data: int) -> void:
+	_record(stage,data)
 
 func _reached(at: int) -> void:
 	if walk.stage==at:
@@ -68,12 +74,12 @@ func _fill_journal() -> void:
 	if walk and walk.conversation: goal += "\n\n"+walk.conversation
 	_record_tasks([
 		[[S.INTRO,S.GATE],"干涸的港口","仔仔的树皮船等了一整个冬天。"],
-		[[S.LEAF,S.COVER,S.OPEN],"被吸走的叶子","叶子被吸进了桥下。原来水都绕去了蓄水池。"],
+		[[S.LEAF,S.COVER,S.STACK,S.OPEN],"被吸走的叶子","叶子被吸进了桥下。原来水都绕去了蓄水池。"],
 		[[S.BOXES],"两只浮箱","枫叶在地面看闸，羊羊搭浮箱查支渠。"],
 		[[S.WEDGE,S.ECHO],"水帘另一边","枫叶听见了羊羊。"],
 		[[S.WHEEL,S.PASS],"三枚爪印","叶板在缺口搭起小桥。"],
 		[[S.HOME,S.REUNION],"回到阳光下","一下是听见了，第二下是催羊羊快点。"],
-		[[S.LAUNCH,S.CHASE,S.FORK],"追上小红旗","两条水路都通向玻璃房。"],
+		[[S.LAUNCH,S.CHASE,S.FLOW,S.FORK],"追上小红旗","两条水路都通向玻璃房。"],
 		[[S.DOCK,S.PHOTO,S.END],"小码头","三颗葵花籽留在了岸边。"]
 	],stage,goal,G.GUIDE[stage])
 
@@ -82,21 +88,24 @@ func _draw() -> void:
 		_label(loading,Vector2(0,270),1280,30,PAPER)
 		return
 	if walk: return
+	if mechanism>=0:
+		_draw_lock(art.textures.garden_gate if stage==S.STACK else art.textures.garden_fork)
+		return
 	if stage in [S.INTRO,S.REUNION]:
 		var intro := stage==S.INTRO
 		draw_texture_rect(art.textures["garden_gate" if intro else "garden_fork"],Rect2(-182,0,1644,548),false)
 		_panel(Rect2(164,52,952,447),Color("#fff1cff5"))
 		_label("第六关 · 积木花园" if intro else "回我两下",Vector2(180,127),920,40,TEAL)
 		var lines := [
-			"次年春天，水獭洗好了潮池的照片。羊羊带着照片回了镇。",
-			"花园门口，仔仔正往干沟里放一艘船。小红旗是旧围巾的余线织的。",
+			"几天后，水獭洗好了潮池的照片。羊羊带着照片回了镇。",
+			"花园门口，仔仔正往干沟里放小船。他用织围巾剩的毛线做了面小红旗。",
 			"仔仔「帮我看一眼，旗子歪不歪？」",
-			"枫叶「你打算让它从这儿走过去吗？」",
-			"仔仔「去年它漂到玻璃房时，我回头一看，你俩还在起点。」"
+			"羊羊「旗子挺直的。咦，沟里的水呢？」",
+			"仔仔「早上还有呀！枫叶去水闸那边看了，怎么还没回来？」"
 		] if intro else [
 			"格栅刚掀开，羊羊就看见了枫叶的鼻尖。",
-			"羊羊「我刚才只敲了一下。」",
-			"枫叶「我知道。第一下是说我听见了。」",
+			"羊羊「我才敲了一下，你怎么回了两下？」",
+			"枫叶「第一下是说，听见啦。」",
 			"羊羊「第二下呢？」",
 			"枫叶「催你快点，船要开了。」"]
 		for i in lines.size(): _label(lines[i],Vector2(180,193+45*i),920,24)
@@ -104,5 +113,5 @@ func _draw() -> void:
 		var end := stage==S.END
 		draw_texture_rect(art.textures["seed_closeup" if end else "garden_end"],Rect2(153,0,974,548),false)
 		_panel(Rect2(246,437,732,97),Color("#fff1cff0"))
-		_label("枫叶「今年种在哪儿？」" if end else "三张脸挤在水面上。小船撞了撞软木条，停了。",Vector2(246,473),732)
-		_label("仔仔「就这儿吧。明年远远地就能看见码头了。」" if end else "仔仔「小红旗下，咱们一人一颗。别再落下谁啦。」",Vector2(246,512),732,24,TEAL)
+		_label("枫叶「咱们把它们种在哪儿？」" if end else "小船轻轻碰上码头。水面上挤着三张笑脸。",Vector2(246,473),732)
+		_label("仔仔「就种在岸边吧。等花开了，老远就能看见码头！」" if end else "仔仔「这回都追上啦！旗子底下有葵花籽，一人一颗。」",Vector2(246,512),732,24,TEAL)

@@ -186,7 +186,7 @@ func _interact() -> void:
 		journal.update_task(SCARF_TASK, "把围巾还给仔仔")
 		scarf.hide()
 		cat.set_carrying_scarf(true)
-		_say(Speaker.YANGYANG, "捡到围巾啦。拿回去给仔仔吧。")
+		_say(Speaker.YANGYANG, "还好没沾上泥。仔仔一定等急了。")
 	elif _near_dog():
 		_talk_to_dog()
 
@@ -220,9 +220,9 @@ func _talk_to_dog() -> void:
 			journal.update_task(SCARF_TASK, "跳上雨棚，拨下仔仔的围巾")
 			dog.stop()
 			dog.play(&"point")
-			_say(Speaker.ZAIZAI, "一阵风把我的围巾吹到那边的雨棚上啦！")
+			_say(Speaker.ZAIZAI, "羊羊，你看雨棚上！刚才一阵风，我的围巾就飞上去了。")
 		ScarfState.FALLING, ScarfState.ON_STREET:
-			_say(Speaker.ZAIZAI, "下来啦！看看它落在哪块石板上了。")
+			_say(Speaker.ZAIZAI, "掉下来了！咦，落哪儿了？")
 		ScarfState.CARRIED:
 			scarf_state = ScarfState.RETURNED
 			journal.complete_task(SCARF_TASK, SCARF_COMPLETE)
@@ -230,12 +230,12 @@ func _talk_to_dog() -> void:
 			dog.play(&"receive")
 			chapter.begin()
 			save_checkpoint(ChapterSave.Checkpoint.PROLOGUE)
-			_say(Speaker.ZAIZAI, "找回来啦！谢谢你，羊羊。怎么还没响开张铃？从雨棚旁的窗户上去看看吧。")
+			_say(Speaker.ZAIZAI, "谢谢你，羊羊！咦，都这会儿了，开张铃怎么还没响？")
 		ScarfState.RETURNED:
 			if chapter.bell_rung:
-				_say(Speaker.ZAIZAI, "铃声传到街上啦。我的围巾这回也系紧了。")
+				_say(Speaker.ZAIZAI, "我在街口就听见啦！你瞧，围巾也系牢了。")
 			else:
-				_say(Speaker.ZAIZAI, "雨棚旁的窗户通往阁楼，枫叶也许知道怎么去屋顶。")
+				_say(Speaker.ZAIZAI, "刚才枫叶还在阁楼探头呢。瞧，就在雨棚旁边那扇窗。")
 
 
 func _build_dog_scarf() -> void:

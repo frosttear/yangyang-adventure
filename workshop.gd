@@ -78,8 +78,8 @@ func _enter(at: int, data := 0, room := -1, x := -1) -> void:
 		walk.controls.activated.connect(journal.set_strip_visible.bind(true))
 		walk.map_requested.connect(_notes)
 		if stage==S.CLUES and bits&7==7: walk.objective = "线索齐了。到道具间的长桌试演。"
-		if stage==S.RIDE: walk._say("小老鼠「我没玩过……我每次都听得很清楚。」")
-		if stage==S.WELCOME: walk._say("羊羊「这次，轮到我们给你开门啦。」")
+		if stage==S.RIDE: walk._say("羊羊「你也玩过？怎么连我们在哪儿都知道？」\n小老鼠「没玩过。我在墙那头，听得见你们笑。」")
+		if stage==S.WELCOME: walk._say("羊羊「这回换我们拉。快进来，还差你一个呢！」")
 	_refresh()
 	_save()
 
@@ -164,7 +164,7 @@ func _refresh() -> void:
 		ClearScreen.stamp(buttons,"第四关 cleared")
 		ending_shown.emit()
 		_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
-		ClearScreen.caption(buttons,"「明年，换我躲，你们来找。」",Vector2(401,480),26)
+		ClearScreen.caption(buttons,"小老鼠「明年换我躲，你们来找！」",Vector2(401,480),26)
 		_button("回到标题",Rect2(36,449,180,64),_title,true)
 		return
 	if stage in [S.FLASH,S.COMPARE,S.TRACE,S.CRANK]:
@@ -458,7 +458,7 @@ func _draw() -> void:
 			_label("门外的第五只爪",Vector2(45,113),750,48,PAPER)
 			for i in 3:
 				draw_texture_rect_region(art.textures.friends,Rect2(41+i*238,179,246,246),Rect2(i%2*627,i/2*627,627,627))
-			_text("初雪的夜里，羊羊刚寄出信，就被三个伙伴拉进了驿站隔壁的逃跑屋。门闩咔哒一响。\n\n喝喝「一、二、三、四……谁多按了一下？」\n兮兮「第五枚爪印怎么还在动？」",868,116,364)
+			_text("羊羊刚寄出信，兮兮就招呼大家去驿站隔壁玩逃跑屋。门在身后咔哒一声锁上了。\n\n喝喝「咱们四个，玻璃上怎么有五个爪印？」\n兮兮「最底下那个……刚才动了！」",868,116,364)
 		S.CAST:
 			_text("点两只纸偶交换位置，再点「试演」。",864,105,376,21)
 			_text(_clues(),864,173,376,19,TEAL)
@@ -486,7 +486,7 @@ func _draw() -> void:
 				draw_texture_rect_region(art.textures.friends,Rect2(286,199,248,248),Rect2(627,627,627,627))
 			else:
 				_item(5,Rect2(257,154,280,280))
-			_text("小老鼠独自在雪地里收绳子。\n\n「每年都是我在外面开门。你们出来了，我也该回家了。」\n\n玻璃最下面的爪印，和鼠偶的手一样大。" if outside else "四块踏板同时沉下，门开了。羊羊刚一抬脚，门就弹了回来。\n\n窗外的小老鼠赶紧拉紧了绳子。\n「快过来，我拉得住！」",868,123,360)
+			_text("小老鼠独自在雪地里收绳子。\n\n「每年我都在外头拉绳子。等大家跑出来，游戏就结束了。」\n\n羊羊把鼠偶的小手贴上玻璃，刚好盖住第五个爪印。" if outside else "四块踏板同时沉下，门开了。羊羊刚一抬脚，门就弹了回来。\n\n窗外的小老鼠赶紧拉紧了绳子。\n「快过来！我拉着呢！」",868,123,360)
 		S.ALIGN:
 			_panel(Rect2(40,45,758,452),Color("#ecd197"))
 			_item(8,Rect2(57,282,152,180))

@@ -27,7 +27,8 @@ static func load_checkpoint() -> Checkpoint:
 		var length := file.get_length()
 		if length<4 or length>46 or length%2: return Checkpoint.NONE
 		var stage := file.get_8()
-		if stage>Tide.Stage.END or (length>4 and stage not in Tide.WINDOWS): return Checkpoint.NONE
+		if stage==Tide.Stage.FIT and file.get_8()>=24: return Checkpoint.NONE
+		if stage>Tide.Stage.TRAIL or (length>4 and stage not in Tide.WINDOWS): return Checkpoint.NONE
 		return Checkpoint.TIDE
 	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP]:
 		var last: int = preload("res://windmill_puzzles.gd").Stage.GROUP if checkpoint == Checkpoint.WINDMILL else preload("res://snow_puzzles.gd").Stage.END

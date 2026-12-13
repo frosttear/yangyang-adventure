@@ -28,7 +28,11 @@ func _animal(key: String,x: float,y: float,still := false) -> void:
 	if key=="maple_run":
 		top = 53
 		foot = 201
-	if key=="maple_tap": foot = 243
+	if key=="maple_tap":
+		foot = 243
+		# Two deliberate taps, then listen with the paw down.
+		var beat := fmod(elapsed-tap_start,3.8)
+		frame = [0,1,2,3,4,5,1,0][mini(int(beat/0.21),7)] if elapsed>=tap_start else 0
 	var src := Rect2(256*frame+6,top,244,foot-top+3)
 	var scale_factor := 0.46 if key!="maple_tap" else 0.38
 	draw_texture_rect_region(textures[key],Rect2(Vector2(x-122*scale_factor,y-(foot-top)*scale_factor),src.size*scale_factor),src)
@@ -67,7 +71,7 @@ func _garden() -> void:
 		else:
 			var dx := nudge*17
 			_animal("zaizai_hold" if nudge==0 else "zaizai_run",648+dx,437)
-			_item("maple_idle",Vector2(978,367),110)
+			if stage==S.LAUNCH: _item("maple_idle",Vector2(978,367),110)
 			_boat(Vector2(700+dx,458))
 	elif room=="garden_dock":
 		var x := minf(1020,92+travel*186)

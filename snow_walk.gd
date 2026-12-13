@@ -71,11 +71,11 @@ func interact() -> void:
 	if action.is_empty(): return
 	if action == "和兔子说话":
 		var words := {
-			S.SIGNPOST:"我第一天送信时，走了三遍才认得这条路。",
+			S.SIGNPOST:"头一回送信，我在这儿兜了三个圈呢。",
 			S.POND:"冰太滑，脚站不住。咱们就在岸上推吧。",
 			S.DOOR:"这纸好眼熟。我去年也买过一叠，练写地址用的。",
 			S.SHELF:"小时候我总踩着这些包裹，偷偷去够最上面一格。",
-			S.DESK:"压印机要站在桌上才够得着。小心别夹了尾巴！",
+			S.DESK:"这台老机器一转起来，整张桌子都跟着抖。可得当心尾巴！",
 			S.MAILBOX:"等到明年下雪，我一定亲手把信送给你。"}
 		_say(words[stage])
 	elif stage == S.SHELF:

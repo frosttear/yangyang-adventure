@@ -5,8 +5,9 @@ const S := T.Stage
 const REEF := [S.FIND,S.TRACK,S.RETURN,S.SHORE]
 const POOL := [S.POOL,S.BACK,S.ALIGN,S.CROSS]
 const BANK_Y := 374
-const ROCK_HALF := 54
-const REEF_STEPS := [Vector2(660,BANK_Y),Vector2(840,349),Vector2(1020,BANK_Y)]
+const ROCK_HALF := 40
+const BANK_EDGE := 650
+const REEF_STEPS := [Vector2(752,BANK_Y),Vector2(882,349),Vector2(1016,BANK_Y)]
 const SPRINGS := [Vector2(430,BANK_Y),REEF_STEPS[0],REEF_STEPS[1],Vector2(1240,BANK_Y)]
 const STEPS := [Vector2(570,365),Vector2(716,331),Vector2(862,353)]
 const CLICK := preload("res://assets/audio/lantern-click.wav")
@@ -19,31 +20,42 @@ var next_knock := 0.6
 var knock: Sprite2D
 var rest := Vector2.ZERO
 
+func _gap_start(i: int) -> Vector2:
+	return Vector2(BANK_EDGE,BANK_Y) if i==0 else REEF_STEPS[i-1]+Vector2.RIGHT*ROCK_HALF
+
 func _build() -> void:
 	map_label = ""
 	heading = T.TITLES[T.chapter(stage)]
 	objective = T.GOALS[stage]
 	if stage in REEF:
-		if stage==S.FIND:
-			# The two outer rocks are continuous extensions of their shores.
-			var left := int(REEF_STEPS[0].x)+ROCK_HALF
-			var right := int(REEF_STEPS[2].x)-ROCK_HALF
-			_solid(0,BANK_Y,left,180)
-			_solid(right,BANK_Y,WIDTH-right,180)
-			_solid(int(REEF_STEPS[1].x)-ROCK_HALF,int(REEF_STEPS[1].y),2*ROCK_HALF,180)
-		else:
-			_solid(0,BANK_Y,WIDTH,180)
+		_solid(0,BANK_Y,BANK_EDGE,180)
+		var right := int(REEF_STEPS[2].x)-ROCK_HALF
+		_solid(right,BANK_Y,WIDTH-right,180)
+		for i in 2:
+			_solid(int(REEF_STEPS[i].x)-ROCK_HALF,int(REEF_STEPS[i].y),2*ROCK_HALF,180)
+		if stage!=S.FIND:
+			# At low tide the shoulders emerge. The three summits never move.
+			cat.floor_snap_length = 8
+			for i in 3:
+				var a := _gap_start(i)
+				var b: Vector2 = REEF_STEPS[i]-Vector2.RIGHT*ROCK_HALF
+				var rock := StaticBody2D.new()
+				rock.collision_layer = 128
+				var slope := CollisionPolygon2D.new()
+				slope.polygon = PackedVector2Array([a,b,b+Vector2.DOWN*90,a+Vector2.DOWN*90])
+				rock.add_child(slope)
+				world.add_child(rock)
 		if stage==S.TRACK: _say("潮水退了。脚印一路穿过浅滩，去往右边的潮池。")
 		spawn = Vector2(1420 if stage==S.RETURN else 226,374)
 		if stage==S.FIND: update_springs()
-		if stage==S.RETURN: _say("妹妹「他们怕黑。来时的灯，能不能也留着？」")
+		if stage==S.RETURN: _say("羊羊「要是前后两排灯能一起亮，最小的那只也敢走了吧？」")
 	elif stage in POOL:
 		_solid(0,390,510,160)
 		_solid(950,287,350,260)
 		_solid(1240,0,34,548)
 		spawn = Vector2(390 if stage in [S.BACK,S.CROSS] else 125,390)
 		if stage in [S.ALIGN,S.CROSS]: _otter(215,378)
-		if stage==S.BACK: _say("妹妹「上次起雾，哥哥也在水里陪了我一夜。」\n羊羊「你陪他们。我去告诉哥哥，你听见他了。」")
+		if stage==S.BACK: _say("妹妹「上回起雾，哥哥陪了我一整夜。这回我也想留下。」\n羊羊「好。我去给你哥哥报个平安。」")
 		if stage==S.CROSS:
 			for p in STEPS: _solid(int(p.x)-56,int(p.y),112,16,true)
 			_say("妹妹「看，水下有石头！可他们不敢先走。」")
@@ -65,9 +77,9 @@ func _build() -> void:
 			_say("水獭「听，那边又响了两声。」")
 		if stage==S.OUT: _say("哥哥「只亮了最近一盏。妹妹还在雾那边。」\n水獭「昨晚浪打进窗，把转灯的铜簧都卷到礁滩上了。」")
 		if stage==S.INSTALL: _say("水獭「四枚铜簧，每拨一次就松掉一枚。」\n羊羊「可从浮标到潮池，我数到了五盏灯……」")
-		if stage==S.FOLLOW: _say("哥哥「右边少了个尖，是妹妹上回磕掉的。」\n羊羊「这串脚印旁边，怎么还有几排小的？」")
-		if stage==S.TURN: _say("哥哥「妹妹小时候也怕黑。前头一亮，后头就灭。」\n水獭「我接通了两岸的灯。现在它们共用一张谱。」")
-		if stage==S.TAKE: _say("水獭「修灯人怕涨潮找不到路，把落脚的地方刻在玻璃上。」\n羊羊「奇怪，这串脚印跟水里的刚好反着。」")
+		if stage==S.FOLLOW: _say("哥哥「是妹妹的脚印！她右边那只脚磕掉了一个尖。」\n羊羊「这串脚印旁边，怎么还有几排小的？」")
+		if stage==S.TURN: _say("羊羊「她听见了！她在潮池陪三只怕黑的小蟹。」\n哥哥「那咱们给他们留两排灯。水獭叔叔把灯接好了！」")
+		if stage==S.TAKE: _say("水獭「以前修灯的人怕涨潮迷路，就把脚印刻在玻璃上。」\n羊羊「这串脚印……我好像在潮池见过。」")
 	cat.position = spawn
 	cat.sprite.flip_h = stage in [S.RETURN,S.BACK,S.INSTALL,S.TURN]
 	rest = spawn
@@ -145,10 +157,13 @@ func _process(delta: float) -> void:
 		cat.velocity = Vector2.ZERO
 		_say("哗啦！脚下踩了个空。")
 	if cat.is_on_floor() and stage==S.FIND:
-		if cat.position.x<REEF_STEPS[0].x or cat.position.x>REEF_STEPS[2].x:
+		if cat.position.x<=BANK_EDGE:
+			rest = Vector2(minf(cat.position.x,BANK_EDGE-44),BANK_Y)
+		elif cat.position.x>=REEF_STEPS[2].x:
 			rest = cat.position
-		elif cat.position.y>BANK_Y-1:
-			rest = REEF_STEPS[0] if cat.position.x<REEF_STEPS[1].x else REEF_STEPS[2]
+		else:
+			for peak in REEF_STEPS:
+				if absf(cat.position.x-peak.x)<ROCK_HALF+6: rest = peak
 	if stage!=S.CROSS: return
 	if cat.is_on_floor() and visited<3 and cat.position.distance_to(STEPS[visited])<65:
 		rest = STEPS[visited]
@@ -188,14 +203,14 @@ func _stone(p: Vector2,i: int,lit: bool) -> void:
 
 func _reef_rock(i: int) -> void:
 	var p: Vector2 = REEF_STEPS[i]
-	var width := 2*ROCK_HALF+28
+	var width := 2*ROCK_HALF+10
 	# Submerge the foot of each rock at a common waterline.
 	var water_y := 426
 	var top: int = [136,122,108][i]
 	var bottom: int = [221,224,215][i]
 	var face := Rect2(p.x-width/2,p.y-14,width,water_y-p.y+14)
 	draw_set_transform(Vector2(p.x,water_y-4),0,Vector2(1,0.16))
-	draw_circle(Vector2.ZERO,57,Color("#173c4444"))
+	draw_circle(Vector2.ZERO,width*0.46,Color("#173c4444"))
 	draw_set_transform(Vector2.ZERO)
 	var source := Rect2(i*320,top,320,bottom-top)
 	var fade := 14
@@ -207,41 +222,59 @@ func _reef_rock(i: int) -> void:
 		var row := Rect2(source.position.x,bottom-(fade-j)*ratio,320,ratio)
 		draw_texture_rect_region(textures.stones,line,row,Color(1,1,1,1.0-float(j)/fade))
 	for j in 5:
-		if (i==0 and j<2) or (i==2 and j>2): continue
-		var x := p.x-50+j*21
+		if i==2 and j>2: continue
+		var x := p.x-42+j*17
 		var y := water_y-5+sin(elapsed*2+i+j)*3
 		draw_line(Vector2(x,y),Vector2(x+16,y+1),Color("#d4f6e99c"),2,true)
+
+# Positions mark the waterline, from the cove to the outer channel.
+const MOORINGS := [Vector2(795,298),Vector2(885,263),Vector2(966,239),Vector2(1058,234),Vector2(1164,213)]
+
+func _buoy(i: int) -> void:
+	var p: Vector2 = MOORINGS[i]+Vector2(0,sin(elapsed*1.7+i)*1.6)
+	var w := 45.0-i*5.5
+	draw_set_transform(p,0,Vector2(1,0.19))
+	draw_circle(Vector2.ZERO,w*0.59,Color("#1e46498a"))
+	draw_arc(Vector2.ZERO,w*0.74,0.1,3.1,24,Color("#c9f7e4b0"),2,true)
+	draw_set_transform(Vector2.ZERO)
+	for j in 4:
+		var y := p.y+(j+1)*w*0.1
+		var d := w*(0.32-0.05*j+sin(elapsed*3+j)*0.06)
+		draw_line(Vector2(p.x-d,y),Vector2(p.x+d,y),Color("#ffedafac"),1.7,true)
+	var tex: Texture2D = textures.buoy
+	var h := w*tex.get_height()/tex.get_width()
+	draw_texture_rect_region(tex,Rect2(p.x-w/2,p.y-h*0.84,w,h*0.84),Rect2(Vector2.ZERO,tex.get_size()*Vector2(1,0.84)))
+	draw_line(p-Vector2(w*0.31,0),p+Vector2(w*0.31,0),Color("#e5fcf0ba"),1.6,true)
+	_light(p-Vector2(0,h*0.50),w*0.48)
 
 func _paint_bank() -> void:
 	if stage in REEF:
 		draw_texture_rect(textures.reef,Rect2(0,0,WIDTH,548),false)
+		for i in (1 if stage==S.FIND else 5): _buoy(i)
+		if stage!=S.FIND:
+			for i in 3:
+				var a := _gap_start(i)
+				var b: Vector2 = REEF_STEPS[i]-Vector2.RIGHT*ROCK_HALF
+				draw_set_transform((a+b)*0.5,a.angle_to_point(b))
+				draw_texture_rect_region(textures.stones,Rect2(-66,-9,132,58),Rect2(0,136,320,85))
+				draw_set_transform(Vector2.ZERO)
+		for i in 3: _reef_rock(i)
 		if stage==S.FIND:
-			for i in 3: _reef_rock(i)
 			for i in 4:
 				if flags&(1<<i): continue
 				var p: Vector2 = SPRINGS[i]-Vector2(0,20)
 				_light(p,28+5*sin(elapsed*3))
 				_piece("spring",p,78)
 		else:
-			for i in 5: _stone(Vector2(630+i*104,374),i%3,false)
-			for x in [420,650,885,1120,1360]:
-				var strip := Rect2(x-100,355,200,32)
+			for x in [420,635,882,1080,1320]:
+				var strip := Rect2(x-80,330 if x==882 else 355,160,32)
 				var prints := Rect2(44,50,320,82)
 				draw_texture_rect_region(textures.tracks,strip,prints,Color("#371e15"))
 				strip.position.y -= 2
 				draw_texture_rect_region(textures.tracks,strip,prints,Color(3.6,2.9,1.8,1))
 			if stage==S.TRACK:
 				var bx := clampf(cat.position.x+155,340,1510)
-				_piece("brother",Vector2(bx,348),82,6,int(elapsed*7)%6 if absf(cat.velocity.x)>1 else 0)
-		var count := 1 if stage==S.FIND else 5
-		for i in count:
-			var buoy := Vector2(820+(i-count/2)*148,227+sin(elapsed*2+i)*4)
-			for j in 4:
-				var y := buoy.y+36+6*j
-				var d := 13-j*2+sin(elapsed*3+j)*4
-				draw_line(Vector2(buoy.x-d,y),Vector2(buoy.x+d,y),Color("#ffedaf9c"),2,true)
-			_piece("buoy",buoy,67)
-			_light(buoy-Vector2(0,15),33)
+				_piece("brother",Vector2(bx,348-25*clampf((94-absf(bx-882))/54,0,1)),82,6,int(elapsed*7)%6 if absf(cat.velocity.x)>1 else 0)
 	elif stage in POOL:
 		_paint_pool()
 	else:

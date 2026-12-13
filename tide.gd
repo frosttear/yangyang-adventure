@@ -1,4 +1,4 @@
-extends "res://story_book.gd"
+extends "res://water_story.gd"
 
 signal ending_shown
 signal next_level
@@ -41,6 +41,7 @@ func _enter(at: int,data := 0) -> void:
 	for child in buttons.get_children():
 		buttons.remove_child(child)
 		child.queue_free()
+	mechanism = -1
 	stage = at
 	bits = data & 15 if stage==S.FIND else data
 	if stage not in T.WINDOWS: moves.clear()
@@ -56,6 +57,10 @@ func _enter(at: int,data := 0) -> void:
 		board.settled.connect(_board_saved)
 		board.finished.connect(_leave_board)
 		_board_saved()
+	elif stage==S.FIT:
+		_open_lock(Lock.SPRINGS,data,_lock_saved,_enter.bind(S.SECOND))
+	elif stage==S.TRAIL:
+		_open_lock(Lock.PRINTS,data,_lock_saved,_enter.bind(S.POOL))
 	elif stage==S.INTRO:
 		_button("走下旋梯",Rect2(804,395,254,64),_enter.bind(S.KNOCK),true)
 	elif stage==S.CLEAN:
@@ -80,8 +85,14 @@ func _enter(at: int,data := 0) -> void:
 	else: _save()
 	queue_redraw()
 
+func _lock_saved(data: int) -> void:
+	bits = data
+	_save()
+
 func _reached(next: int) -> void:
-	if next==stage:
+	if stage==S.INSTALL: _enter(S.FIT)
+	elif stage==S.TRACK: _enter(S.TRAIL)
+	elif next==stage:
 		bits = walk.flags
 		_save()
 	elif stage==S.POOL:
@@ -153,8 +164,9 @@ func _fill_journal() -> void:
 		[[S.INTRO,S.KNOCK,S.CLEAN],"窗外的访客","小螃蟹在找捡贝壳的妹妹。"],
 		[[S.FIRST],"雾里的浮标","心、菱、日照亮了礁滩。"],
 		[[S.OUT,S.FIND,S.INSTALL],"散落的铜簧","找齐四枚铜簧，装回窗框。"],
+		[[S.FIT],"铜簧的刻度","四枚铜簧都扣进了灯座。"],
 		[[S.SECOND],"一拨两响","日、心、月、菱、花照出足迹。"],
-		[[S.FOLLOW,S.TRACK,S.POOL],"横着走的脚印","妹妹守着三只怕黑的小蟹。"],
+		[[S.FOLLOW,S.TRACK,S.TRAIL,S.POOL],"横着走的脚印","妹妹守着三只怕黑的小蟹。"],
 		[[S.BACK,S.RETURN,S.TURN,S.THIRD],"留给回程的光","花、月、心、星、心、花、菱照亮两岸。"],
 		[[S.TAKE,S.CARRY,S.SHORE,S.ALIGN],"反过来的刻片","水面反光标出了能落脚的石阶。"],
 		[[S.CROSS],"走过的路","小蟹们平安过了潮池。"]
@@ -191,6 +203,9 @@ func _draw() -> void:
 		_label(loading,Vector2(0,260),1280,32,PAPER)
 		return
 	if board or (walk and walk.visible): return
+	if mechanism>=0:
+		_draw_lock(art.textures.tower if stage==S.FIT else art.textures.reef)
+		return
 	match stage:
 		S.INTRO:
 			_backdrop("tower")
@@ -198,8 +213,8 @@ func _draw() -> void:
 			_label("第五关　潮汐窗",Vector2(170,151),940,38,TEAL)
 			_label("开春了。羊羊回到渡口，海雾正漫过灯塔脚下的礁滩。",Vector2(170,224),940,26)
 			_label("水獭把灯转了一圈，又一圈。海上的船都回来了。",Vector2(170,273),940,26)
-			_label("「可我这盏灯照得见船，照不见自己的脚底。」",Vector2(170,322),940,26)
-			_label("笃，笃。旋梯下又响了两声。",Vector2(204,435),550,24,TEAL)
+			_label("水獭「船都找着家了。可你瞧，塔底下还黑着呢。」",Vector2(170,322),940,26)
+			_label("笃，笃。旋梯下传来两声轻响。",Vector2(204,435),550,24,TEAL)
 		S.CLEAN:
 			_backdrop("tower")
 			draw_texture_rect_region(art.textures.tower,GLASS,Rect2(1082,200,306,230))
@@ -214,9 +229,9 @@ func _draw() -> void:
 				draw_texture_rect_region(art.textures.frost,patch,Rect2(Vector2(62,62)+pos*1.48,Vector2(134,201)*1.48))
 			_panel(Rect2(616,94,610,390),PAPER)
 			_label("雾里的浮标",Vector2(616,160),610,33,TEAL)
-			_label("哥哥「退潮时，妹妹沿着灯去捡贝壳。」",Vector2(616,226),610)
-			_label("「雾一来，灯就灭了。我敲两下，她没回。」",Vector2(616,269),610)
-			_label("水獭「这扇低窗管着礁滩的灯。旧谱还在。」",Vector2(616,338),610,23)
+			_label("哥哥「妹妹趁退潮，沿着灯去捡贝壳了。」",Vector2(616,226),610)
+			_label("「平时我敲两下，她也回两下。今天一直没回。」",Vector2(616,269),610)
+			_label("水獭「礁滩的灯都连着这扇窗。还好，灯谱还在。」",Vector2(616,338),610,23)
 			if bits!=63: _label("滑动或轻点玻璃，擦去盐霜",Vector2(616,429),610,25,TEAL)
 		S.POOL:
 			_backdrop("pool")
@@ -224,15 +239,15 @@ func _draw() -> void:
 			draw_texture_rect_region(art.textures.siblings,Rect2(132,129,280,280),Rect2(256,0,256,256))
 			draw_texture_rect(art.textures.babies,Rect2(147,348,270,90),false)
 			_label("留给回程的光",Vector2(420,153),720,32,TEAL)
-			_label("「听见哥哥敲了。可我一走，身后就哭了。」",Vector2(420,218),720,25)
-			_label("妹妹松开钳子，三只小蟹从空贝壳里探出了头。",Vector2(420,262),720,23)
-			_label("「刚才我试着领他们往前走，可一盏灯挪到前面，",Vector2(420,323),720)
-			_label("落在最后的那只就看不见家了。」",Vector2(420,363),720)
+			_label("妹妹「我听见哥哥敲了。可我刚要走，身后就有哭声。」",Vector2(420,218),720,25)
+			_label("她轻轻松开钳子，三只小蟹从贝壳里探出头来。",Vector2(420,262),720,23)
+			_label("「我想带他们回家。可前面的灯一亮，后面就黑了。",Vector2(420,323),720)
+			_label("最小的那只一害怕，就又缩回去了。」",Vector2(420,363),720)
 		S.ALIGN: _draw_alignment()
 		S.END:
 			draw_texture_rect(art.textures.tide_end,Rect2(153,0,974,548),false)
 			_panel(Rect2(254,469,773,58),Color("#352617e0"))
-			_label("水獭说，这次大家都在照片里。数一数脚印就知道了。",Vector2(254,507),773,24,PAPER)
+			_label("妹妹敲了两下。哥哥也回了两下。水獭按下快门。",Vector2(254,507),773,24,PAPER)
 
 func _draw_alignment() -> void:
 	_backdrop("pool")
