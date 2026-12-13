@@ -3,10 +3,19 @@ extends "res://snow.gd"
 const Generator := preload("res://arcade_puzzles.gd")
 const K := Generator.Kind
 # Each demo is a standalone 1280x548 Control that emits finished to return.
+const Tide := preload("res://tide_demo.gd")
 const DEMOS := [{
 	"title":"潮汐窗 · 三消",
 	"description":"交换相邻窗片，让三枚相同图案连成一线。按顺序点亮潮标，连消也要算进去。",
-	"scene":preload("res://tide_demo.gd")
+	"scene":Tide
+},{
+	"title":"镜像窗 · 三消",
+	"description":"中线两侧同步交换。选一枚窗片，看对面的金框。试着用一次拨动，让另一侧的图案也连起来。",
+	"scene":Tide, "mode":Tide.Mode.MIRROR
+},{
+	"title":"涨落潮 · 三消",
+	"description":"涨潮时窗片上浮，退潮时向下落。每消一波就换向，连消也会换向。留意下一波的箭头。",
+	"scene":Tide, "mode":Tide.Mode.TIDAL
 }]
 var testing := false
 var demo_index := 0
@@ -70,7 +79,9 @@ func _select_demo(i: int) -> void:
 	_refresh()
 
 func _launch_demo() -> void:
-	demo = DEMOS[demo_index].scene.new()
+	var entry: Dictionary = DEMOS[demo_index]
+	demo = entry.scene.new()
+	if entry.has("mode"): demo.set("mode",entry.mode)
 	buttons.hide()
 	demo.connect("finished",_close_demo,CONNECT_ONE_SHOT)
 	add_child(demo)
