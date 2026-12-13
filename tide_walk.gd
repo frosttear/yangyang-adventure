@@ -43,10 +43,10 @@ func _build() -> void:
 		_solid(1240,0,34,548)
 		spawn = Vector2(390 if stage in [S.BACK,S.CROSS] else 125,390)
 		if stage in [S.ALIGN,S.CROSS]: _otter(215,378)
-		if stage==S.BACK: _say("妹妹「我不怕黑，可他们还小，我得陪着他们。」")
+		if stage==S.BACK: _say("妹妹「上次起雾，哥哥也在水里陪了我一夜。」\n羊羊「你陪他们。我去告诉哥哥，你听见他了。」")
 		if stage==S.CROSS:
 			for p in STEPS: _solid(int(p.x)-56,int(p.y),112,16,true)
-			_say("水面有三处反光。沿着它们跳过去！")
+			_say("妹妹「看，水下有石头！可他们不敢先走。」")
 		else:
 			_solid(504,0,24,548)
 	else:
@@ -63,10 +63,11 @@ func _build() -> void:
 			knock.scale = Vector2.ONE*0.52
 			world.add_child(knock)
 			_say("水獭「听，那边又响了两声。」")
-		if stage==S.OUT: _say("哥哥「浮标亮了！窗上的铜簧掉在礁滩了。」")
-		if stage==S.FOLLOW: _say("哥哥「看！那串横着走的脚印，是妹妹的！」")
-		if stage==S.TURN: _say("水獭「我把两排灯接起来了。这回，试试让它们一起亮。」")
-		if stage==S.TAKE: _say("叮！最后一片玻璃上，刻着一串倒着走的脚印。")
+		if stage==S.OUT: _say("哥哥「只亮了最近一盏。妹妹还在雾那边。」\n水獭「昨晚浪打进窗，把转灯的铜簧都卷到礁滩上了。」")
+		if stage==S.INSTALL: _say("水獭「四枚铜簧，每拨一次就松掉一枚。」\n羊羊「可从浮标到潮池，我数到了五盏灯……」")
+		if stage==S.FOLLOW: _say("哥哥「右边少了个尖，是妹妹上回磕掉的。」\n羊羊「这串脚印旁边，怎么还有几排小的？」")
+		if stage==S.TURN: _say("哥哥「妹妹小时候也怕黑。前头一亮，后头就灭。」\n水獭「我接通了两岸的灯。现在它们共用一张谱。」")
+		if stage==S.TAKE: _say("水獭「修灯人怕涨潮找不到路，把落脚的地方刻在玻璃上。」\n羊羊「奇怪，这串脚印跟水里的刚好反着。」")
 	cat.position = spawn
 	cat.sprite.flip_h = stage in [S.RETURN,S.BACK,S.INSTALL,S.TURN]
 	rest = spawn
@@ -85,7 +86,7 @@ func _otter(x: float,y: float) -> void:
 	world.add_child(otter)
 
 func update_springs() -> void:
-	objective = "带着四枚铜簧从左侧回灯塔" if flags==15 else "在礁滩找回铜簧  %d / 4" % _count()
+	objective = "四枚铜簧都找齐了" if flags==15 else "在礁滩找回铜簧  %d / 4" % _count()
 
 func _count() -> int:
 	var n := 0
@@ -127,7 +128,7 @@ func interact() -> void:
 		flags |= 1<<_near_spring()
 		update_springs()
 		audio.play()
-		_say("四枚都找到了！带回左边的灯塔。" if flags==15 else "铜簧在猫爪下弹了两下。  %d / 4" % _count())
+		_say("四枚凑齐，正好填满窗框上的缺口。" if flags==15 else "铜簧在猫爪下弹了两下。  %d / 4" % _count())
 		reached.emit(stage)
 		return
 	reached.emit(stage+1)
@@ -142,7 +143,7 @@ func _process(delta: float) -> void:
 	if cat.position.y>526:
 		cat.position = rest
 		cat.velocity = Vector2.ZERO
-		_say("水有点凉。靠近边缘，再跳到下一块石阶。")
+		_say("哗啦！脚下踩了个空。")
 	if cat.is_on_floor() and stage==S.FIND:
 		if cat.position.x<REEF_STEPS[0].x or cat.position.x>REEF_STEPS[2].x:
 			rest = cat.position
@@ -156,16 +157,16 @@ func _process(delta: float) -> void:
 		audio.play()
 	pressed = cat.is_on_floor() and absf(cat.position.x-1060)<51 and visited==3
 	if cat.position.x>949 and visited<3:
-		_say("有反光的石阶还没踩全，回去看看。")
+		_say("还有石阶没亮，小蟹们停下来了。")
 	if pressed:
-		objective = "稳稳压住铜簧，等小蟹们通过"
+		objective = "石板放平了，小蟹们正往这边来"
 		crossing += delta
 		if crossing>=5.2:
 			set_process(false)
 			reached.emit(S.END)
 	elif crossing>0:
 		crossing = maxf(0,crossing-delta*1.5)
-		objective = "石板翘起来了！站回铜簧上"
+		objective = "爪子一松，石板又翘了起来"
 
 func _piece(key: String, pos: Vector2, width: float, cols := 1, frame := 0) -> void:
 	var tex: Texture2D = textures[key]

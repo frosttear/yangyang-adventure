@@ -18,6 +18,7 @@ class Task:
 
 
 var tasks: Dictionary[StringName, Task] = {}
+var optional_clues := false
 var replaying := false
 var strip_visible := false
 var confirm := HBoxContainer.new()
@@ -90,6 +91,15 @@ func _action(caption: String, action: Callable) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(action)
 	return button
+
+
+func _next_clue(button: Button, clue: Label, parts: PackedStringArray) -> void:
+	var tier := int(button.get_meta("tier",0))
+	if tier >= parts.size(): return
+	clue.text = "线索 · " + parts[tier]
+	button.set_meta("tier",tier+1)
+	button.text = "再想深一点"
+	button.visible = tier+1 < parts.size()
 
 
 func _confirm_exit(enabled: bool) -> void:
@@ -171,7 +181,13 @@ func _refresh_if_open() -> void:
 		text.add_child(_label(task.title, 26, INK))
 		text.add_child(_label(task.progress, 22, MUTED_INK))
 		if not task.completed and task.guide:
-			text.add_child(_label("线索 · " + task.guide, 21, Color("#225b59")))
+			var clue := _label("线索 · " + task.guide, 21, Color("#225b59"))
+			if optional_clues:
+				clue.hide()
+				var show_clue := _action("需要一点提示",clue.show)
+				show_clue.pressed.connect(_next_clue.bind(show_clue,clue,task.guide.split("|",false)))
+				text.add_child(show_clue)
+			text.add_child(clue)
 	if active_list.get_child_count() == 0:
 		active_list.add_child(_label("暂无进行中的任务", 18, MUTED_INK))
 	if completed_list.get_child_count() == 0:

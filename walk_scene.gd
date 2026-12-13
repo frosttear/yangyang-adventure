@@ -22,6 +22,7 @@ var objective := ""
 var heading := ""
 var world_width := WIDTH
 var speech := ""
+var conversation := ""
 var countdown := 0.0
 var elapsed := 0.0
 var map_label := "水路图"
@@ -178,6 +179,9 @@ func _update_view() -> void:
 func _say(line: String) -> void:
 	speech = line
 	countdown = 4.0
+	if "\n" in line:
+		conversation = line
+		countdown = 7.5
 
 func _draw() -> void:
 	draw_set_transform(world.position)
@@ -187,10 +191,14 @@ func _draw() -> void:
 	style.bg_color = Color("#fff1d9f5")
 	style.set_corner_radius_all(14)
 	var line: String = speech if countdown > 0 else objective
-	var w := maxf(390,FONT.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+40)
-	draw_style_box(style,Rect2(18,14,w,80))
+	var rows := line.split("\n")
+	var w := maxf(390,FONT.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+40)
+	for row in rows: w = maxf(w,FONT.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+40)
+	draw_style_box(style,Rect2(18,14,w,80+31*(rows.size()-1)))
+	interact_button.position.y = 98+31*(rows.size()-1)
 	draw_string(FONT,Vector2(36,45),heading,HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#265450"))
-	draw_string(FONT,Vector2(36,78),line,HORIZONTAL_ALIGNMENT_LEFT,-1,23,INK)
+	for i in rows.size():
+		draw_string(FONT,Vector2(36,78+31*i),rows[i],HORIZONTAL_ALIGNMENT_LEFT,-1,23,INK)
 	if not controls.visible:
 		draw_style_box(style,Rect2(18,499,508,41))
 		draw_string(FONT,Vector2(31,527),"A / D 移动    Shift 跑    空格 跳    E 互动    J 日志",HORIZONTAL_ALIGNMENT_LEFT,-1,20,INK)

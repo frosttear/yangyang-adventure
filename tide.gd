@@ -20,6 +20,7 @@ var shift := 0
 var wiping := false
 
 func _init() -> void:
+	journal.optional_clues = true
 	level_name = "第五关"
 
 func _resume(detail: Vector2i) -> void:
@@ -120,7 +121,7 @@ func _align() -> void:
 		_play(LATCH)
 		_enter(S.CROSS)
 	else:
-		feedback = "最宽的间隔在另一边。" if not flipped else "间距对了，反光还没穿过刻痕。"
+		feedback = "两头的刻痕都偏了。" if not flipped else "刻痕和反光还差一点。"
 		_play(CLICK)
 		queue_redraw()
 
@@ -141,7 +142,9 @@ func _leave_board() -> void:
 func _fill_journal() -> void:
 	if walk: walk.controls.reset_input()
 	var goal: String = T.GOALS[stage]
-	if walk: goal = walk.objective
+	if walk:
+		goal = walk.objective
+		if walk.conversation: goal += "\n\n"+walk.conversation
 	if board:
 		var sequence := ""
 		for digit in board.order: sequence += "日菱月花星心"[int(digit)]
@@ -211,9 +214,9 @@ func _draw() -> void:
 				draw_texture_rect_region(art.textures.frost,patch,Rect2(Vector2(62,62)+pos*1.48,Vector2(134,201)*1.48))
 			_panel(Rect2(616,94,610,390),PAPER)
 			_label("雾里的浮标",Vector2(616,160),610,33,TEAL)
-			_label("「退潮时，妹妹跟着亮点去捡贝壳了。」",Vector2(616,226),610)
-			_label("「现在……亮点全没了。」",Vector2(616,269),610)
-			_label("水獭翻开旧笔记，第一页画着心、菱和太阳。",Vector2(616,338),610,23)
+			_label("哥哥「退潮时，妹妹沿着灯去捡贝壳。」",Vector2(616,226),610)
+			_label("「雾一来，灯就灭了。我敲两下，她没回。」",Vector2(616,269),610)
+			_label("水獭「这扇低窗管着礁滩的灯。旧谱还在。」",Vector2(616,338),610,23)
 			if bits!=63: _label("滑动或轻点玻璃，擦去盐霜",Vector2(616,429),610,25,TEAL)
 		S.POOL:
 			_backdrop("pool")
@@ -221,8 +224,8 @@ func _draw() -> void:
 			draw_texture_rect_region(art.textures.siblings,Rect2(132,129,280,280),Rect2(256,0,256,256))
 			draw_texture_rect(art.textures.babies,Rect2(147,348,270,90),false)
 			_label("留给回程的光",Vector2(420,153),720,32,TEAL)
-			_label("「我捡到的贝壳，一个个都长了脚。」",Vector2(420,218),720,25)
-			_label("妹妹张开钳子，三只幼蟹紧挨着她。",Vector2(420,262),720,23)
+			_label("「听见哥哥敲了。可我一走，身后就哭了。」",Vector2(420,218),720,25)
+			_label("妹妹松开钳子，三只小蟹从空贝壳里探出了头。",Vector2(420,262),720,23)
 			_label("「刚才我试着领他们往前走，可一盏灯挪到前面，",Vector2(420,323),720)
 			_label("落在最后的那只就看不见家了。」",Vector2(420,363),720)
 		S.ALIGN: _draw_alignment()

@@ -1,0 +1,295 @@
+extends Control
+
+signal saved(data: int)
+signal leave(stage: int,data: int)
+
+const R := preload("res://rain_state.gd")
+const S := R.Stage
+const FONT := preload("res://assets/town-ui.otf")
+const CREAM := Color("#ffefc9")
+const GOLD := Color("#ffcb69")
+const DARK := Color("#163439")
+const LIGHT := Color("#8ee5eb")
+const TOP := Vector2(425,130)
+const SPOONS := [TOP,Vector2(230,237),Vector2(620,237)]
+const WELLS := [Vector2(126,350),Vector2(327,350),Vector2(522,350),Vector2(723,350)]
+const Sound := preload("res://garden_sound.gd")
+var setting := 0
+var count := 0
+var hook := 0
+var trial := true
+var board: Texture2D
+var cast: Texture2D
+var props: Texture2D
+var fox_at := 115.0
+var last_beat := -1
+var message := ""
+var buttons: Array[Button] = []
+var pouring := false
+var phase := 0.0
+var hint := 0
+var automatic := false
+var show_part := -1
+var audio := AudioStreamPlayer.new()
+var notes := [Sound.sample(false,430),Sound.sample(false,635),Sound.sample(false,285),Sound.sample(false,530)]
+var pointer := -1
+var clear_time := 0.0
+
+func setup(at: int,data: int,textures: Dictionary) -> void:
+	size = Vector2(1280,548)
+	trial = at==S.TEST
+	setting = data&7
+	count = (data>>3)&3 if trial else data>>3
+	hook = data>>5 if trial else at-S.DRY
+	board = textures.rain_shed
+	cast = textures.rain_cast
+	props = textures.rain_props
+	if count:
+		pointer = R.route(setting,count)[-1]
+		fox_at = WELLS[pointer].x-39
+	add_child(audio)
+	audio.volume_db = -10
+	for i in 3:
+		_button("",Rect2(SPOONS[i]-Vector2(75,42),Vector2(150,84)),_flip.bind(i),true)
+	for i in 4:
+		_button("",Rect2(WELLS[i]-Vector2(72,18),Vector2(144,111)),_inspect.bind(i),true)
+	_button("放一瓢",Rect2(863,307,175,58),_start.bind(false))
+	_button("连续放水",Rect2(1048,307,194,58),_start.bind(true))
+	_button("泄水复原",Rect2(863,375,175,58),_drain)
+	_button("问狐狸",Rect2(1048,375,194,58),_help)
+	_button("回到猫道" if trial else "去看树根",Rect2(863,438,379,50),_exit)
+	_report()
+
+func _button(label: String,r: Rect2,callback: Callable,clear := false) -> void:
+	var b := Button.new()
+	b.position = r.position
+	b.size = r.size
+	b.text = label
+	b.add_theme_font_override("font",FONT)
+	b.add_theme_font_size_override("font_size",24)
+	b.focus_mode = FOCUS_NONE
+	for mode in ["normal","hover","pressed","disabled"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color.TRANSPARENT if clear else Color("#266260" if mode=="normal" else "#3a7774")
+		if mode=="disabled" and not clear: style.bg_color = Color("#687370")
+		style.set_corner_radius_all(12)
+		if mode=="hover" or mode=="pressed":
+			style.set_border_width_all(2)
+			style.border_color = GOLD
+		b.add_theme_stylebox_override(mode,style)
+	b.pressed.connect(callback)
+	buttons.append(b)
+	add_child(b)
+
+func packed() -> int:
+	return setting | (count<<3) | ((hook<<5) if trial else 0)
+
+func _failed() -> bool:
+	if trial:
+		return count>0 and R.route(setting,count)[-1]!=R.ORDER[count-1]
+	return count>=4 and R.totals(R.route(setting,4),hook)!=[1,1,0,2]
+
+func _done() -> bool:
+	if trial: return count==3 and Array(R.route(setting,3))==R.ORDER
+	if count!=8: return false
+	var paths := R.route(setting,8)
+	return R.totals(paths.slice(0,4),hook)==[1,1,0,2] and R.totals(paths.slice(4),hook)==[1,1,0,2]
+
+func _refresh() -> void:
+	for i in 3: buttons[i].disabled = pouring or count>0
+	for i in range(3,7): buttons[i].disabled = pouring
+	buttons[7].disabled = pouring or _failed() or _done()
+	buttons[8].disabled = buttons[7].disabled
+	buttons[9].disabled = not pouring and count==0
+	buttons[10].disabled = pouring
+	buttons[11].disabled = pouring
+	buttons[11].text = ("看看窗下" if trial else "跟着雨滴走") if _done() else ("回到猫道" if trial else "去看树根")
+	queue_redraw()
+
+func _report() -> void:
+	if _done():
+		message = "三只棘爪锁住了！窗下又传来敲击声。" if trial else "两轮都接住了。树根底下一滴也没漏！"
+	elif _failed():
+		if trial:
+			message = ["顶绳被外沿缠住了。","篷脚还够不到地钩。","水流进了树根。","篷布还压着外沿。"][R.route(setting,count)[-1]]
+		else: message = "四瓢过后，树根又湿了。" if hook==0 else "小缸满了，花圃还空着一条沟。"
+	elif trial:
+		message = ["铜斗可以拨动，三根绳各牵着雨篷的一处。","篷顶撑起来了，外沿能动了。","外沿已经伸出。地钩就在篷脚下。"][count]
+	else: message = "每四瓢两只小缸各接一瓢，花圃接两瓢。树根要保持干燥。"
+	_refresh()
+
+func _help() -> void:
+	var tips := ["只有流过水的斗才会翻面。","第一瓢和第三瓢，得从哪只下斗出去？","让第一瓢先向左，再向左。第二瓢避开树根。"] if trial else [
+		"每四瓢看一次浮珠。改朝向能改变总数吗？","还记得那张小标签从哪儿出来的吗？","去树根接线，把宽叶挂在花圃那一侧。"]
+	message = tips[mini(hint,2)]
+	hint += 1
+	queue_redraw()
+
+func _inspect(i: int) -> void:
+	show_part = i
+	clear_time = 1.3
+	message = ["绳子提起篷顶，给外沿让路。","这根绳拉住篷脚。地钩在最外面。","这条旧沟一直通到小鼠床下。","拉住外沿，篷脚才能伸到地钩。"][i] if trial else [
+		"左缸只有一道水痕。","右缸每轮也只能接一瓢。","回流口下有一片会翻面的宽叶。","花圃有两条引水沟。"][i]
+	_play(i)
+	queue_redraw()
+
+func _play(i: int) -> void:
+	audio.stream = notes[i]
+	audio.play()
+
+func _flip(i: int) -> void:
+	if count or pouring: return
+	setting ^= 1<<i
+	_play(i)
+	_report()
+	saved.emit(packed())
+
+func _drain() -> void:
+	pouring = false
+	automatic = false
+	count = 0
+	pointer = -1
+	fox_at = 115
+	_report()
+	saved.emit(packed())
+
+func _start(auto: bool) -> void:
+	if pouring or _failed() or _done(): return
+	pouring = true
+	automatic = auto
+	phase = 0
+	show_part = -1
+	message = "小狐狸「我上来调！……等等，你再放一瓢，我在底下看。」" if trial and count<=1 else "留意刚才接到水的铜斗。"
+	_refresh()
+
+func _exit() -> void:
+	if pouring: return
+	if _done():
+		leave.emit(S.LEAK if trial else S.RETURN,(setting|(hook<<3)) if trial else 0)
+	else:
+		leave.emit(S.SHED if trial else S.ROOTS,setting|(hook<<3))
+
+func _process(delta: float) -> void:
+	if show_part>=0:
+		clear_time -= delta
+		if clear_time<=0:
+			show_part = -1
+			queue_redraw()
+	if not pouring: return
+	phase += delta
+	var beat := 2 if phase>0.56 else 1 if phase>0.17 else 0
+	if beat!=last_beat:
+		last_beat = beat
+		if beat: _play(beat-1)
+	fox_at = move_toward(fox_at,WELLS[R.route(setting,count+1)[-1]].x-39,delta*520)
+	if phase>=1.18:
+		count += 1
+		pointer = R.route(setting,count)[-1]
+		_play(pointer)
+		pouring = false
+		_report()
+		saved.emit(packed())
+		if automatic and not _failed() and not _done(): _start(true)
+	queue_redraw()
+
+func _word(line: String,x: float,y: float,w: float,point := 22,color := CREAM) -> void:
+	draw_string(FONT,Vector2(x,y),line,HORIZONTAL_ALIGNMENT_CENTER,w,point,color)
+
+func _pipe(a: Vector2,b: Vector2,active: bool) -> void:
+	draw_line(a,b,Color("#211e1b"),17,true)
+	draw_line(a,b,Color("#a07446"),12,true)
+	draw_line(a,b,LIGHT if active else Color("#533b34"),6,true)
+
+func _draw() -> void:
+	draw_texture_rect(board,Rect2(0,0,1280,548),false)
+	draw_rect(Rect2(0,0,1280,548),Color("#12292b50"))
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("#102d31ef")
+	panel.set_corner_radius_all(20)
+	draw_style_box(panel,Rect2(842,83,422,446))
+	_word("三声雨" if trial else "给雨留一条路",858,127,390,29,GOLD)
+	_word("让雨篷完整展开" if trial else "四瓢一轮，连试两轮",854,168,398,23)
+	draw_multiline_string(FONT,Vector2(874,216),message,HORIZONTAL_ALIGNMENT_LEFT,360,23,-1,CREAM)
+	var paths := R.route(setting,count)
+	var current := R.facing(setting,count)
+	var next := R.route(setting,count+1)[-1]
+	var branch := next/2
+	var progress := minf(1,phase) if pouring else 0.0
+	for i in 2:
+		_pipe(TOP,SPOONS[i+1],pouring and branch==i and progress>0.17)
+	for i in 4:
+		_pipe(SPOONS[1+i/2],WELLS[i],pouring and next==i and progress>0.56)
+	for i in 3:
+		var p: Vector2 = SPOONS[i]
+		var right := (current&(1<<i))!=0
+		var turned := pouring and ((i==0 and progress>0.32) or (i==branch+1 and progress>0.74))
+		var sign_x := 1 if right!=turned else -1
+		draw_set_transform(p,sign_x*0.21)
+		draw_colored_polygon(PackedVector2Array([Vector2(-56,-13),Vector2(56,-13),Vector2(33,19),Vector2(-33,19)]),Color("#bd7644"))
+		draw_line(Vector2(-55,-13),Vector2(55,-13),GOLD,5,true)
+		draw_circle(Vector2.ZERO,9,DARK)
+		draw_circle(Vector2.ZERO,5,GOLD)
+		draw_set_transform(Vector2.ZERO)
+		var arrow := p+Vector2(sign_x*62,14)
+		draw_colored_polygon(PackedVector2Array([arrow+Vector2(12*sign_x,5),
+			arrow+Vector2(-9*sign_x,-14),arrow+Vector2(-9*sign_x,14)]),GOLD)
+	if pouring:
+		var mid: Vector2 = SPOONS[branch+1]
+		var pos := Vector2(425,45).lerp(TOP,minf(1,progress/0.17))
+		if progress>=0.17: pos = TOP.lerp(mid,(progress-0.17)/0.39)
+		if progress>=0.56: pos = mid.lerp(WELLS[next],(progress-0.56)/0.44)
+		draw_circle(pos,13,LIGHT)
+		draw_circle(pos-Vector2(4,4),4,Color.WHITE)
+	# Empty the measuring tubes only after a complete cycle has been visible.
+	var sample := paths.slice(4) if count>4 else paths
+	var totals := R.totals(sample,0 if trial else hook)
+	for i in 4:
+		var p: Vector2 = WELLS[i]
+		if i==show_part: p.y += 11
+		draw_style_box(panel,Rect2(p.x-77,p.y-6,154,96))
+		if i!=2:
+			draw_texture_rect_region(props,Rect2(p.x-72,p.y+4,36,42),R.BUCKET)
+		var label: String = R.OUTLETS[i] if trial else ["左缸","右缸","树根","花圃"][i]
+		_word(label,p.x-71,p.y+29,142,23,GOLD if i==show_part else CREAM)
+		for j in totals[i]:
+			draw_circle(p+Vector2((j-(totals[i]-1)*0.5)*26,58),10,LIGHT)
+		if not trial and i!=2:
+			for j in (2 if i==3 else 1):
+				draw_line(p+Vector2(-14,75+j*5),p+Vector2(14,75+j*5),GOLD,2)
+		if trial and i!=2: draw_line(p+Vector2(0,86),Vector2(425,477),Color("#dac18b"),2,true)
+	if not trial and hook:
+		var redirected := Vector2(327 if hook==1 else 723,440)
+		_pipe(Vector2(522,440),redirected,true)
+		if pouring and next==2 and phase>=0.88:
+			draw_circle(Vector2(522,440).lerp(redirected,(phase-0.88)/0.3),11,LIGHT)
+	if not trial:
+		_word("第二轮" if count>4 else "第一轮",335,486,175,22,GOLD)
+	draw_style_box(panel,Rect2(19,17,280,58))
+	_word("第 %d / %d 瓢" % [count,3 if trial else 8],22,56,270,24)
+	_word(" · ".join(_trace(paths)),14,526,810,20)
+	if trial:
+		var fixed := count-int(_failed())
+		var height := 28 if fixed>=1 or show_part==0 else 5
+		var width := 122 if fixed>=2 or show_part==3 else 44
+		var tip := Vector2(425+width,482-height+18)
+		draw_texture_rect_region(props,Rect2(361,446-height,101+width*0.36,40+height),R.AWNING)
+		draw_line(Vector2(425,482),Vector2(425,482-height),CREAM,5)
+		draw_line(Vector2(425,482-height),tip,LIGHT,10,true)
+		draw_line(tip,Vector2(tip.x,484 if fixed==3 or show_part==1 else tip.y+5),GOLD,4)
+	if trial:
+		for y in range(325,462,24):
+			draw_line(Vector2(14,y),Vector2(47,y),Color("#ce9363"),6)
+		for x in [13,48]: draw_line(Vector2(x,310),Vector2(x,478),Color("#92613f"),6)
+		var jump := 48*sin(clampf(phase,0,1)*PI) if pouring and count==0 else 0.0
+		var src := Rect2(1028,534,498,455) if pointer>=0 or pouring else Rect2(6,14,487,449)
+		var x := lerpf(fox_at,62,clampf(jump/48,0,1))
+		draw_texture_rect_region(cast,Rect2(x-46,412-jump,84,76),src)
+	if pointer>=0:
+		var at: Vector2 = WELLS[pointer]
+		draw_arc(at+Vector2(0,40),61,0,TAU,48,GOLD,3,true)
+
+func _trace(paths: PackedInt32Array) -> PackedStringArray:
+	var line := PackedStringArray()
+	for p in paths:
+		line.append(R.OUTLETS[p] if trial else ["左缸","右缸","树根","花圃"][[2,1,3][hook] if p==2 else p])
+	return line

@@ -287,7 +287,7 @@ func _tap(cell: int) -> void:
 		queue_redraw()
 		return
 	if remaining==0:
-		message = "铜簧用完了。撤销几步，找找能连消的位置。"
+		message = "铜簧用完了，还有灯没亮。"
 		queue_redraw()
 		return
 	var from := selected
@@ -356,7 +356,7 @@ func _tap(cell: int) -> void:
 	if progress==order.length():
 		message = ENDINGS[level] if mode==Mode.CLASSIC else "光序全部点亮了！"
 	elif remaining==0:
-		message = "铜簧用完了。撤销几步，找找能连消的位置。"
+		message = "铜簧用完了，还有灯没亮。"
 	elif _hint_move(board,progress,tide).x<0:
 		message = "找不到连续点亮的路线，试试撤销。"
 	elif guiding:
@@ -569,7 +569,7 @@ func _draw() -> void:
 	if mode==Mode.TIDAL and (busy or progress<order.length()):
 		_label("涨潮 ↑ 上浮" if rises(phase) else "退潮 ↓ 下落",Vector2(954,213),243,22,TEAL)
 	if campaign:
-		var info: String = ["横竖三连透光。","连消只用一枚铜簧。","同时照亮来路和回路。"][level]
+		var info: String = ["横竖三连透光。","哥哥「四次……还差一盏。」","同时照亮来路和回路。"][level]
 		_text_line(info,131,22,INK)
 		_text_line("剩余铜簧  %d / 4" % remaining if level==1 else "水獭的笔记在日志里。",166,20,TEAL)
 	_text_line("从左到右点亮光序",213,21,INK)
@@ -586,6 +586,7 @@ func _draw() -> void:
 	else:
 		_text_line(RULE[level],330,21,INK)
 		var tip := "选中一片，按住相邻片预览，滑回取消。"
+		if campaign and level>0: tip = ""
 		if busy: tip = "白框是本波要消除的窗片。"
 		elif progress==order.length(): tip = "本局完成，共交换 %d 次。" % history.size()
 		_text_line(tip,364,20,TEAL)

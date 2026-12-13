@@ -45,6 +45,7 @@ var touch_controls := TouchControls.new()
 var journal := TaskJournal.new()
 var chapter := MarketChapter.new()
 var music := AudioStreamPlayer.new()
+var rain_art := preload("res://windmill_art.gd").new("rain", preload("res://rain_state.gd").ART)
 var garden_art := preload("res://windmill_art.gd").new("garden", preload("res://garden_state.gd").ART)
 var tide_art := preload("res://windmill_art.gd").new("tide", preload("res://tide_state.gd").ART)
 var workshop_art := preload("res://windmill_art.gd").new("workshop", preload("res://workshop_state.gd").ART)
@@ -129,6 +130,8 @@ func _ready() -> void:
 	add_child(dialogue_timer)
 	if checkpoint == ChapterSave.Checkpoint.WINDMILL:
 		_start_windmill(replay_detail if replaying else ChapterSave.load_windmill())
+	elif checkpoint == ChapterSave.Checkpoint.RAIN:
+		_start_rain(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 	elif checkpoint == ChapterSave.Checkpoint.GARDEN:
 		_start_garden(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 	elif checkpoint == ChapterSave.Checkpoint.TIDE:
@@ -578,8 +581,15 @@ func _start_tide(detail := Vector2i.ZERO) -> void:
 
 func _start_garden(detail := Vector2i.ZERO) -> void:
 	var story := preload("res://garden.gd").new()
+	story.ending_shown.connect(rain_art.start.bind(self))
+	story.next_level.connect(_start_rain)
 	story.music = music
 	_start_book(story, detail, garden_art, ChapterSave.Checkpoint.GARDEN, story.S.END)
+
+
+func _start_rain(detail := Vector2i.ZERO) -> void:
+	var story := preload("res://rain.gd").new()
+	_start_book(story, detail, rain_art, ChapterSave.Checkpoint.RAIN, story.S.END)
 
 
 func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: ChapterSave.Checkpoint, ending: int) -> void:
@@ -590,6 +600,8 @@ func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: Chapt
 	set_process_unhandled_input(false)
 	story.checkpoint.connect(func(data: Vector2i) -> void:
 		var margin := 112 if data.x == ending else 8
+		if level==ChapterSave.Checkpoint.RAIN and not story.walk:
+			margin = 8 if story.rig else 115
 		if level==ChapterSave.Checkpoint.TIDE and data.x in story.T.WINDOWS:
 			margin = 380
 		if get_window().content_scale_size.y > TouchControls.SCENE_HEIGHT:
