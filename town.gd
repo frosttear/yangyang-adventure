@@ -44,6 +44,8 @@ var save_notice_tween: Tween
 var touch_controls := TouchControls.new()
 var journal := TaskJournal.new()
 var chapter := MarketChapter.new()
+var music := AudioStreamPlayer.new()
+var garden_art := preload("res://windmill_art.gd").new("garden", preload("res://garden_state.gd").ART)
 var tide_art := preload("res://windmill_art.gd").new("tide", preload("res://tide_state.gd").ART)
 var workshop_art := preload("res://windmill_art.gd").new("workshop", preload("res://workshop_state.gd").ART)
 var snow_art := preload("res://windmill_art.gd").new("snow", ["slope", "posthouse", "winterletter", "parcel"])
@@ -107,7 +109,6 @@ func _ready() -> void:
 	cat.paw_contact.connect(_on_paw_contact)
 	add_child(cat)
 	cat.z_index = 2
-	var music := AudioStreamPlayer.new()
 	var theme: AudioStreamOggVorbis = preload("res://assets/audio/stone-market.ogg").duplicate()
 	theme.loop = true
 	music.stream = theme
@@ -128,6 +129,8 @@ func _ready() -> void:
 	add_child(dialogue_timer)
 	if checkpoint == ChapterSave.Checkpoint.WINDMILL:
 		_start_windmill(replay_detail if replaying else ChapterSave.load_windmill())
+	elif checkpoint == ChapterSave.Checkpoint.GARDEN:
+		_start_garden(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 	elif checkpoint == ChapterSave.Checkpoint.TIDE:
 		_start_tide(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 	elif checkpoint == ChapterSave.Checkpoint.WORKSHOP:
@@ -567,8 +570,16 @@ func _start_workshop(detail := Vector2i.ZERO) -> void:
 
 func _start_tide(detail := Vector2i.ZERO) -> void:
 	var story := preload("res://tide.gd").new()
+	story.ending_shown.connect(garden_art.start.bind(self))
+	story.next_level.connect(_start_garden)
 	if not replaying: story.moves = ChapterSave.load_moves()
 	_start_book(story, detail, tide_art, ChapterSave.Checkpoint.TIDE, story.S.END)
+
+
+func _start_garden(detail := Vector2i.ZERO) -> void:
+	var story := preload("res://garden.gd").new()
+	story.music = music
+	_start_book(story, detail, garden_art, ChapterSave.Checkpoint.GARDEN, story.S.END)
 
 
 func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: ChapterSave.Checkpoint, ending: int) -> void:

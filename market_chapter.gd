@@ -97,6 +97,7 @@ var ending_treat: Sprite2D
 var evening_tint := CanvasModulate.new()
 var street_service_door := Node2D.new()
 var courtyard_service_door := Node2D.new()
+var ajar_service_doors: Array[Node2D] = []
 var closed_service_doors: Array[Node2D] = []
 var service_bolt: Line2D
 
@@ -483,6 +484,8 @@ func _open_service_door() -> void:
 	apples = Apples.DOOR_OPEN
 	for door in closed_service_doors:
 		door.hide()
+	for door in ajar_service_doors:
+		door.show()
 	service_bolt.rotation = -0.7
 	apple_route.show()
 	apple_cart.show()
@@ -1199,38 +1202,57 @@ func _draw_lantern(parent: Node2D, reach: float) -> Polygon2D:
 
 func _build_service_door(art: Node2D, top_left: Vector2, width: float) -> void:
 	add_child(art)
-	var height := 470.0 - top_left.y
-	var opening := Polygon2D.new()
-	opening.position = top_left
-	opening.polygon = PackedVector2Array([
-		Vector2.ZERO, Vector2(width, 0), Vector2(width, height), Vector2(0, height),
-	])
-	opening.color = Color("#433227")
-	art.add_child(opening)
-	if art == street_service_door:
-		var view := _window_view("delivery/courtyard.jpg", Rect2(298, 184, 190, 335), Rect2(top_left, Vector2(width, height)), art)
-		view.modulate = Color("#ad9987")
-		for side in [-4, width + 4]:
-			_stair_wood(art, top_left + Vector2(side, -3), top_left + Vector2(side, height), 10)
-		_stair_wood(art, top_left + Vector2(-12, -4), top_left + Vector2(width + 12, -4), 12)
-	else:
-		# Frame the market awning and cobbles behind the same removable boards.
-		_window_view("stone-market.webp", Rect2(278, 126, 414, 522), Rect2(top_left, Vector2(width, height)), art)
-		for edge in [2.0, width - 2.0]:
-			_mechanism_line(art, [top_left + Vector2(edge, 0), top_left + Vector2(edge, height)], 4, Color("#50392c"))
-		_mechanism_line(art, [top_left, top_left + Vector2(width, 0)], 6, Color("#38261e"))
-	var boards := Node2D.new()
-	boards.position = top_left
-	art.add_child(boards)
-	closed_service_doors.append(boards)
-	for board in 5:
-		var stripe_width := width / 5.0
-		var board_x := (float(board) + 0.5) * stripe_width
-		_mechanism_line(boards, [Vector2(board_x, 5), Vector2(board_x, height - 2)], stripe_width - 1, Color("#9d7454"))
-	_mechanism_line(boards, [Vector2(4, 12), Vector2(width - 4, 12)], 6, Color("#72513d"))
-	_mechanism_line(boards, [Vector2(4, height - 15), Vector2(width - 4, height - 15)], 6, Color("#72513d"))
-	_mechanism_line(boards, [Vector2(width - 17, 44), Vector2(width - 8, 44)], 5, Color("#d1af75"))
 	art.hide()
+	var height := 470.0 - top_left.y
+	var frame := Node2D.new()
+	art.add_child(frame)
+	var street := art == street_service_door
+	# The same hinge is on opposite sides when seen from the lane and yard.
+	if street:
+		frame.transform = Transform2D(Vector2.LEFT, Vector2.DOWN, top_left + Vector2(width,0))
+	else:
+		# Follow the painted sill and wall footing, leaving the cord in world space.
+		frame.transform = Transform2D(Vector2(1,0.20), Vector2(0,0.83), top_left + Vector2(4,-27))
+	var opening := Polygon2D.new()
+	opening.polygon = PackedVector2Array([Vector2.ZERO, Vector2(width,0),
+		Vector2(width,height), Vector2(0,height)])
+	opening.vertex_colors = PackedColorArray([Color("#33241c"), Color("#473325"),
+		Color("#ffda90"), Color("#946d47")])
+	frame.add_child(opening)
+	for x in [-2.0,width+2]:
+		_stair_wood(frame,Vector2(x,0),Vector2(x,height),9)
+	_stair_wood(frame,Vector2(-7,1),Vector2(width+7,1),11)
+	_stair_wood(frame,Vector2(-4,height-1),Vector2(width+4,height-1),6)
+	var closed := Node2D.new()
+	frame.add_child(closed)
+	closed_service_doors.append(closed)
+	var ajar := Node2D.new()
+	frame.add_child(ajar)
+	ajar.hide()
+	ajar_service_doors.append(ajar)
+	_door_leaf(closed,width,height,0)
+	_door_leaf(ajar,width*0.76,height,-5.0 if street else 6.0)
+
+
+func _door_leaf(parent: Node2D, w: float, h: float, taper: float) -> void:
+	var grain := ["#b17d51","#a2714b","#b9885b","#ac794f","#b68556"]
+	for i in 5:
+		var a := i/5.0
+		var b := (i+1)/5.0
+		var board := Polygon2D.new()
+		board.polygon = PackedVector2Array([Vector2(w*a,5+taper*a),Vector2(w*b,5+taper*b),
+			Vector2(w*b,h-3-taper*b),Vector2(w*a,h-3-taper*a)])
+		board.color = Color(grain[i])
+		parent.add_child(board)
+		_mechanism_line(parent,[board.polygon[0],board.polygon[3]],1.4,Color("#67432b"))
+		_mechanism_line(parent,[board.polygon[0]+Vector2(2,1),board.polygon[3]+Vector2(2,-1)],1,Color("#d5a16a"))
+	_mechanism_line(parent,[Vector2(w,5+taper),Vector2(w,h-3-taper)],4,Color("#533521"))
+	for y in [14.0,h-14.0]:
+		var end: float = y+taper*signf(h/2-y)
+		_stair_wood(parent,Vector2(1,y),Vector2(w-1,end),8)
+		_mechanism_line(parent,[Vector2(0,y),Vector2(11,y)],4,Color("#564235"))
+	_mechanism_line(parent,[Vector2(w-13,h/2),Vector2(w-5,h/2)],7,Color("#68442b"))
+	_mechanism_line(parent,[Vector2(w-12,h/2-1),Vector2(w-6,h/2-1)],4,Color("#f3bd64"))
 
 
 func _build_upper_landing(left: Vector2) -> void:

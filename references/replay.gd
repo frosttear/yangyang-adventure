@@ -54,5 +54,9 @@ func run():
 	await scene_changed
 	assert(not current_scene.replaying)
 	assert(current_scene.opening_layer.get_child(0).get_child(0).wish == 2)
+	current_scene.queue_free()
+	await process_frame
+	OS.delay_msec(200)
+	await process_frame
 	print("REPLAY PASS")
 	quit()

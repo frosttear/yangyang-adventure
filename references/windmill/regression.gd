@@ -231,5 +231,7 @@ func run():
 	town.queue_free()
 	await process_frame
 	await create_timer(0.25).timeout
+	OS.delay_msec(200)
+	await process_frame
 	print("WINDMILL PASS")
 	quit()

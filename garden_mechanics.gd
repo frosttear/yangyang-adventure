@@ -1,0 +1,419 @@
+extends "res://walk_scene.gd"
+
+const G := preload("res://garden_state.gd")
+const S := G.Stage
+const Sound := preload("res://garden_sound.gd")
+const SLIDE := preload("res://assets/audio/crate-slide.wav")
+const LATCH := preload("res://assets/audio/door-latch.wav")
+const TARGETS := [1,6]
+const PRINTS := [1,3,2,1,2,3,1,2]
+const ORDER := [3,2,1]
+const CENTER := Vector2(1050,305)
+var room := ""
+var slots: Array[int] = []
+var crates: Array[StaticBody2D] = []
+var bridge: StaticBody2D
+var lift: StaticBody2D
+var sides: Array[CollisionShape2D] = []
+var water := 0.0
+var locked := false
+var leaf := 0.0
+var cover := 0.0
+var nudge := 0.0
+var left_slot := 1
+var pulse := -10.0
+var source := Vector2.ZERO
+var stream := AudioStreamPlayer.new()
+var tap := Sound.sample(false)
+var reply := Sound.sample(false,720)
+var wheel := 0.0
+var matched := 0
+var stopped := false
+var travel := 0.0
+var departed := false
+var inner := false
+var anchor := Vector2.ZERO
+
+func _build() -> void:
+	map_label = ""
+	add_child(stream)
+	audio.volume_db = -9
+	match stage:
+		S.GATE,S.LAUNCH,S.CHASE:
+			room = "garden_gate"
+			cat.position = Vector2(735 if stage==S.CHASE else 222,418)
+			if stage==S.LAUNCH: _say("仔仔「上回我一个松爪，你们俩都还没到。」")
+			if stage==S.GATE: _say("枫叶「我开了闸。怎么一滴水也没有？」")
+		S.LEAF,S.COVER,S.OPEN,S.FORK:
+			room = "garden_fork"
+			cat.position = Vector2(946 if stage in [S.COVER,S.OPEN] else 130,418)
+			if stage==S.OPEN: cover = 1
+			if stage==S.FORK:
+				inner = flags&1
+				departed = flags&2
+				if departed: cat.position.x = 655
+				for x in [578,800,1022]: _solid(x-67,339,134,12,true)
+			else: _say("枫叶「听，桥下有水声。」")
+		S.DOCK:
+			room = "garden_dock"
+			cat.position = Vector2(115,418)
+			travel = flags/10.0
+		S.BOXES,S.HOME: _pool()
+		_: _machine()
+	if room in ["garden_gate","garden_fork","garden_dock"]:
+		_solid(0,418,WIDTH,130)
+	if stage>=S.ECHO: _flow()
+	_refresh()
+
+func _flow() -> void:
+	stream.stream = Sound.sample(true)
+	stream.volume_db = -12 if stage==S.ECHO else -22
+	stream.play()
+
+func _pool() -> void:
+	room = "garden_cistern"
+	_solid(0,480,WIDTH,90)
+	_solid(1245,300,399,20,true)
+	if not flags: flags = G.initial(stage)
+	slots = [flags&7,(flags>>3)&7]
+	water = flags>>6
+	for i in 2:
+		_solid(_x(slots[i])-60,_top(i),120,15,true)
+		crates.append(world.get_child(-1))
+		# The platform supports paws from above. At low water, a second
+		# shape stops walking through the crate while still allowing jumps.
+		var side := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = Vector2(120,60)
+		side.shape = shape
+		side.position.y = 23
+		side.disabled = water>0
+		crates[i].add_child(side)
+		sides.append(side)
+	cat.position = Vector2(302,480)
+	if stage==S.HOME and water==2:
+		cat.position = Vector2(1370,300)
+		if slots[0]==1: _bridge()
+	elif water>0:
+		var i := 0 if stage==S.HOME else 1
+		cat.position = Vector2(_x(slots[i]),_top(i))
+	elif stage==S.BOXES: _say("枫叶「水都积在下面了。站稳了敲管子！」")
+
+func _bridge() -> void:
+	_solid(568,300,560,12,true)
+	bridge = world.get_child(-1)
+
+func _x(slot: int) -> int:
+	return 372+slot*136
+
+func _top(i: int) -> int:
+	return 418-int(water)*59 if slots[i]==TARGETS[i] else 418
+
+func _machine() -> void:
+	room = "garden_wheel_room"
+	_solid(472,308,180,24,true)
+	_solid(1152,302,492,30,true)
+	_solid(0,0,465,548)
+	_solid(837,305,142,18,true)
+	lift = world.get_child(-1)
+	if stage==S.WEDGE: lift.position.x = 564
+	anchor = Vector2(lift.position.x,305)
+	cat.position = anchor
+	# Keep the exact return crate position even if the player moved it away.
+	left_slot = flags%6
+	if stage==S.WHEEL:
+		var brake := (flags/6)%9
+		stopped = brake!=0
+		wheel = maxi(0,brake-1)
+		matched = flags/54
+	elif stage==S.PASS: matched = 3
+	if stage==S.PASS: _crossing()
+	if stage==S.ECHO: _say("水声盖住了一切。枫叶呢？")
+	if stage==S.WEDGE: _say("羊羊「这块积木把支渠堵住了。」")
+
+func _crossing() -> void:
+	_solid(982,224,136,14,true)
+
+func _refresh() -> void:
+	heading = G.TITLES[G.chapter(stage)]
+	objective = G.GOALS[stage]
+	if stage in [S.BOXES,S.HOME]:
+		if water==1: objective = "枫叶「只开了一半。踩稳了再敲一下！」"
+		elif water==0 and stage==S.HOME: objective = "把浮箱推到左边的导轨下"
+		elif water==2 and stage==S.HOME and slots[0]!=1: objective = "左边少了浮箱。敲管退水，走下层侧门"
+		elif water==2 and stage==S.BOXES: objective = "跳到右边的门前，看看木牌"
+	if stage==S.WHEEL: objective = "让大、中、小爪印依次停在上方  %d/3" % matched
+	if stage==S.FORK:
+		objective = "追着红旗去玻璃房" if departed else "水路 · "+("穿桥洞" if inner else "绕花坛")
+	if stage==S.DOCK and travel>=5: objective = "去小码头看看小红旗"
+
+func _save() -> void:
+	_refresh()
+	reached.emit(stage)
+
+func _next(at: int,data := 0) -> void:
+	flags = data
+	reached.emit(at)
+
+func _change(at: int,data := 0) -> void:
+	stage = at
+	flags = data
+	countdown = 0
+	_save()
+
+func _near(x: float,distance := 86.0) -> bool:
+	return absf(cat.position.x-x)<=distance
+
+func _rider() -> int:
+	for i in crates.size():
+		var p := crates[i].position
+		if _near(p.x,65) and absf(cat.position.y-p.y+7.5)<5: return i
+	return -1
+
+func _pushable() -> int:
+	for i in 2:
+		if _near(crates[i].position.x,100): return i
+	return -1
+
+func _pool_action() -> String:
+	var rider := _rider()
+	if stage==S.HOME and water==2 and slots[0]==1 and _near(508) and cat.position.y<320:
+		return "推开天光格栅"
+	if stage==S.BOXES and water==2 and _near(1370) and cat.position.y<320:
+		return "查看木牌，进门"
+	if water==0:
+		if rider>=0 and slots[rider]==TARGETS[rider]: return "敲管试闸"
+		if cat.position.y>466 and _pushable()>=0: return "推浮箱"
+		if _near(508) or _near(1188): return "敲铜管"
+	elif water==1 and rider==(0 if stage==S.HOME else 1): return "敲管继续升水"
+	elif _near(508,112) or _near(1188,112) or _near(1370) or rider>=0: return "敲管退水"
+	return ""
+
+func _action() -> String:
+	if locked or not cat.is_on_floor(): return ""
+	match stage:
+		S.GATE:
+			if _near(700): return "拨一下小船"
+			if cat.position.x>1400: return "去积木桥"
+		S.LEAF:
+			if _near(980,154): return "听听石缝"
+		S.COVER:
+			if _near(1040,110): return "拨开松动的木板"
+		S.OPEN:
+			if _near(1040,110): return "钻进检修口"
+		S.BOXES,S.HOME: return _pool_action()
+		S.WEDGE: return "拔出木楔"
+		S.ECHO: return "敲一下铜管"
+		S.WHEEL: return "敲管开闸" if stopped else "敲管停轮"
+		S.PASS:
+			if _near(1370) and cat.position.y<315: return "穿过检修门"
+		S.LAUNCH:
+			if _near(700): return "拨一下船尾"
+		S.CHASE:
+			if cat.position.x>1400: return "追到分岔口"
+		S.FORK:
+			if not departed:
+				if _near(440): return "转动导流板"
+				if cat.position.x>535: return "放船通过"
+			elif cat.position.x>1400: return "去玻璃房"
+		S.DOCK:
+			if _near(1130,108): return "看看船舱" if travel>=5 else "望向玻璃墙"
+	return ""
+
+func _sound(clip: AudioStream) -> void:
+	audio.stream = clip
+	audio.play()
+
+func _knock(at: Vector2,answer := false) -> void:
+	source = at
+	pulse = elapsed
+	_sound(reply if answer else tap)
+
+func interact() -> void:
+	var action := _action()
+	if action=="": return
+	match stage:
+		S.GATE:
+			if cat.position.x>1400: _next(S.LEAF)
+			else:
+				cat.touch_swat_requested = true
+				nudge = 1
+				_sound(SLIDE)
+				_say("仔仔跑了半步。船底只蹭出一小道白痕。")
+		S.LEAF: _discover()
+		S.COVER:
+			locked = true
+			cat.touch_swat_requested = true
+			_sound(LATCH)
+			await create_tween().tween_property(self,"cover",1.0,0.55).finished
+			locked = false
+			_change(S.OPEN)
+		S.OPEN:
+			locked = true
+			cat.crawl_requested = true
+			await get_tree().create_timer(0.4,false).timeout
+			_next(S.BOXES,G.initial(S.BOXES))
+		S.BOXES,S.HOME: _pool_use(action)
+		S.WEDGE: _release()
+		S.ECHO: _call()
+		S.WHEEL: _brake()
+		S.PASS: _next(S.HOME,G.boxes(left_slot,6,2))
+		S.LAUNCH:
+			cat.touch_swat_requested = true
+			_sound(LATCH)
+			_change(S.CHASE)
+			_say("仔仔「这次一起追！」")
+		S.CHASE: _next(S.FORK)
+		S.FORK:
+			if departed: _next(S.DOCK,clampi(roundi((travel-5)*10),0,50))
+			elif _near(440):
+				inner = not inner
+				_sound(LATCH)
+				flags = int(inner)
+				_save()
+			else:
+				departed = true
+				flags |= 2
+				_save()
+		S.DOCK:
+			if travel>=5: _next(S.PHOTO)
+			else: _say("玻璃里，小红旗后头还跟着两条尾巴！")
+
+func _discover() -> void:
+	locked = true
+	await create_tween().tween_property(self,"leaf",1.0,1.6).finished
+	locked = false
+	_change(S.COVER)
+	_say("羊羊「叶子被吸进了木板底下！」")
+
+func _pool_use(action: String) -> void:
+	if action=="推开天光格栅":
+		_sound(LATCH)
+		locked = true
+		cat.set_physics_process(false)
+		var rise := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+		rise.tween_property(self,"cover",1.0,0.6)
+		rise.tween_property(cat,"position",Vector2(508,95),1.25)
+		rise.tween_property(crates[0],"position:y",102.5,1.25)
+		await rise.finished
+		_next(S.REUNION)
+	elif action=="查看木牌，进门":
+		_next(S.WEDGE,slots[0])
+	elif action=="推浮箱":
+		var i := _pushable()
+		var step := 1 if cat.position.x<crates[i].position.x else -1
+		var dest := slots[i]+step
+		if dest<0 or dest>6 or abs(dest-slots[1-i])<2:
+			_say("木箱抵住了。换一边试试。")
+			return
+		locked = true
+		cat.sprite.flip_h = step<0
+		cat.touch_swat_requested = true
+		_sound(SLIDE)
+		slots[i] = dest
+		await create_tween().tween_property(crates[i],"position:x",float(_x(dest)),0.46).finished
+		locked = false
+		flags = G.boxes(slots[0],slots[1],0)
+		_save()
+		if dest==TARGETS[i]: _knock(Vector2(_x(dest),400),true)
+	else:
+		var rider := _rider()
+		var needed := 0 if stage==S.HOME else 1
+		_knock(Vector2(508 if cat.position.x<850 else 1188,cat.position.y-43))
+		if water==0 and (rider!=needed or slots[needed]!=TARGETS[needed]):
+			_say("枫叶「先站到左边格栅下的箱子上。」" if needed==0 else "枫叶「右边导轨下得有你和箱子才行。」")
+			return
+		_raise(0 if action=="敲管退水" else int(water)+1,rider)
+
+func _raise(level: int,rider: int) -> void:
+	locked = true
+	cat.set_physics_process(false)
+	if stage==S.HOME and water==2 and slots[0]==1:
+		bridge.queue_free()
+	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	tween.tween_property(self,"water",float(level),1.05)
+	for i in 2:
+		if slots[i]!=TARGETS[i]: continue
+		var y := 418-59*level
+		tween.tween_property(crates[i],"position:y",y+7.5,1.05)
+		if rider==i: tween.tween_property(cat,"position:y",float(y),1.05)
+	await tween.finished
+	if level==2 and stage==S.HOME: _bridge()
+	for i in 2:
+		sides[i].disabled = level!=0
+		if level==0 and rider!=i and _near(crates[i].position.x,66) and cat.position.y>418:
+			cat.position = Vector2(crates[i].position.x,418)
+	if level==0 and stage==S.HOME and cat.position.x>1250:
+		cat.position = Vector2(1350,480)
+		_say("穿过侧门，回到了池底。")
+	cat.set_physics_process(true)
+	locked = false
+	flags = G.boxes(slots[0],slots[1],level)
+	_save()
+
+func _release() -> void:
+	locked = true
+	cat.set_physics_process(false)
+	_sound(LATCH)
+	_flow()
+	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	tween.tween_property(self,"cover",1.0,0.65)
+	tween.tween_property(lift,"position:x",908.0,1.8).set_delay(0.6)
+	tween.tween_property(cat,"position:x",908.0,1.8).set_delay(0.6)
+	await tween.finished
+	anchor = Vector2(908,305)
+	cat.set_physics_process(true)
+	locked = false
+	_change(S.ECHO,flags)
+	stream.volume_db = -12
+	_say("水声盖住了一切。枫叶呢？")
+
+func _call() -> void:
+	locked = true
+	_knock(Vector2(868,245))
+	for wait in [0.85,0.55]:
+		await get_tree().create_timer(wait,false).timeout
+		_knock(Vector2(868,203),true)
+	locked = false
+	stream.volume_db = -22
+	_change(S.WHEEL,flags)
+	_say("两声！枫叶还在。铜管能让她开闸、停轮。")
+
+func _brake() -> void:
+	_knock(Vector2(868,245))
+	stopped = not stopped
+	wheel = roundi(wheel)%8
+	if stopped:
+		var index := int(wheel)
+		if PRINTS[index]==ORDER[matched]:
+			matched += 1
+			_say("对上了！再敲一下，水轮就会继续转。")
+		else: _say("爪印大小不对。敲一下继续转，前面的还算数。")
+	else: countdown = 0
+	flags = left_slot + 6*((int(wheel)+1 if stopped else 0)+9*matched)
+	if matched==3:
+		_crossing()
+		_change(S.PASS,left_slot)
+	else: _save()
+
+func _process(delta: float) -> void:
+	nudge = maxf(0,nudge-delta)
+	if stage==S.LEAF and not locked and cat.position.x>810: _discover()
+	if stage in [S.CHASE,S.DOCK] or (stage==S.FORK and departed):
+		var before := travel
+		travel += delta
+		if stage==S.DOCK and before<5 and travel>=5: _refresh()
+	if room=="garden_cistern" and not locked and water>0 and cat.position.y>477-water*59:
+		var i := 0 if stage==S.HOME else 1
+		cat.position = Vector2(_x(slots[i]),_top(i)) if slots[i]==TARGETS[i] else Vector2(1370,300)
+		cat.velocity = Vector2.ZERO
+		_say("水太深了。敲管退水就能回到池底。")
+	if room=="garden_wheel_room":
+		if stage==S.ECHO or (stage==S.WHEEL and not stopped):
+			wheel = fmod(wheel+delta*0.72,8)
+		if not locked and (cat.position.y>443 or (stage!=S.PASS and cat.position.x>980)):
+			cat.position = anchor
+			cat.velocity = Vector2.ZERO
+			_say("先停稳叶板，再从缺口跳过去。")
+		if stage==S.PASS and cat.is_on_floor() and cat.position.x>1160: anchor = Vector2(1220,302)
+	super(delta)

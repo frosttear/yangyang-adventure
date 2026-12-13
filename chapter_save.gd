@@ -1,6 +1,7 @@
 extends RefCounted
 
-enum Checkpoint { NONE, PROLOGUE, MARKET_OPENED, LETTER_DELIVERED, APPLES_DELIVERED, MARKET_LIT, WINDMILL, SNOW, WORKSHOP, TIDE }
+enum Checkpoint { NONE, PROLOGUE, MARKET_OPENED, LETTER_DELIVERED, APPLES_DELIVERED, MARKET_LIT, WINDMILL, SNOW, WORKSHOP, TIDE, GARDEN }
+const Garden := preload("res://garden_state.gd")
 const Tide := preload("res://tide_state.gd")
 const Workshop := preload("res://workshop_state.gd")
 
@@ -13,8 +14,11 @@ static func load_checkpoint() -> Checkpoint:
 	if file == null or file.get_length() < 2 or file.get_8() != FORMAT_VERSION:
 		return Checkpoint.NONE
 	var checkpoint := file.get_8()
-	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.TIDE:
+	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.GARDEN:
 		return Checkpoint.NONE
+	if checkpoint == Checkpoint.GARDEN:
+		if file.get_length()!=4 or not Garden.valid(file.get_8(),file.get_8()): return Checkpoint.NONE
+		return Checkpoint.GARDEN
 	if checkpoint == Checkpoint.TIDE:
 		var length := file.get_length()
 		if length<4 or length>46 or length%2: return Checkpoint.NONE
@@ -59,7 +63,7 @@ static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO, mov
 		return false
 	file.store_8(FORMAT_VERSION)
 	file.store_8(checkpoint)
-	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP, Checkpoint.TIDE]:
+	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP, Checkpoint.TIDE, Checkpoint.GARDEN]:
 		file.store_8(detail.x)
 		file.store_8(detail.y)
 	if checkpoint==Checkpoint.TIDE and not moves.is_empty(): file.store_buffer(moves)
@@ -87,6 +91,7 @@ static func replay_chapters() -> Array[Dictionary]:
 		"第十二章 · 明年的邮戳"]
 	titles.append_array(Workshop.TITLES)
 	titles.append_array(Tide.TITLES)
+	titles.append_array(Garden.TITLES)
 	var latest := mini(checkpoint, Checkpoint.APPLES_DELIVERED)
 	if checkpoint == Checkpoint.WINDMILL:
 		var stage := load_windmill().x
@@ -105,14 +110,19 @@ static func replay_chapters() -> Array[Dictionary]:
 		latest = 13 + Workshop.chapter(load_detail(checkpoint).x)
 	elif checkpoint == Checkpoint.TIDE:
 		latest = 17 + Tide.chapter(load_detail(checkpoint).x)
+	elif checkpoint == Checkpoint.GARDEN:
+		latest = 21 + Garden.chapter(load_detail(checkpoint).x)
 	var starts := [wind.INTRO, wind.LANDING, wind.PIER, wind.TOWER,
 		snow.INTRO, snow.POND, snow.DOOR, snow.DESK]
 	starts.append_array(Workshop.STARTS)
 	starts.append_array(Tide.STARTS)
+	starts.append_array(Garden.STARTS)
 	for i in range(latest + 1):
 		var level := i if i < 5 else (Checkpoint.WINDMILL if i < 9 else Checkpoint.SNOW)
 		if i >= 13: level = Checkpoint.WORKSHOP
 		if i >= 17: level = Checkpoint.TIDE
+		if i >= 21: level = Checkpoint.GARDEN
 		var detail := Vector2i(starts[i - 5], 0) if i >= 5 else Vector2i.ZERO
+		if level==Checkpoint.GARDEN: detail.y = Garden.initial(detail.x)
 		entries.append({"title": titles[i], "checkpoint": level, "detail": detail})
 	return entries

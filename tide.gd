@@ -1,5 +1,8 @@
 extends "res://story_book.gd"
 
+signal ending_shown
+signal next_level
+
 const T := preload("res://tide_state.gd")
 const S := T.Stage
 const Walk := preload("res://tide_walk.gd")
@@ -59,7 +62,8 @@ func _enter(at: int,data := 0) -> void:
 		if bits==63: _clean_done()
 	elif stage==S.END:
 		ClearScreen.stamp(buttons,"第五关 cleared")
-		ClearScreen.caption(buttons,"未完待续",Vector2(1060,465),34)
+		ending_shown.emit()
+		_button("进入下一关",Rect2(1035,452,222,62),next_level.emit,true)
 		_button("回到标题",Rect2(35,453,182,62),_title,true)
 	else:
 		walk = Walk.new()

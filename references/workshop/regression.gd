@@ -165,5 +165,9 @@ func run():
 	check(w.stage==S.END and Save.replay_chapters().size()==17)
 	await restore()
 	check(w.stage==S.END)
+	town.queue_free()
+	await process_frame
+	OS.delay_msec(200)
+	await process_frame
 	print("WORKSHOP PASS")
 	quit()

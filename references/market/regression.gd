@@ -241,6 +241,8 @@ func run() -> void:
 	await tap(&"swat")
 	await frames(34)
 	if not require(chapter.apples == chapter.Apples.DOOR_OPEN and not chapter.closed_service_doors[0].visible, "Open the service doorway from inside"): return
+	for side in 2:
+		if not require(chapter.ajar_service_doors[side].visible and not chapter.closed_service_doors[side].visible, "Both sides show a partly open door"): return
 	await tap(&"drop")
 	await frames(40)
 	await tap(&"drop")
@@ -353,6 +355,8 @@ func run() -> void:
 	town.queue_free()
 	await process_frame
 	await create_timer(0.3).timeout
+	OS.delay_msec(200)
+	await process_frame
 	print("MARKET PASS ", reverse)
 	quit()
 

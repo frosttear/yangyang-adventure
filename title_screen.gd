@@ -62,7 +62,7 @@ func _show_chapters() -> void:
 	page.offset_right = 538
 	page.offset_bottom = 255
 	var chapters := ChapterSave.replay_chapters()
-	var names := ["第一关　石板集市", "第二关　照片外的朋友", "第三关　寄给明年的我", "第四关　门外的第五只爪", "第五关　潮汐窗"]
+	var names := ["第一关　石板集市", "第二关　照片外的朋友", "第三关　寄给明年的我", "第四关　门外的第五只爪", "第五关　潮汐窗", "第六关　积木花园"]
 	var tabs := ButtonGroup.new()
 	var entries: Array[Button] = []
 	for i in chapters.size():
@@ -77,10 +77,10 @@ func _show_chapters() -> void:
 		entries.append(button)
 	var latest := maxi(0, chapters.size()-2)/4
 	for level in latest+1:
-		var tab := _menu_button(names[level], 12 + level*83)
+		var tab := _menu_button(names[level], 10 + level*68)
 		tab.reparent(page, false)
 		tab.position.x = 0
-		tab.size = Vector2(408,70)
+		tab.size = Vector2(408,61)
 		tab.add_theme_font_size_override("font_size", 26)
 		tab.toggle_mode = true
 		tab.button_group = tabs
