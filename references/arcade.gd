@@ -72,6 +72,8 @@ func run() -> void:
 			assert(not arcade._won() and arcade.initial==start)
 	assert(FileAccess.get_file_as_bytes(Save.SAVE_PATH)==before)
 	arcade.queue_free()
+	# Allow the audio mixer to release the last played effect before exiting.
+	OS.delay_msec(150)
 	await process_frame
 	print("ARCADE PASS")
 	quit()
