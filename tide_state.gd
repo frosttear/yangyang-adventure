@@ -27,8 +27,7 @@ const GUIDES := [
 	"岸边记的是整行或整列，包括已经留下的脚印。|数字相同也可能走不通。先找不能分岔的地方。|从上往下，第三行补第二格，第四行补第四格，末行补第二、三格。"]
 
 static func chapter(stage: int) -> int:
-	if stage==S.FIT: return 1
-	if stage==S.TRAIL: return 2
+	if stage in [S.FIT,S.TRAIL]: return 1
 	for i in range(3,0,-1):
 		if stage>=STARTS[i]: return i
 	return 0

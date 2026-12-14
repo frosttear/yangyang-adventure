@@ -1,7 +1,6 @@
 extends "res://story_book.gd"
 
 signal finished
-signal settled
 var campaign := false
 var remaining := -1
 
@@ -85,7 +84,6 @@ func _start(index: int) -> void:
 	if mode==Mode.MIRROR: message = "白框和金框两侧同步交换，不能碰空格。"
 	if mode==Mode.TIDAL: message = "第一波消除后，窗片会浮到顶部。"
 	_refresh()
-	settled.emit()
 
 static func adjacent(a: int,b: int) -> bool:
 	return a>=0 and b>=0 and a<64 and b<64 and absi(a%8-b%8)+absi(a/8-b/8)==1
@@ -352,7 +350,6 @@ func _tap(cell: int) -> void:
 	history.append([original,start,tide,from,cell])
 	if remaining>0: remaining -= 1
 	tide += waves.size()
-	settled.emit()
 	if progress==order.length():
 		message = ENDINGS[level] if mode==Mode.CLASSIC else "光序全部点亮了！"
 	elif remaining==0:
@@ -388,7 +385,6 @@ func _undo_step() -> void:
 	progress = last[1]
 	tide = last[2]
 	if remaining>=0: remaining += 1
-	settled.emit()
 	_reset_help()
 	selected = -1
 	drag = -1

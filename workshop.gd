@@ -48,9 +48,6 @@ func _init() -> void:
 func _resume(detail: Vector2i) -> void:
 	_enter(detail.x,detail.y)
 
-func _save() -> void:
-	checkpoint.emit(Vector2i(stage,bits))
-
 func _enter(at: int, data := 0, room := -1, x := -1) -> void:
 	if walk:
 		walk.pause_walk(true)
@@ -81,7 +78,7 @@ func _enter(at: int, data := 0, room := -1, x := -1) -> void:
 		if stage==S.RIDE: walk._say("羊羊「你也玩过？怎么连我们在哪儿都知道？」\n小老鼠「没玩过。我在墙那头，听得见你们笑。」")
 		if stage==S.WELCOME: walk._say("羊羊「这回换我们拉。快进来，还差你一个呢！」")
 	_refresh()
-	_save()
+	checkpoint.emit(Vector2i(stage,bits))
 
 func _use(action: String) -> void:
 	_play(LATCH)
@@ -101,7 +98,6 @@ func _use(action: String) -> void:
 				closeup = 2-i
 				_notes()
 			if bits&7==7: walk.objective = "线索齐了。到道具间的长桌试演。"
-			_save()
 		"摆放纸偶": _enter(S.CAST,bits)
 		"穿线拉开抽屉":
 			closeup = 2
@@ -199,7 +195,6 @@ func _outside(_i: int) -> void:
 	else:
 		outside = true
 		bits = 1
-		_save()
 		_play(GATE)
 		_refresh()
 
@@ -215,7 +210,6 @@ func _adjust(value: int) -> void:
 	feedback = ""
 	_play(SLIDE)
 	_refresh()
-	_save()
 
 func _check(_i: int) -> void:
 	if aligned:
@@ -237,7 +231,6 @@ func _swap(i: int) -> void:
 		bits = W.encode(a,bits)
 		selected = -1
 		_play(SLIDE)
-		_save()
 	_refresh()
 
 func _test(i: int) -> void:
@@ -245,7 +238,6 @@ func _test(i: int) -> void:
 	if i==1:
 		bits &= 7
 		feedback = ""
-		_save()
 	else:
 		var order := W.cast_order(bits)
 		if order==[0,1,2,3]:
@@ -366,13 +358,11 @@ func _pick(i: int) -> void:
 	else: return
 	_play(CLICK)
 	_refresh()
-	_save()
 
 func _undo(i: int) -> void:
 	bits = 0 if i else paths.find(paths[bits].slice(0,-1))
 	feedback = ""
 	_refresh()
-	_save()
 
 func _text(line: String,x: int,y: int,w: int,pt:=23,color:=INK) -> void:
 	draw_multiline_string(FONT,Vector2(x,y),line,HORIZONTAL_ALIGNMENT_LEFT,w,pt,-1,color,TextServer.BREAK_MANDATORY|TextServer.BREAK_GRAPHEME_BOUND)
@@ -390,7 +380,6 @@ func _clues() -> String:
 func _thread(i: int) -> void:
 	bits ^= 1<<i
 	_play(CLICK)
-	_save()
 	_refresh()
 
 func _detail(i: int) -> void:

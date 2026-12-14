@@ -26,9 +26,6 @@ func _init() -> void:
 func _resume(detail: Vector2i) -> void:
 	_enter(detail.x,detail.y)
 
-func _save() -> void:
-	checkpoint.emit(Vector2i(stage,bits))
-
 func _enter(at: int,data := 0) -> void:
 	if walk:
 		walk.pause_walk(true)
@@ -54,9 +51,7 @@ func _enter(at: int,data := 0) -> void:
 		board.level = T.WINDOWS.find(stage)
 		add_child(board)
 		board.restore_moves(moves)
-		board.settled.connect(_board_saved)
 		board.finished.connect(_leave_board)
-		_board_saved()
 	elif stage==S.FIT:
 		_open_lock(Lock.SPRINGS,data,_lock_saved,_enter.bind(S.SECOND))
 	elif stage==S.TRAIL:
@@ -82,19 +77,17 @@ func _enter(at: int,data := 0) -> void:
 	if board:
 		journal.open_button.position = Vector2(1065,32)
 		journal.open_button.size = Vector2(156,60)
-	else: _save()
+	else: checkpoint.emit(Vector2i(stage,bits))
 	queue_redraw()
 
 func _lock_saved(data: int) -> void:
 	bits = data
-	_save()
 
 func _reached(next: int) -> void:
 	if stage==S.INSTALL: _enter(S.FIT)
 	elif stage==S.TRACK: _enter(S.TRAIL)
 	elif next==stage:
 		bits = walk.flags
-		_save()
 	elif stage==S.POOL:
 		walk.pause_walk(true)
 		_layout_journal(true,null)
@@ -135,13 +128,6 @@ func _align() -> void:
 		feedback = "两头的刻痕都偏了。" if not flipped else "刻痕和反光还差一点。"
 		_play(CLICK)
 		queue_redraw()
-
-func _board_saved() -> void:
-	moves = PackedByteArray()
-	for snapshot in board.history:
-		moves.append(snapshot[3])
-		moves.append(snapshot[4])
-	_save()
 
 func _leave_board() -> void:
 	if board.progress==board.order.length():
@@ -188,7 +174,6 @@ func _input(event: InputEvent) -> void:
 	bits |= 1<<i
 	_play(SLIDE)
 	if bits==63: _clean_done()
-	_save()
 	queue_redraw()
 
 func _clean_done() -> void:

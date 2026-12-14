@@ -201,7 +201,9 @@ func run():
 	press("试拍")
 	press("合上相册")
 	await render_stage()
-	check(Save.load_windmill()==Vector2i(S.CAMERA,3))
+	check(Save.load_windmill().x==S.TOWER)
+	# A legacy camera save must still open with the photo flags intact.
+	Save.save_checkpoint(Save.Checkpoint.WINDMILL,Vector2i(S.CAMERA,3))
 	town.queue_free()
 	await process_frame
 	town=load("res://town.tscn").instantiate()

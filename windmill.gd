@@ -243,7 +243,6 @@ func _act(i: int) -> void:
 			match i:
 				0:
 					game.flags |= Puzzle.TEST_PHOTO
-					checkpoint.emit(Vector2i(game.stage, game.flags))
 					album = 2
 				1, 2:
 					next[i-1] = 1-next[i-1]

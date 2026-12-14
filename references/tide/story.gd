@@ -79,14 +79,17 @@ func solve(index):
 		await b._tap(pair[1])
 		count += 1
 		assert(b.history.size()==count and not b.error)
-		assert(Save.load_moves().size()==2*count)
-		if count==1:
+		assert(Save.load_moves().is_empty() if index!=0 or count==1 else Save.load_moves()==PackedByteArray(MOVES[index][0]))
+		if count==1 and index==0:
 			var original = b.board
+			assert(Save.load_detail(Save.Checkpoint.TIDE).x==T.STARTS[index])
+			# Explicitly exercise saves made before chapter-only saving.
+			Save.save_checkpoint(Save.Checkpoint.TIDE,Vector2i(story.stage,0),PackedByteArray(pair))
 			await restore()
 			b = story.board
 			assert(b.board==original and b.history.size()==1)
 			b._undo_step()
-			assert(b.progress==0 and Save.load_moves().is_empty())
+			assert(b.progress==0 and Save.load_moves()==PackedByteArray(pair))
 			b._tap(pair[0])
 			await b._tap(pair[1])
 	assert(b.progress==b.order.length())
@@ -111,7 +114,7 @@ func run():
 	await use(865)
 	for i in 6:
 		if i==3:
-			await restore()
+			assert(Save.load_detail(Save.Checkpoint.TIDE).x==S.INTRO)
 			assert(story.bits==7)
 		var event := InputEventMouseButton.new()
 		event.pressed = true
@@ -123,7 +126,7 @@ func run():
 	await solve(0)
 	await use(1140)
 	await use(430)
-	await restore()
+	assert(Save.load_detail(Save.Checkpoint.TIDE).x==S.OUT)
 	assert(story.walk.flags==1)
 	await walk(602)
 	Input.action_press(&"right")
@@ -150,7 +153,7 @@ func run():
 	story._choose_piece(0)
 	story._choose_piece(3)
 	await frames()
-	await restore()
+	assert(Save.load_detail(Save.Checkpoint.TIDE).x==S.OUT)
 	assert(story.value==21)
 	for i in [1,2]:
 		story._choose_piece(i)
@@ -162,7 +165,7 @@ func run():
 	assert(story.stage==S.TRAIL)
 	for i in [1,4,5,6]: story._choose_piece(i)
 	await button("退一步")
-	await restore()
+	assert(Save.load_detail(Save.Checkpoint.TIDE).x==S.OUT)
 	assert(story.value==50)
 	story._choose_piece(6)
 	await button("确认")

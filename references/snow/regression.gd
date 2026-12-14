@@ -104,7 +104,7 @@ func run():
 	await use_at(770,"推雪橇")
 	for round_index in 3:
 		if round_index==2:
-			await restore()
+			check(Save.load_detail(Save.Checkpoint.SNOW).x==S.POND)
 			check(w.game.stage==S.LAST)
 			w.journal.toggle()
 			check(w.journal.tasks["第二趟雪橇"].completed and not w.journal.tasks["第三趟雪橇"].completed)

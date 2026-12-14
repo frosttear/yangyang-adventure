@@ -1,6 +1,5 @@
 extends Control
 
-signal saved(data: int)
 signal leave(stage: int,data: int)
 
 const R := preload("res://rain_state.gd")
@@ -81,9 +80,6 @@ func _button(label: String,r: Rect2,callback: Callable,clear := false) -> void:
 	buttons.append(b)
 	add_child(b)
 
-func packed() -> int:
-	return setting | (count<<3) | ((hook<<5) if trial else 0)
-
 func _failed() -> bool:
 	if trial:
 		return count>0 and R.route(setting,count)[-1]!=R.ORDER[count-1]
@@ -108,14 +104,14 @@ func _refresh() -> void:
 
 func _report() -> void:
 	if _done():
-		message = "三只棘爪锁住了！窗下又传来敲击声。" if trial else "两轮都接住了。树根底下一滴也没漏！"
+		message = "三根绳都拉紧了！雨篷遮住了小鼠的窗。" if trial else "两轮都接住了。树根底下一滴也没漏！"
 	elif _failed():
 		if trial:
 			message = ["顶绳被外沿缠住了。","篷脚还够不到地钩。","水流进了树根。","篷布还压着外沿。"][R.route(setting,count)[-1]]
 		else: message = "四瓢过后，树根又湿了。" if hook==0 else "小缸满了，花圃还空着一条沟。"
 	elif trial:
-		message = ["铜斗可以拨动，三根绳各牵着雨篷的一处。","篷顶撑起来了，外沿能动了。","外沿已经伸出。地钩就在篷脚下。"][count]
-	else: message = "每四瓢两只小缸各接一瓢，花圃接两瓢。树根要保持干燥。"
+		message = ["点下方的出口试拉篷绳，看看哪根能先动。点铜斗可改变水流方向。","篷顶撑起来了，外沿能动了。","外沿已经伸出。地钩就在篷脚下。"][count]
+	else: message = "每轮四瓢，连续两轮都要接好水。"
 	_refresh()
 
 func _help() -> void:
@@ -142,7 +138,6 @@ func _flip(i: int) -> void:
 	setting ^= 1<<i
 	_play(i)
 	_report()
-	saved.emit(packed())
 
 func _drain() -> void:
 	pouring = false
@@ -151,7 +146,6 @@ func _drain() -> void:
 	pointer = -1
 	fox_at = 115
 	_report()
-	saved.emit(packed())
 
 func _start(auto: bool) -> void:
 	if pouring or _failed() or _done(): return
@@ -159,7 +153,7 @@ func _start(auto: bool) -> void:
 	automatic = auto
 	phase = 0
 	show_part = -1
-	message = "小狐狸「我上来调！……等等，你再放一瓢，我在底下看。」" if trial and count<=1 else "留意刚才接到水的铜斗。"
+	message = "小狐狸「我在下面看着，看水拉动了哪根绳！」" if trial and count<=1 else "留意刚才接到水的铜斗。"
 	_refresh()
 
 func _exit() -> void:
@@ -188,7 +182,6 @@ func _process(delta: float) -> void:
 		_play(pointer)
 		pouring = false
 		_report()
-		saved.emit(packed())
 		if automatic and not _failed() and not _done(): _start(true)
 	queue_redraw()
 
@@ -206,10 +199,13 @@ func _draw() -> void:
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("#102d31ef")
 	panel.set_corner_radius_all(20)
-	draw_style_box(panel,Rect2(842,83,422,446))
-	_word("三声雨" if trial else "给雨留一条路",858,127,390,29,GOLD)
-	_word("让雨篷完整展开" if trial else "四瓢一轮，连试两轮",854,168,398,23)
-	draw_multiline_string(FONT,Vector2(874,216),message,HORIZONTAL_ALIGNMENT_LEFT,360,23,-1,CREAM)
+	draw_style_box(panel,Rect2(842,64,422,465))
+	_word("三声雨" if trial else "给雨留一条路",858,103,390,28,GOLD)
+	var fixed := count-int(_failed())
+	_word("撑开雨篷，替小鼠的窗挡雨" if trial else "让树根保持干燥，别让床下进水",854,141,398,24)
+	_word("用三瓢水按顺序拉紧三根篷绳" if trial else "每轮左右缸各一瓢，花圃两瓢",854,175,398,23,LIGHT)
+	draw_line(Vector2(870,189),Vector2(1236,189),Color("#466362"),2)
+	draw_multiline_string(FONT,Vector2(874,221),message,HORIZONTAL_ALIGNMENT_LEFT,360,23,-1,CREAM)
 	var paths := R.route(setting,count)
 	var current := R.facing(setting,count)
 	var next := R.route(setting,count+1)[-1]
@@ -251,12 +247,18 @@ func _draw() -> void:
 			draw_texture_rect_region(props,Rect2(p.x-72,p.y+4,36,42),R.BUCKET)
 		var label: String = R.OUTLETS[i] if trial else ["左缸","右缸","树根","花圃"][i]
 		_word(label,p.x-71,p.y+29,142,23,GOLD if i==show_part else CREAM)
+		if trial:
+			var secured := i!=2 and R.ORDER.find(i)<fixed
+			var status := "已拉紧" if secured else ("未拉紧" if i!=2 else "排水沟")
+			if _failed() and pointer==i: status = "漏水" if i==2 else "拉不动"
+			_word(status,p.x-71,p.y+60,142,21,LIGHT if secured else GOLD)
+			if i!=2: draw_line(p+Vector2(0,86),Vector2(425,477),Color("#dac18b"),2,true)
+			continue
 		for j in totals[i]:
 			draw_circle(p+Vector2((j-(totals[i]-1)*0.5)*26,58),10,LIGHT)
 		if not trial and i!=2:
 			for j in (2 if i==3 else 1):
 				draw_line(p+Vector2(-14,75+j*5),p+Vector2(14,75+j*5),GOLD,2)
-		if trial and i!=2: draw_line(p+Vector2(0,86),Vector2(425,477),Color("#dac18b"),2,true)
 	if not trial and hook:
 		var redirected := Vector2(327 if hook==1 else 723,440)
 		_pipe(Vector2(522,440),redirected,true)
@@ -265,10 +267,9 @@ func _draw() -> void:
 	if not trial:
 		_word("第二轮" if count>4 else "第一轮",335,486,175,22,GOLD)
 	draw_style_box(panel,Rect2(19,17,280,58))
-	_word("第 %d / %d 瓢" % [count,3 if trial else 8],22,56,270,24)
+	_word("已拉紧 %d / 3 根绳" % fixed if trial else "第 %d / 8 瓢" % count,22,56,270,24)
 	_word(" · ".join(_trace(paths)),14,526,810,20)
 	if trial:
-		var fixed := count-int(_failed())
 		var height := 28 if fixed>=1 or show_part==0 else 5
 		var width := 122 if fixed>=2 or show_part==3 else 44
 		var tip := Vector2(425+width,482-height+18)

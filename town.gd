@@ -29,6 +29,7 @@ var scarf_state := ScarfState.HUNG
 var replaying := false
 var replay_detail := Vector2i.ZERO
 var checkpoint := ChapterSave.Checkpoint.NONE
+var saved_book_chapter := -1
 var show_opening := false
 var opening_layer: CanvasLayer
 var hud_layer: CanvasLayer
@@ -453,9 +454,9 @@ func _place_save_notice(bottom_margin: float) -> void:
 	save_notice.offset_bottom = -bottom_margin
 
 
-func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO, moves := PackedByteArray()) -> void:
+func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO, moves := PackedByteArray()) -> bool:
 	if replaying:
-		return
+		return false
 	if save_notice_tween and save_notice_tween.is_running():
 		save_notice_tween.kill()
 	save_notice.modulate.a = 1.0
@@ -471,6 +472,7 @@ func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO, 
 		save_notice_tween.tween_interval(2.1)
 	save_notice_tween.tween_property(save_notice, "modulate:a", 0.0, 0.22)
 	save_notice_tween.tween_callback(save_notice.hide)
+	return saved
 
 
 func _show_opening() -> void:
@@ -598,16 +600,22 @@ func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: Chapt
 	opening_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	touch_controls.set_process_input(false)
 	set_process_unhandled_input(false)
+	# Only chapter boundaries and the ending may write or show the save notice.
+	# Loading an old mid-chapter save must not roll it back at a room transition.
+	var starts: Array = ChapterSave.BOOK_STARTS[level]
+	saved_book_chapter = -1
+	if checkpoint==level:
+		saved_book_chapter = starts.size() if detail.x==ending else ChapterSave.book_chapter(level,detail.x)
 	story.checkpoint.connect(func(data: Vector2i) -> void:
-		var margin := 112 if data.x == ending else 8
-		if level==ChapterSave.Checkpoint.RAIN and not story.walk:
-			margin = 8 if story.rig else 115
-		if level==ChapterSave.Checkpoint.TIDE and data.x in story.T.WINDOWS:
-			margin = 380
+		var milestone := starts.size() if data.x==ending else starts.find(data.x)
+		if replaying or milestone<=saved_book_chapter: return
+		var margin := 112 if data.x==ending else 8
+		if level==ChapterSave.Checkpoint.RAIN and not story.walk: margin = 115
 		if get_window().content_scale_size.y > TouchControls.SCENE_HEIGHT:
 			margin += TouchControls.STRIP_HEIGHT
 		_place_save_notice(margin)
-		save_checkpoint(level, data, story.moves if level==ChapterSave.Checkpoint.TIDE else PackedByteArray()))
+		if save_checkpoint(level,data):
+			saved_book_chapter = milestone)
 	shade.add_child(story)
 	save_notice.get_parent().reparent(opening_layer)
 	_place_save_notice(8 + maxi(0, get_window().content_scale_size.y - TouchControls.SCENE_HEIGHT))

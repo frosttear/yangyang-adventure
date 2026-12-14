@@ -71,7 +71,6 @@ func _enter(at: int,data := 0) -> void:
 			rig = Rig.new()
 			add_child(rig)
 			rig.setup(at,data,art.textures)
-			rig.saved.connect(_record)
 			rig.leave.connect(_enter)
 		_:
 			walk = Walk.new()

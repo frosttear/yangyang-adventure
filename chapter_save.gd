@@ -82,12 +82,38 @@ static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO, mov
 	return error == OK
 
 
+const Wind := preload("res://windmill_puzzles.gd").Stage
+const Snow := preload("res://snow_puzzles.gd").Stage
+const BOOK_STARTS := {
+	Checkpoint.WINDMILL: [Wind.INTRO, Wind.LANDING, Wind.PIER, Wind.TOWER],
+	Checkpoint.SNOW: [Snow.INTRO, Snow.POND, Snow.DOOR, Snow.DESK],
+	Checkpoint.WORKSHOP: Workshop.STARTS,
+	Checkpoint.TIDE: Tide.STARTS,
+	Checkpoint.GARDEN: Garden.STARTS,
+	Checkpoint.RAIN: Rain.STARTS,
+}
+
+# Old saves may point inside a puzzle. Stage ids are not in story order.
+static func book_chapter(level: Checkpoint, stage: int) -> int:
+	match level:
+		Checkpoint.WINDMILL:
+			if stage in [Wind.LANDING, Wind.BRIDGE, Wind.CROSSING]: return 1
+			if stage in [Wind.PIER, Wind.QUAY, Wind.OIL, Wind.FERRY]: return 2
+			if stage in [Wind.TOWER, Wind.LIGHT, Wind.FOCUS, Wind.SHADOW, Wind.LIT,
+					Wind.RETURN, Wind.HOME, Wind.GROUP, Wind.CAMERA, Wind.END]: return 3
+			return 0
+		Checkpoint.SNOW: return BOOK_STARTS[level].bsearch(stage,false)-1
+		Checkpoint.WORKSHOP: return Workshop.chapter(stage)
+		Checkpoint.TIDE: return Tide.chapter(stage)
+		Checkpoint.GARDEN: return Garden.chapter(stage)
+		Checkpoint.RAIN: return Rain.chapter(stage)
+	return -1
+
+
 static func replay_chapters() -> Array[Dictionary]:
 	var checkpoint := load_checkpoint()
 	if checkpoint == Checkpoint.NONE:
 		return []
-	var wind := preload("res://windmill_puzzles.gd").Stage
-	var snow := preload("res://snow_puzzles.gd").Stage
 	var entries: Array[Dictionary] = []
 	var titles := ["序章 · 仔仔的围巾", "第一章 · 集市开张", "第二章 · 送到蓝窗的信",
 		"第三章 · 苹果从哪边来", "第四章 · 留一盏灯", "第五章 · 风车房的水闸",
@@ -99,33 +125,11 @@ static func replay_chapters() -> Array[Dictionary]:
 	titles.append_array(Garden.TITLES)
 	titles.append_array(Rain.TITLES)
 	var latest := mini(checkpoint, Checkpoint.APPLES_DELIVERED)
-	if checkpoint == Checkpoint.WINDMILL:
-		var stage := load_windmill().x
-		latest = 5
-		if stage in [wind.LANDING, wind.BRIDGE, wind.CROSSING]:
-			latest = 6
-		elif stage in [wind.PIER, wind.QUAY, wind.OIL, wind.FERRY]:
-			latest = 7
-		elif stage in [wind.TOWER, wind.LIGHT, wind.FOCUS, wind.SHADOW, wind.LIT,
-				wind.RETURN, wind.HOME, wind.GROUP, wind.CAMERA, wind.END]:
-			latest = 8
-	elif checkpoint == Checkpoint.SNOW:
-		var stage := load_detail(checkpoint).x
-		latest = 12 if stage >= snow.DESK else (11 if stage >= snow.DOOR else (10 if stage >= snow.POND else 9))
-	elif checkpoint == Checkpoint.WORKSHOP:
-		latest = 13 + Workshop.chapter(load_detail(checkpoint).x)
-	elif checkpoint == Checkpoint.TIDE:
-		latest = 17 + Tide.chapter(load_detail(checkpoint).x)
-	elif checkpoint == Checkpoint.GARDEN:
-		latest = 21 + Garden.chapter(load_detail(checkpoint).x)
-	elif checkpoint == Checkpoint.RAIN:
-		latest = 25 + Rain.chapter(load_detail(checkpoint).x)
-	var starts := [wind.INTRO, wind.LANDING, wind.PIER, wind.TOWER,
-		snow.INTRO, snow.POND, snow.DOOR, snow.DESK]
-	starts.append_array(Workshop.STARTS)
-	starts.append_array(Tide.STARTS)
-	starts.append_array(Garden.STARTS)
-	starts.append_array(Rain.STARTS)
+	var starts := []
+	for level in BOOK_STARTS:
+		if level==checkpoint:
+			latest = 5 + starts.size() + book_chapter(checkpoint,load_detail(checkpoint).x)
+		starts.append_array(BOOK_STARTS[level])
 	for i in range(latest + 1):
 		var level := i if i < 5 else (Checkpoint.WINDMILL if i < 9 else Checkpoint.SNOW)
 		if i >= 13: level = Checkpoint.WORKSHOP
