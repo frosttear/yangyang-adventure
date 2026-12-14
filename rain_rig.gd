@@ -92,25 +92,37 @@ func _done() -> bool:
 	return R.totals(paths.slice(0,4),hook)==[1,1,0,2] and R.totals(paths.slice(4),hook)==[1,1,0,2]
 
 func _refresh() -> void:
-	for i in 3: buttons[i].disabled = pouring or count>0
+	if _done():
+		for i in 11: buttons[i].hide()
+		var next_button := buttons[11]
+		next_button.disabled = false
+		next_button.text = "看看窗下" if trial else "跟着雨滴走"
+		next_button.position.y = 350
+		next_button.size.y = 76
+		for mode in ["normal","hover","pressed"]:
+			next_button.get_theme_stylebox(mode).bg_color = GOLD if mode=="normal" else CREAM
+			next_button.add_theme_color_override("font_color" if mode=="normal" else "font_"+mode+"_color",DARK)
+		queue_redraw()
+		return
+	for i in 3: buttons[i].disabled = pouring
 	for i in range(3,7): buttons[i].disabled = pouring
 	buttons[7].disabled = pouring or _failed() or _done()
 	buttons[8].disabled = buttons[7].disabled
 	buttons[9].disabled = not pouring and count==0
 	buttons[10].disabled = pouring
 	buttons[11].disabled = pouring
-	buttons[11].text = ("看看窗下" if trial else "跟着雨滴走") if _done() else ("回到猫道" if trial else "去看树根")
+	buttons[11].text = "回到猫道" if trial else "去看树根"
 	queue_redraw()
 
 func _report() -> void:
 	if _done():
-		message = "三根绳都拉紧了！雨篷遮住了小鼠的窗。" if trial else "两轮都接住了。树根底下一滴也没漏！"
+		message = "小狐狸「听，窗下又有动静了。小鼠在叫我们吗？」" if trial else "两轮都接住了。树根底下一滴也没漏！"
 	elif _failed():
 		if trial:
 			message = ["顶绳被外沿缠住了。","篷脚还够不到地钩。","水流进了树根。","篷布还压着外沿。"][R.route(setting,count)[-1]]
 		else: message = "四瓢过后，树根又湿了。" if hook==0 else "小缸满了，花圃还空着一条沟。"
 	elif trial:
-		message = ["点下方的出口试拉篷绳，看看哪根能先动。点铜斗可改变水流方向。","篷顶撑起来了，外沿能动了。","外沿已经伸出。地钩就在篷脚下。"][count]
+		message = ["点下方试拉，绳子会自己松开。先拨好铜斗，再放水拉紧。","篷顶撑起来了，外沿能动了。","外沿已经伸出。地钩就在篷脚下。"][count]
 	else: message = "每轮四瓢，连续两轮都要接好水。"
 	_refresh()
 
@@ -124,8 +136,18 @@ func _help() -> void:
 func _inspect(i: int) -> void:
 	show_part = i
 	clear_time = 1.3
-	message = ["绳子提起篷顶，给外沿让路。","这根绳拉住篷脚。地钩在最外面。","这条旧沟一直通到小鼠床下。","拉住外沿，篷脚才能伸到地钩。"][i] if trial else [
-		"左缸只有一道水痕。","右缸每轮也只能接一瓢。","回流口下有一片会翻面的宽叶。","花圃有两条引水沟。"][i]
+	if not trial:
+		message = ["左缸只有一道水痕。","右缸每轮也只能接一瓢。","回流口下有一片会翻面的宽叶。","花圃有两条引水沟。"][i]
+	elif i==2:
+		message = "这里没有绳子。水会沿着旧沟流走。"
+	elif R.ORDER.find(i)<count-int(_failed()):
+		message = R.OUTLETS[i]+"已经拉紧了，绳子一动也不动。"
+	elif _failed():
+		message = "绳子卡住了。泄水复原后再试。"
+	elif i!=R.ORDER[count]:
+		message = "篷脚还够不到地钩。" if i==1 else "篷布压着外沿，拉不动。"
+	else:
+		message = ["篷顶抬起来了","篷脚碰到地钩了","","外沿伸出来了"][i]+"！一松爪又回去了，得靠水拉紧。"
 	_play(i)
 	queue_redraw()
 
@@ -134,7 +156,12 @@ func _play(i: int) -> void:
 	audio.play()
 
 func _flip(i: int) -> void:
-	if count or pouring: return
+	if pouring or _done(): return
+	if count:
+		message = "放水后铜斗会自己翻转。泄水复原后才能重新拨动。"
+		queue_redraw()
+		return
+	show_part = -1
 	setting ^= 1<<i
 	_play(i)
 	_report()
@@ -143,6 +170,7 @@ func _drain() -> void:
 	pouring = false
 	automatic = false
 	count = 0
+	show_part = -1
 	pointer = -1
 	fox_at = 115
 	_report()
@@ -200,10 +228,14 @@ func _draw() -> void:
 	panel.bg_color = Color("#102d31ef")
 	panel.set_corner_radius_all(20)
 	draw_style_box(panel,Rect2(842,64,422,465))
-	_word("三声雨" if trial else "给雨留一条路",858,103,390,28,GOLD)
 	var fixed := count-int(_failed())
-	_word("撑开雨篷，替小鼠的窗挡雨" if trial else "让树根保持干燥，别让床下进水",854,141,398,24)
-	_word("用三瓢水按顺序拉紧三根篷绳" if trial else "每轮左右缸各一瓢，花圃两瓢",854,175,398,23,LIGHT)
+	if _done():
+		_word("雨篷撑好了！" if trial else "分水成功！",854,123,398,34,GOLD)
+		_word("三根绳都拉紧了，小鼠的窗不漏雨了。" if trial else "两轮水都接好了，树根是干的。",854,169,398,21,LIGHT)
+	else:
+		_word("三声雨" if trial else "给雨留一条路",858,103,390,28,GOLD)
+		_word("撑开雨篷，替小鼠的窗挡雨" if trial else "让树根保持干燥，别让床下进水",854,141,398,24)
+		_word("用三瓢水按顺序拉紧三根篷绳" if trial else "每轮左右缸各一瓢，花圃两瓢",854,175,398,23,LIGHT)
 	draw_line(Vector2(870,189),Vector2(1236,189),Color("#466362"),2)
 	draw_multiline_string(FONT,Vector2(874,221),message,HORIZONTAL_ALIGNMENT_LEFT,360,23,-1,CREAM)
 	var paths := R.route(setting,count)
@@ -252,7 +284,9 @@ func _draw() -> void:
 			var status := "已拉紧" if secured else ("未拉紧" if i!=2 else "排水沟")
 			if _failed() and pointer==i: status = "漏水" if i==2 else "拉不动"
 			_word(status,p.x-71,p.y+60,142,21,LIGHT if secured else GOLD)
-			if i!=2: draw_line(p+Vector2(0,86),Vector2(425,477),Color("#dac18b"),2,true)
+			if i!=2:
+				var selected := i==show_part
+				draw_line(p+Vector2(0,86),Vector2(425,477),GOLD if selected else Color("#dac18b"),5 if selected else 2,true)
 			continue
 		for j in totals[i]:
 			draw_circle(p+Vector2((j-(totals[i]-1)*0.5)*26,58),10,LIGHT)
@@ -270,13 +304,14 @@ func _draw() -> void:
 	_word("已拉紧 %d / 3 根绳" % fixed if trial else "第 %d / 8 瓢" % count,22,56,270,24)
 	_word(" · ".join(_trace(paths)),14,526,810,20)
 	if trial:
-		var height := 28 if fixed>=1 or show_part==0 else 5
-		var width := 122 if fixed>=2 or show_part==3 else 44
+		var preview := show_part if fixed<3 and not _failed() and show_part==R.ORDER[fixed] else -1
+		var height := 28 if fixed>=1 or preview==0 else 5
+		var width := 122 if fixed>=2 or preview==3 else 44
 		var tip := Vector2(425+width,482-height+18)
 		draw_texture_rect_region(props,Rect2(361,446-height,101+width*0.36,40+height),R.AWNING)
 		draw_line(Vector2(425,482),Vector2(425,482-height),CREAM,5)
 		draw_line(Vector2(425,482-height),tip,LIGHT,10,true)
-		draw_line(tip,Vector2(tip.x,484 if fixed==3 or show_part==1 else tip.y+5),GOLD,4)
+		draw_line(tip,Vector2(tip.x,484 if fixed==3 or preview==1 else tip.y+5),GOLD,4)
 	if trial:
 		for y in range(325,462,24):
 			draw_line(Vector2(14,y),Vector2(47,y),Color("#ce9363"),6)
