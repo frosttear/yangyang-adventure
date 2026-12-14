@@ -56,6 +56,7 @@ func setup(at: int, images: Dictionary, saved_flags: int) -> void:
 	map_button.visible = not map_label.is_empty()
 	_button(interact_button,"",Rect2(498,98,284,58), interact)
 	interact_button.hide()
+	controls.interaction_button = interact_button
 	_update_view()
 
 func _button(b: Button, title: String, area: Rect2, callback: Callable) -> void:
@@ -195,7 +196,11 @@ func _draw() -> void:
 	var w := maxf(390,FONT.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+40)
 	for row in rows: w = maxf(w,FONT.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+40)
 	draw_style_box(style,Rect2(18,14,w,80+31*(rows.size()-1)))
-	interact_button.position.y = 98+31*(rows.size()-1)
+	var prompt_y := 98+31*(rows.size()-1)
+	# On high platforms the cat stands behind the usual prompt position.
+	if cat.position.y>=prompt_y-10 and cat.position.y-76<prompt_y+interact_button.size.y:
+		prompt_y = int(cat.position.y)+50
+	interact_button.position.y = prompt_y
 	draw_string(FONT,Vector2(36,45),heading,HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#265450"))
 	for i in rows.size():
 		draw_string(FONT,Vector2(36,78+31*i),rows[i],HORIZONTAL_ALIGNMENT_LEFT,-1,23,INK)

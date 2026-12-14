@@ -8,7 +8,7 @@ const FONT := preload("res://assets/town-ui.otf")
 const SCENE_HEIGHT := 548
 const STRIP_HEIGHT := 162
 const COMPACT_STRIP := 104
-const MOVE_HIT_AREA := Rect2(45, -160, 280, 133)
+const MOVE_WIDTH := 640.0
 const MOVE_CENTER := Vector2(181, -90)
 const MOVE_RADIUS := 63.0
 const DEAD_ZONE := 0.14
@@ -20,6 +20,8 @@ const ACTIONS: Array[StringName] = [&"journal", &"speed", &"context", &"jump"]
 var journal_available := true
 var movement_finger := -1
 var movement_offset := Vector2.ZERO
+var movement_center := MOVE_CENTER
+var interaction_button: Button
 var running := false
 var action_fingers: Dictionary[int, int] = {}
 
@@ -43,30 +45,40 @@ func _resize() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch:
-		if not visible and event.pressed:
-			activated.emit()
-			return
-		if not visible:
-			return
-		if event.pressed and not event.canceled:
-			if movement_finger == -1 and MOVE_HIT_AREA.has_point(_control_point(event.position)):
-				movement_finger = event.index
-				_update_movement(_control_point(event.position))
-			else:
-				for i in ACTIONS.size():
-					if (i != 0 or journal_available) and _control_point(event.position).distance_to(_action_center(i)) <= ACTION_HIT_RADIUS:
-						action_fingers[event.index] = i
-						_press_action(ACTIONS[i])
-						break
-		elif event.index == movement_finger:
+	if not (event is InputEventScreenTouch or event is InputEventScreenDrag): return
+	if not visible and event is InputEventScreenTouch and event.pressed:
+		activated.emit()
+	if not is_visible_in_tree(): return
+	if event is InputEventScreenDrag:
+		if event.index == movement_finger:
+			_update_movement(_control_point(event.position))
+		return
+	if not event.pressed or event.canceled:
+		if event.index == movement_finger:
 			movement_finger = -1
+			movement_center = MOVE_CENTER
 			_update_movement(MOVE_CENTER)
 		else:
 			action_fingers.erase(event.index)
 		queue_redraw()
-	elif event is InputEventScreenDrag and event.index == movement_finger:
-		_update_movement(_control_point(event.position))
+		return
+
+	var point := _control_point(event.position)
+	# The journal overlaps the left half. Give actual buttons first refusal.
+	for i in ACTIONS.size():
+		if i == 0 and not journal_available: continue
+		if point.distance_to(_action_center(i)) <= ACTION_HIT_RADIUS:
+			action_fingers[event.index] = i
+			_press_action(ACTIONS[i])
+			queue_redraw()
+			return
+	if movement_finger != -1 or not Rect2(0,0,MOVE_WIDTH,_strip_bottom()).has_point(event.position): return
+	if interaction_button and interaction_button.is_visible_in_tree() and interaction_button.get_global_rect().has_point(event.position):
+		return
+	movement_finger = event.index
+	# Press the drawn pad for immediate input, or drag anywhere else from neutral.
+	movement_center = MOVE_CENTER if point.distance_to(MOVE_CENTER)<=67 else point
+	_update_movement(point)
 
 
 func _notification(what: int) -> void:
@@ -77,11 +89,12 @@ func _notification(what: int) -> void:
 func reset_input() -> void:
 	movement_finger = -1
 	action_fingers.clear()
+	movement_center = MOVE_CENTER
 	_update_movement(MOVE_CENTER)
 
 
 func _update_movement(point: Vector2) -> void:
-	movement_offset = ((point - MOVE_CENTER) / MOVE_RADIUS).limit_length()
+	movement_offset = ((point - movement_center) / MOVE_RADIUS).limit_length()
 	_emit_movement()
 	queue_redraw()
 
@@ -152,13 +165,14 @@ func _draw() -> void:
 		draw_rect(Rect2(0, SCENE_HEIGHT, 1280, strip_height), Color("#352820"))
 		draw_line(Vector2(0, SCENE_HEIGHT), Vector2(1280, SCENE_HEIGHT), Color("#b99b78"), 2.0)
 	draw_set_transform(Vector2(0, height), 0, Vector2.ONE * _control_scale())
-	draw_circle(MOVE_CENTER, 67, Color("#594332dd"), true, -1, true)
-	draw_arc(MOVE_CENTER, 67, 0, TAU, 64, Color("#b99b78"), 2, true)
-	_draw_caption(MOVE_CENTER + Vector2(-48, 0), "←", 19)
-	_draw_caption(MOVE_CENTER + Vector2(48, 0), "→", 19)
-	_draw_caption(MOVE_CENTER + Vector2(0, 48), "↓", 19)
-	draw_circle(MOVE_CENTER + movement_offset * 43, 25, Color("#a97d55"), true, -1, true)
-	_draw_caption(Vector2(280 / _control_scale(), ACTION_Y), "↓ ＋ 跳跃  下跳", 22)
+	draw_circle(movement_center, 67, Color("#594332dd" if movement_center==MOVE_CENTER else "#59433266"), true, -1, true)
+	draw_arc(movement_center, 67, 0, TAU, 64, Color("#b99b78"), 2, true)
+	_draw_caption(movement_center + Vector2(-48, 0), "←", 19)
+	_draw_caption(movement_center + Vector2(48, 0), "→", 19)
+	_draw_caption(movement_center + Vector2(0, 48), "↓", 19)
+	draw_circle(movement_center + movement_offset * 43, 25, Color("#a97d55"), true, -1, true)
+	if movement_finger == -1:
+		_draw_caption(Vector2(350 / _control_scale(), ACTION_Y), "↓ ＋ 跳跃  下跳", 22)
 	var labels := ["日志", "奔跑" if running else "走路", "行动", "跳跃"]
 	for i in ACTIONS.size():
 		if i == 0 and not journal_available:

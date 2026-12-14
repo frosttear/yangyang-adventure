@@ -18,6 +18,7 @@ var snag := 0.0
 var high_step: StaticBody2D
 var clue := -10.0
 var last_tick := -1
+var fox_departure := -1.0
 var seen_root := false
 var tug := false
 
@@ -95,11 +96,13 @@ func _action() -> String:
 	if locked or not cat.is_on_floor(): return ""
 	var y := cat.position.y
 	match stage:
-		S.LANE,S.TRAIL:
+		S.TRAIL:
+			if cat.position.x>1340: return "听窗边的敲击"
+		S.LANE:
 			if y<165 and _near(1000,170): return "翻看叶背"
 			if y>415 and _near(1160): return "拨一下铜斗"
 			if y>415 and _near(717): return "查看空绑带"
-			if cat.position.x>1340: return "听窗边的敲击" if stage==S.TRAIL else "听树屋的动静"
+			if cat.position.x>1340: return "听树屋的动静"
 		S.COIL,S.TAG,S.TIED,S.CROSS:
 			if y<257 and stage==S.TIED:
 				if _near(466,51): return "系个结"
@@ -135,7 +138,7 @@ func interact() -> void:
 		"听树屋的动静": _say("枫叶「右边还在响，左边的叶子却动了。」")
 		"拨一下铜斗":
 			clue = elapsed
-			if stage==S.LANE: _advance(S.LANE,flags|1)
+			_advance(S.LANE,flags|1)
 			_say("哒，哒。雨点落进铜斗，另一串脚印却往树屋去了。")
 		"翻看叶背":
 			_advance(S.TRAIL,flags|2)
@@ -221,6 +224,8 @@ func _travel(seconds: float) -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	if stage==S.LANE:
+		if fox_departure<0 and flags==0 and cat.position.x>=740:
+			fox_departure = elapsed
 		var beat := int(elapsed/0.75)
 		if beat!=last_tick:
 			last_tick = beat
@@ -265,10 +270,12 @@ func _paint_bank() -> void:
 func _lane() -> void:
 	_prop(R.BEAM,Rect2(648,149,544,66))
 	var t := fmod(elapsed,6)
-	var fox_x := 1054+minf(t*172,400)
-	if stage==S.LANE and t<2.3:
-		if elapsed<2.3: _prop(R.POLES,Rect2(fox_x+29,123,82,29))
-		draw_texture_rect_region(textures.rain_cast,Rect2(fox_x-52,124+14*sin(t*6),51,44),Rect2(11,51,218,188))
+	# Only the rain and the leaves repeat. The fox crosses once on approach.
+	var run := elapsed-fox_departure
+	if stage==S.LANE and fox_departure>=0 and run<2.3:
+		var fox_x := 1054+run*172
+		_prop(R.POLES,Rect2(fox_x+29,123,82,29))
+		draw_texture_rect_region(textures.rain_cast,Rect2(fox_x-52,124+14*sin(run*6),51,44),Rect2(11,51,218,188))
 	for i in 5:
 		var p := Vector2(846+i*57,140+sin(i*3.0+t*2)*4)
 		draw_circle(p,8,Color("#d6e78a"))
