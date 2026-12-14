@@ -7,6 +7,9 @@ const FONT := preload("res://assets/town-ui.otf")
 const STREET := preload("res://town.tscn")
 
 
+var cancel_start: Button
+
+
 func _ready() -> void:
 	get_window().content_scale_size = Vector2i(1280, 720)
 	if TouchControls.device_has_touch():
@@ -27,7 +30,6 @@ func _ready() -> void:
 
 	var checkpoint := ChapterSave.load_checkpoint()
 	var start := _menu_button("新的开始", 291)
-	start.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
 	var resume := _menu_button("加载存档", 382)
 	resume.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	resume.pressed.connect(_start_game.bind(checkpoint))
@@ -39,9 +41,60 @@ func _ready() -> void:
 	arcade.position.x = 396
 	arcade.pressed.connect(_show_arcade)
 	if resume.disabled:
+		start.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
 		start.grab_focus()
 	else:
+		start.pressed.connect(_confirm_start.bind(resume))
 		resume.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if cancel_start and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		cancel_start.pressed.emit()
+
+
+func _confirm_start(resume: Button) -> void:
+	if cancel_start:
+		return
+	var menu := get_children().filter(func(child): return child is Button)
+	for button in menu:
+		button.hide()
+	var shade := ColorRect.new()
+	shade.color = Color("#291e17db")
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var card := Panel.new()
+	card.add_theme_stylebox_override("panel", _button_style(Color("#fff0ce")))
+	shade.add_child(card)
+	card.size = Vector2(760, 324)
+	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
+	var note := Label.new()
+	note.text = "要从序章重新开始吗？\n第一次自动保存时，原存档会被覆盖。\n想保留进度，可以用「章节重玩」。"
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_override("font", FONT)
+	note.add_theme_font_size_override("font_size", 30)
+	note.add_theme_color_override("font_color", Color("#573225"))
+	note.add_theme_constant_override("line_spacing", 10)
+	note.position = Vector2(0, 28)
+	note.size.x = card.size.x
+	card.add_child(note)
+	cancel_start = _menu_button("取消", 208)
+	cancel_start.reparent(card, false)
+	cancel_start.position.x = 80
+	var confirm := _menu_button("确认重新开始", 208)
+	confirm.reparent(card, false)
+	confirm.position.x = 425
+	confirm.add_theme_stylebox_override("normal", _button_style(Color("#f4bd91")))
+	confirm.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
+	cancel_start.pressed.connect(func() -> void:
+		shade.hide()
+		shade.queue_free()
+		cancel_start = null
+		for button in menu:
+			button.show()
+		resume.grab_focus())
+	cancel_start.grab_focus()
 
 
 func _show_arcade() -> void:

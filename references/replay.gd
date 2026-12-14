@@ -18,7 +18,21 @@ func run():
 	var title = load("res://title_screen.tscn").instantiate()
 	root.add_child(title)
 	current_scene = title
-	title.find_children("*", "Button", true, false)[2].pressed.emit()
+	var menu = title.find_children("*", "Button", true, false)
+	for escape in [false, true]:
+		menu[0].pressed.emit()
+		assert(title.cancel_start.has_focus() and not menu[0].visible)
+		if escape:
+			var event := InputEventAction.new()
+			event.action = "ui_cancel"
+			event.pressed = true
+			root.push_input(event)
+		else:
+			title.cancel_start.pressed.emit()
+		await process_frame
+		assert(menu[1].has_focus() and menu[0].visible)
+		assert(FileAccess.get_file_as_bytes(Save.SAVE_PATH) == before)
+	menu[2].pressed.emit()
 	var buttons = title.find_children("*", "Button", true, false)
 	var snow = buttons.filter(func(b): return b.text.begins_with("第九章"))[0]
 	var first = buttons.filter(func(b): return b.text.begins_with("第一章"))[0]
@@ -56,6 +70,22 @@ func run():
 	assert(current_scene.opening_layer.get_child(0).get_child(0).wish == 2)
 	current_scene.queue_free()
 	await process_frame
+	for existing in [true, false]:
+		if not existing:
+			DirAccess.remove_absolute(Save.SAVE_PATH)
+		title = load("res://title_screen.tscn").instantiate()
+		root.add_child(title)
+		current_scene = title
+		title.find_children("*", "Button", true, false)[0].pressed.emit()
+		if existing:
+			title.find_children("*", "Button", true, false).filter(func(b): return b.text=="确认重新开始")[0].pressed.emit()
+		await scene_changed
+		assert(current_scene.show_opening and not current_scene.replaying)
+		assert(FileAccess.file_exists(Save.SAVE_PATH) == existing)
+		if existing:
+			assert(FileAccess.get_file_as_bytes(Save.SAVE_PATH) == before)
+		current_scene.queue_free()
+		await process_frame
 	OS.delay_msec(200)
 	await process_frame
 	print("REPLAY PASS")
