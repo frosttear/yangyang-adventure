@@ -55,61 +55,28 @@ static func snow_board(game: Snow, kind: int, level: int) -> void:
 				for wheel in Snow.LEVERS[pulls[i]%3]:
 					game.state[wheel] = posmod(game.state[wheel]-1,5)
 
-# Starting with boxes on goals, walk to a free side and pull a box back.
-# Reversing the exact player path is a witness solution for the generated board.
-static func crates(game: Mill, level: int) -> Array:
+const CRATES := preload("res://arcade_crates.gd").BOARDS
+
+# Reflect the entire room, including its walls. Keep adventure boards untouched.
+static func crates(game: Mill, level: int, index: int, flip: int) -> int:
+	var puzzle: Array = CRATES[level][index]
+	var layout: String = puzzle[0]
 	game.start(Mill.Stage.STORE)
-	var solution := []
-	var best := -1
-	var initial := []
-	var targets := []
-	var cells := range(56).filter(func(i): return not game.wall(i))
-	for attempt in 18:
-		cells.shuffle()
-		game.state = cells.slice(0,level+2)
-		var goals := game.state.slice(1)
-		var reverse := []
-		for step in 4+level*5:
-			var queue := [game.state[0]]
-			var routes := {game.state[0]:[]}
-			var options := []
-			var head := 0
-			while head < queue.size():
-				var here: int = queue[head]
-				head += 1
-				for d in STEPS:
-					var dest: int = here+d
-					if game.wall(dest) or game.state.find(dest,1)>=0: continue
-					if not routes.has(dest):
-						routes[dest] = routes[here]+[d]
-						queue.append(dest)
-					var box := game.state.find(here-d,1)
-					if box>=1: options.append([here,d,box])
-			if options.is_empty(): break
-			var choice: Array = options.pick_random()
-			reverse.append_array(routes[choice[0]])
-			reverse.append(choice[1])
-			game.state[0] = choice[0]+choice[1]
-			game.state[choice[2]] = choice[0]
-			var score := 0
-			for box in game.state.slice(1):
-				var distance := 99
-				for g in goals:
-					distance = mini(distance,absi(box%8-g%8)+absi(box/8-g/8))
-				score += distance
-			if score>best and score>0:
-				best = score
-				initial = game.state.duplicate()
-				targets = goals
-				solution = reverse.duplicate()
-			if best>=2+level*2: break
-		if best>=2+level*2: break
-	if initial.is_empty():
-		# There is open floor on row 5, even if all random pulls were blocked.
-		initial = [41,42,21,35].slice(0,level+2)
-		targets = [43,21,35].slice(0,level+1)
-		solution = [-1]
-	game.state = initial
-	game.goals.assign(targets)
-	solution.reverse()
-	return solution.map(func(d): return -d)
+	game.board = []
+	game.goals.clear()
+	game.state = [0]
+	for y in 7:
+		var row := ""
+		for x in 8:
+			var cell := 8*y+x
+			var source := 8*(6-y if flip&2 else y)+(7-x if flip&1 else x)
+			var tile := layout[source]
+			row += tile
+			match tile:
+				"@", "+":
+					game.state[0] = cell
+					if tile=="+": game.goals.append(cell)
+				"$": game.state.append(cell)
+				".": game.goals.append(cell)
+		game.board.append(row)
+	return puzzle[1]

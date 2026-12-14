@@ -24,12 +24,20 @@ func run() -> void:
 	var arcade := Arcade.new()
 	root.add_child(arcade)
 	for level in 3:
+		for index in G.CRATES[level].size():
+			for flip in 4:
+				var mill := G.Mill.new()
+				var best := G.crates(mill,level,index,flip)
+				assert(best >= [6,13,21][level] and mill.goals.size()==level+2)
+				assert(not mill.solved())
+				var pushes := 0
+				for key in G.CRATES[level][index][2]:
+					var d: int = G.STEPS["LUDR".find(key)]
+					if (abs(d)==1 and flip&1) or (abs(d)==8 and flip&2): d = -d
+					if mill.state[0]+d in mill.state: pushes += 1
+					mill.move(d)
+				assert(mill.solved() and pushes==best)
 		for n in 30:
-			var mill := G.Mill.new()
-			var solution := G.crates(mill,level)
-			assert(not mill.solved() and mill.goals.size()==level+1)
-			for d in solution: mill.move(d)
-			assert(mill.solved())
 			var game := G.Snow.new()
 			G.snow_board(game,G.Kind.ICE,level)
 			var route := game.route()
@@ -51,6 +59,14 @@ func run() -> void:
 			await process_frame
 			assert(arcade.playing and not arcade._won())
 			var start := arcade.initial.duplicate()
+			if kind==G.Kind.BOX:
+				for i in 4:
+					if start[0]+G.STEPS[i] in start:
+						arcade._push(i)
+						if arcade.pushes: break
+				assert(arcade.pushes==1)
+				arcade._tools(0)
+				assert(arcade.pushes==0 and arcade.mill.state==start)
 			if kind==G.Kind.PHOTO:
 				for i in start.size():
 					if arcade.mill.state[i]!=i:

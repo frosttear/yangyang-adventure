@@ -33,6 +33,9 @@ const PHOTO_RECT := Rect2(100,28,656,492)
 var available := 0
 var kind := 0
 var level := 0
+var rooms := [[], [], []]
+var minimum_pushes := 0
+var pushes := 0
 var playing := false
 var mill := Warehouse.new()
 var initial := []
@@ -116,7 +119,10 @@ func _new_round() -> void:
 	var old := [initial,mill.goals.duplicate(),game.ticket,game.grooves,game.destination]
 	for attempt in 4:
 		if kind==K.BOX:
-			Generator.crates(mill,level)
+			if rooms[level].is_empty():
+				rooms[level] = range(Generator.CRATES[level].size())
+				rooms[level].shuffle()
+			minimum_pushes = Generator.crates(mill,level,rooms[level].pop_back(),randi_range(0,3))
 		elif kind==K.PHOTO:
 			mill.start(Warehouse.Stage.PHOTO)
 			photo_size = Vector2i(4+level,3+level)
@@ -131,6 +137,7 @@ func _new_round() -> void:
 	_restart()
 
 func _restart() -> void:
+	pushes = 0
 	asked = false
 	preview = false
 	feedback = ""
@@ -152,6 +159,8 @@ func _won() -> bool:
 func _tools(i: int) -> void:
 	if i==1: _restart()
 	elif kind<=K.PHOTO:
+		if kind==K.BOX and not mill.history.is_empty() and mill.state[0] in mill.history.back():
+			pushes -= 1
 		mill.undo()
 		feedback = ""
 		_refresh()
@@ -161,6 +170,8 @@ func _push(i: int) -> void:
 	if _won(): return
 	var count := mill.history.size()
 	mill.move(Generator.STEPS[i])
+	if count!=mill.history.size() and mill.state[0] in mill.history.back():
+		pushes += 1
 	feedback = "这里推不动，试试绕到另一边。" if count==mill.history.size() else ""
 	_play(LATCH if _won() else CLICK)
 	_refresh()
@@ -251,7 +262,7 @@ func _draw() -> void:
 		elif available:
 			_text(NAMES[kind],646,174,520,34)
 			_text(RULES[kind],646,225,548,23)
-			var detail: String = [["一只木箱","两只木箱","三只木箱"],["12 块","20 块","30 块"],["只需交换","两片反向","四片反向"],["最少 3 步","最少 6 步","最少 10 步"],["2 至 4 次","5 至 7 次","8 至 10 次"]][kind][level]
+			var detail: String = [["双箱 · 至少 6 推","三箱 · 至少 13 推","四箱 · 至少 21 推"],["12 块","20 块","30 块"],["只需交换","两片反向","四片反向"],["最少 3 步","最少 6 步","最少 10 步"],["2 至 4 次","5 至 7 次","8 至 10 次"]][kind][level]
 			_label(detail,Vector2(622,355),235,23,TEAL)
 			_label("每局随机出题",Vector2(622,451),235,22,TEAL)
 		else:
@@ -268,9 +279,11 @@ func _draw() -> void:
 		K.ICE: _pond()
 		K.PRESS: _press()
 	if _won():
-		_label("挑战完成！",Vector2(850,194),395,36,TEAL)
+		_label("最少推数通关！" if kind==K.BOX and pushes==minimum_pushes else "挑战完成！",Vector2(850,194),395,36,TEAL)
 		var moves := mill.history.size() if kind<=K.PHOTO else game.history.size()
 		_label("%s  ·  %d 步" % [LEVELS[level],moves],Vector2(850,268),395,26)
+		if kind==K.BOX:
+			_label("推箱 %d 次 · 最少 %d 次" % [pushes,minimum_pushes],Vector2(850,310),395,23,TEAL)
 	elif kind==K.PRESS and press_help:
 		_press_guide()
 	else:
@@ -278,5 +291,8 @@ func _draw() -> void:
 		_text(RULES[kind],868,188,365,20)
 		if feedback:
 			_text(feedback,868,265,365,19,TEAL)
-		elif kind<=K.PHOTO:
+		elif kind==K.BOX:
+			_label("已走 %d 步 · 推箱 %d 次" % [mill.history.size(),pushes],Vector2(868,278),365,22,TEAL)
+			_label("本题最少推 %d 次" % minimum_pushes,Vector2(868,314),365,22,TEAL)
+		elif kind==K.PHOTO:
 			_label("已走 %d 步" % mill.history.size(),Vector2(868,314),365,22,TEAL)
