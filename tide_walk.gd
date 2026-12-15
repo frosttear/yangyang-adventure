@@ -45,7 +45,7 @@ func _build() -> void:
 				slope.polygon = PackedVector2Array([a,b,b+Vector2.DOWN*90,a+Vector2.DOWN*90])
 				rock.add_child(slope)
 				world.add_child(rock)
-		if stage==S.TRACK: _say("潮水退了。脚印一路穿过浅滩，去往右边的潮池。")
+		if stage==S.TRACK: _say("哥哥「这儿缺了个尖。是她！上回磕的，回来还不许我看。」\n羊羊「那边上这几排小的呢？」")
 		spawn = Vector2(1420 if stage==S.RETURN else 226,374)
 		if stage==S.FIND: update_springs()
 		if stage==S.RETURN: _say("羊羊「要是前后两排灯能一起亮，最小的那只也敢走了吧？」")
@@ -55,7 +55,7 @@ func _build() -> void:
 		_solid(1240,0,34,548)
 		spawn = Vector2(390 if stage in [S.BACK,S.CROSS] else 125,390)
 		if stage in [S.ALIGN,S.CROSS]: _otter(215,378)
-		if stage==S.BACK: _say("妹妹「你跟哥哥说一声，我没事。我再陪他们一会儿。」\n羊羊「好。你们四个就在这儿等我。」")
+		if stage==S.BACK: _say("哥哥「我在这儿陪她说话。羊羊，灯的事就拜托你了。」\n羊羊「好。你们等我回来。」")
 		if stage==S.CROSS:
 			for p in STEPS: _solid(int(p.x)-56,int(p.y),112,16,true)
 			_say("妹妹「石头看得见了。谁想先走？」\n羊羊「我先。你们看我踩哪儿。」")
@@ -76,10 +76,11 @@ func _build() -> void:
 			world.add_child(knock)
 			_say("水獭「听，那边又响了两声。」")
 		if stage==S.OUT: _say("哥哥「只亮了最近一盏。妹妹还在雾那边。」\n水獭「昨晚浪打进窗，把转灯的铜簧都卷到礁滩上了。」")
-		if stage==S.INSTALL: _say("水獭「四枚铜簧，每拨一次就松掉一枚。」\n羊羊「可从浮标到潮池，我数到了五盏灯……」")
-		if stage==S.FOLLOW: _say("哥哥「这儿缺了个尖。是她！上回磕的，回来还不许我看。」\n羊羊「那边上这几排小的呢？」")
-		if stage==S.TURN: _say("哥哥「她呢？怎么就你回来了？」\n羊羊「她没事。还有三个小家伙怕黑，她留下陪他们了。」")
-		if stage==S.TAKE: _say("水獭「以前修灯的人怕涨潮迷路，就把脚印刻在玻璃上。」\n羊羊「这串脚印……我好像在潮池见过。」")
+		if stage==S.INSTALL: _say("水獭「四枚铜簧，每拨一次就松掉一枚。」\n羊羊「可灯谱上画了五盏灯……」")
+		if stage==S.FOLLOW: _say("哥哥「亮到第五盏了！羊羊，咱们出去看看。」")
+		if stage==S.TURN: _say("水獭「找到妹妹了吗？」\n羊羊「找到了。她还带着三只小蟹。两边的灯能一起亮吗？」")
+		if stage==S.TAKE: _say("咔哒。窗台下的铜槽里滑出一小片玻璃。")
+		if stage==S.CARRY: _say("水獭「老灯匠刻的，涨潮时拿它认路。你先走，我拿上相机就来。」\n羊羊「这串脚印……我在潮池见过。」")
 	cat.position = spawn
 	cat.sprite.flip_h = stage in [S.RETURN,S.BACK,S.INSTALL,S.TURN]
 	rest = spawn

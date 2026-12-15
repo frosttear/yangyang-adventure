@@ -147,14 +147,16 @@ func _fill_journal() -> void:
 		var sequence := ""
 		for digit in board.order: sequence += "日菱月花星心"[int(digit)]
 		goal += " · "+sequence+"（%d/%d）" % [board.progress,board.order.length()]
+	if stage==S.CLEAN and bits==63: goal = "盐霜擦干净了，打开潮汐窗"
+	if stage==S.POOL and walk and not walk.visible: goal = "回灯塔借一束光"
 	_record_tasks([
 		[[S.INTRO,S.KNOCK,S.CLEAN],"窗外的访客","窗外来了一只小螃蟹。妹妹趁退潮出去捡贝壳，平时哥哥敲两下，她也回两下。今天哥哥等了好久，窗外一直静悄悄的。"],
 		[[S.FIRST],"雾里的浮标","水獭找出了灯谱。原来礁滩上的小灯都连着这扇窗。第一束光穿过海雾，浮标亮了起来，羊羊总算看清了脚下的石头。"],
 		[[S.OUT,S.FIND,S.INSTALL],"散落的铜簧","羊羊沿着礁石一路找过去，捡回了散落的四枚铜簧。带回灯塔一看，窗框上正好空着四个位置。"],
 		[[S.FIT],"铜簧的刻度","铜簧看着相像，刻度却各有不同。最后一枚扣进灯座，窗框里传来两声轻响。羊羊想起了小螃蟹兄妹的暗号。"],
 		[[S.SECOND],"一拨两响","这回，窗上的光一拨就响了两声。灯光往礁滩深处挪去，湿漉漉的石头上露出一串横着走的小脚印。"],
-		[[S.FOLLOW,S.TRACK,S.TRAIL,S.POOL],"横着走的脚印","脚印一直通到潮池。妹妹早就听见了哥哥的敲击，可一转身，身后就传来哭声。她守着三只怕黑的小蟹，前面的灯一亮，后面又黑了。"],
-		[[S.BACK,S.RETURN,S.TURN,S.THIRD],"留给回程的光","羊羊折回灯塔。只照亮领路的那只小蟹，走在最后的就会害怕。这一次，潮池两岸的灯一起亮着，给落在后面的小家伙也留了光。"],
+		[[S.FOLLOW,S.TRACK,S.TRAIL,S.POOL],"横着走的脚印","兄妹隔着潮池见了面。妹妹守着三只怕黑的小蟹，前头的灯一亮，后面又黑了。哥哥留下来陪他们说话，羊羊回灯塔找水獭。"],
+		[[S.BACK,S.RETURN,S.TURN,S.THIRD],"留给回程的光","羊羊把潮池的事讲给水獭听。只照亮领路的那只小蟹，走在最后的就会害怕。这一次，潮池两岸的灯一起亮着，给落在后面的小家伙也留了光。"],
 		[[S.TAKE,S.CARRY,S.SHORE,S.ALIGN],"反过来的刻片","羊羊把刻片带回潮池，翻过来对着水面。碎光接成一条路，一阶一阶，刚好够小蟹们横着走过去。"],
 		[[S.CROSS],"走过的路","小蟹们平安过了潮池。"]
 	],stage,goal,T.GUIDES[stage])
@@ -215,8 +217,8 @@ func _draw() -> void:
 				draw_texture_rect_region(art.textures.frost,patch,Rect2(Vector2(62,62)+pos*1.48,Vector2(134,201)*1.48))
 			_panel(Rect2(616,94,610,390),PAPER)
 			_label("雾里的浮标",Vector2(616,160),610,33,TEAL)
-			_label("哥哥「妹妹趁退潮，沿着灯去捡贝壳了。」",Vector2(616,226),610)
-			_label("「我又敲了两下。她平时早敲回来了。」",Vector2(616,269),610)
+			_label("哥哥「我妹妹趁退潮去捡贝壳，雾一来就没影了。」",Vector2(616,226),610)
+			_label("「我敲两下，她也敲两下。今天怎么没回我？」",Vector2(616,269),610)
 			_label("水獭「礁滩的灯都连着这扇窗。还好，灯谱还在。」",Vector2(616,338),610,23)
 			if bits!=63: _label("滑动或轻点玻璃，擦去盐霜",Vector2(616,429),610,25,TEAL)
 		S.POOL:

@@ -72,15 +72,22 @@ func interact() -> void:
 	match a:
 		"": return
 		"查看矮柜": _say("镜灯太高了。旁边的箱子倒是很结实。")
-		"查看玻璃门": _say("门闩连着地板下面的弹簧。玻璃外有一条小尾巴。")
+		"查看玻璃门":
+			if stage==S.CAMERA: _say("玻璃上有四枚爪印。门闩连着地板下的弹簧。")
+			elif stage==S.WELCOME: _say("玻璃外的绳子松了，小老鼠已经进来了。")
+			elif stage>=S.INSERT: _say("小老鼠还在外头等着。")
+			else: _say("玻璃外闪过一条细细的尾巴。")
+		"拉快门绳" when stage>=S.INSERT: _say("第五枚爪印，正好和鼠偶的爪子一样大。")
 		"拉快门绳" when stage != S.CAMERA: _say("喝喝「我就按了一回。」\n兮兮「知道啦。你的爪子哪有那么小。」")
 		"检查风车" when stage != S.AXLE: _say("高处的风车连着一根能拉下来的轴。")
 		"拉木马环" when stage not in [S.RING,S.LATCH]: _say("木马晃了晃。背后的齿轮空转了一圈。")
 		"穿过戏台" when stage < S.CLUES: _say("帷幕卡住了，右边台脚下有东西。")
+		"穿过戏台" when stage>=S.LATCH: _say("鼠偶的底座已经卡进小圆孔了。")
 		"穿过戏台" when stage >= S.PLATES: _say("舞台中央有个小圆孔。")
 		"推开蓝门" when stage != S.KEY: _say("门锁上刻着一个抽屉。")
 		"摆放纸偶" when stage == S.KEY: _say("底座中央还留着一个小圆孔。")
 		"检查蓝门": _say("门后的风吹动了白幕。沿轨道可以回前厅。")
+		"拨开踢脚板" when stage==S.RIDE: _say("木偶拿出来了，里面空空的。")
 		"拨开踢脚板" when stage!=S.MOUSE: _say("板子上有两道划痕。墙里传来窸窸窣窣的响声。")
 		"查看放映机" when stage!=S.PROJECT: _say("放映机旁有一条窄缝，刚好能插一张描图片。")
 		"翻看排练照" when stage!=S.ROLL: _say("一串小脚印从照片边缘延伸出去。")

@@ -40,7 +40,7 @@ func _build() -> void:
 		for i in 3: _platform(372+103*i,364-69*i,114)
 		_solid(656,155,527,18,true)
 		cat.position = Vector2(972 if stage==S.TRAIL else 195,435)
-		if stage==S.LANE: _say("仔仔「它怎么连第二根撑杆也拆了？」")
+		if stage==S.LANE: _say("仔仔「你去看看上头，我再找找底下。」")
 	else:
 		_solid(0,473,WIDTH,75)
 		_solid(172,247,357,15,true)
@@ -134,7 +134,7 @@ func interact() -> void:
 	if action=="": return
 	_tap(note)
 	match action:
-		"查看空绑带": _say("羊羊「木头这儿颜色浅，原来绑着两根竹竿。」")
+		"查看空绑带": _say("羊羊「这儿有两道浅印子，刚好一边一根。」")
 		"听树屋的动静": _say("枫叶「右边还在响，左边的叶子却动了。」")
 		"拨一下铜斗":
 			clue = elapsed
@@ -142,12 +142,12 @@ func interact() -> void:
 			_say("哒，哒。雨点落进铜斗，另一串脚印却往树屋去了。")
 		"翻看叶背":
 			_advance(S.TRAIL,flags|2)
-			_say("羊羊「白尾尖停下了，斗还在响！」")
+			_say("羊羊「叶子背面还沾着白毛。瞧，那截白尾巴往树屋去了！」")
 		"听窗边的敲击": _next(S.REVEAL)
 		"查看对岸的空环": _say("羊羊「树杈顶上有条缝，能看见槽底。」")
 		"沿树根试着拉绳":
 			tug = true
-			_say("红结抵住了放线环。绳长只够直着跨过去。")
+			_say("红结抵住了放线环。再往前走，绳子就绷紧了。")
 		"帮忙送绳卷":
 			await _travel(1.8)
 			_advance(S.TAG)

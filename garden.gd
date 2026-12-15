@@ -80,8 +80,8 @@ func _fill_journal() -> void:
 		[[S.WEDGE,S.ECHO],"水帘另一边","一块积木卡在轮子里，水才走错了路。隔墙挡住了枫叶的视线。羊羊朝铜管敲了一下，水帘那头响起了回声，闸链一点点收紧了。"],
 		[[S.WHEEL,S.PASS],"三枚爪印","缺口挡住了回去的路。三枚爪印对上，叶板在水面上搭起一座小桥。再往前，已经能看见格栅缝里透下来的阳光。"],
 		[[S.HOME,S.REUNION],"回到阳光下","格栅一开，先露出枫叶的鼻尖。羊羊这才知道，刚才听见的两声，一声是说听见啦，另一声是催羊羊快点。船要开了！"],
-		[[S.LAUNCH,S.CHASE,S.FLOW,S.FORK],"追上小红旗","上回仔仔一松爪，小船就独自漂远了。这回他特意等伙伴们站稳才放船。小红旗在岔口一晃，两条水路竟都通往玻璃房。"],
-		[[S.DOCK,S.PHOTO,S.END],"小码头","三颗葵花籽留在了岸边。"]
+		[[S.LAUNCH,S.CHASE,S.FLOW,S.FORK],"追上小红旗","上回仔仔刚数到二就跑了。这回总算数完了三声，三个伙伴一起追着小船跑。小红旗在岔口一晃，两条水路竟都通往玻璃房。"],
+		[[S.DOCK,S.PHOTO,S.END],"小码头","仔仔在船舱里藏了一份惊喜。"]
 	],stage,goal,G.GUIDE[stage])
 
 func _draw() -> void:
@@ -114,5 +114,5 @@ func _draw() -> void:
 		var end := stage==S.END
 		draw_texture_rect(art.textures["seed_closeup" if end else "garden_end"],Rect2(153,0,974,548),false)
 		_panel(Rect2(246,437,732,97),Color("#fff1cff0"))
-		_label("枫叶「仔仔，你那颗也种这儿？」" if end else "小船轻轻碰上码头。水面上挤着三张笑脸。",Vector2(246,473),732)
-		_label("仔仔「嗯，三棵挨着。等花一开，老远就能认出咱们的码头。」" if end else "仔仔「这回都追上啦！旗子底下有葵花籽，一人一颗。」",Vector2(246,512),732,24,TEAL)
+		_label("枫叶「三颗葵花籽！仔仔，咱们就种在这儿？」" if end else "小船轻轻碰上码头。水面上挤着三张笑脸。",Vector2(246,473),732)
+		_label("仔仔「嗯，三棵挨着。等花一开，老远就能认出咱们的码头。」" if end else "仔仔「这回都追上啦！我在旗子底下藏了点东西。」",Vector2(246,512),732,24,TEAL)

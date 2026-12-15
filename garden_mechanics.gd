@@ -43,7 +43,7 @@ func _build() -> void:
 		S.GATE,S.LAUNCH,S.CHASE:
 			room = "garden_gate"
 			cat.position = Vector2(735 if stage==S.CHASE else 222,418)
-			if stage==S.LAUNCH: _say("仔仔「都到了吧？这回可别又让我一个人追船了。」\n羊羊「上次是谁喊了一、二，没等喊三就跑了？」")
+			if stage==S.LAUNCH: _say("仔仔「这回我数到三，咱们一起追。」\n羊羊「上次你刚数到二就跑了，我和枫叶还没到岸边呢。」")
 			if stage==S.GATE: _say("仔仔「你听，桥那边又响了两下。」\n羊羊「我去瞧瞧。你先替我看好小船！」")
 		S.LEAF,S.COVER,S.OPEN,S.FORK:
 			room = "garden_fork"
@@ -161,6 +161,7 @@ func _change(at: int,data := 0) -> void:
 	stage = at
 	flags = data
 	countdown = 0
+	conversation = ""
 	_save()
 
 func _near(x: float,distance := 86.0) -> bool:
@@ -221,7 +222,7 @@ func _action() -> String:
 				if cat.position.x>535: return "放船通过"
 			elif cat.position.x>1400: return "去玻璃房"
 		S.DOCK:
-			if _near(1130,108): return "看看船舱" if travel>=5 else "望向玻璃墙"
+			if _near(1130,108): return "迎接小船" if travel>=5 else "望向玻璃墙"
 	return ""
 
 func _sound(clip: AudioStream) -> void:
@@ -272,7 +273,7 @@ func interact() -> void:
 			cat.touch_swat_requested = true
 			_sound(LATCH)
 			_change(S.CHASE)
-			_say("仔仔「三！这回我可喊了啊！」")
+			_say("仔仔「一、二、三！跑哇！」")
 		S.CHASE: _next(S.FLOW)
 		S.FORK:
 			if departed: _next(S.DOCK,clampi(roundi((travel-5)*10),0,50))
@@ -292,11 +293,11 @@ func interact() -> void:
 func _talk_maple() -> void:
 	tap_start = elapsed+3.0
 	if stage==S.LAUNCH:
-		_say("枫叶「一、二……仔仔，回来！还没数到三。」")
+		_say("枫叶「我在这头等着。仔仔，这回可得数完啊。」")
 	elif stage==S.LEAF:
 		_say("枫叶「嘘，听。我把闸关了，桥下还哗哗响呢。」\n羊羊「可咱们一路过来，沟里连一滴水都没有。」")
 	else:
-		_say("枫叶「我守着闸。到底下敲一下铜管，让我知道你到了。」\n羊羊「你也敲一下，省得我在底下喊。」")
+		_say("枫叶「我守着闸。到底下敲一下铜管，让我知道你到了。」\n羊羊「行。要是听见了，你也回我一声。」")
 
 func _discover() -> void:
 	locked = true

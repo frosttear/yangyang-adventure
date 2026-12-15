@@ -5,8 +5,8 @@ const S := preload("res://windmill_puzzles.gd").Stage
 const STONES := [864, 1006, 1148]
 const COPPER := Color("#b8662f")
 const OBJECTIVES := {
-	S.MEET: "雨停了，河边传来了三只猫的说话声",
-	S.MILL: "磨坊的观察窗关着，水轮也卡住了",
+	S.MEET: "昨晚风把相框吹落了，合照碎片都在桌上",
+	S.MILL: "磨坊的观察窗关着，水轮一动不动",
 	S.SEARCH: "水流进了废渠。地图上的记号在哪儿？",
 	S.BANK: "水位退了，石墩上露出三枚铜扣"}
 const SPAWNS := {S.MEET: 386, S.MILL: 742, S.SEARCH: 181, S.BANK: 1510}
@@ -99,7 +99,7 @@ func interact() -> void:
 				S.MEET:"喝喝「刚才咔嚓一声，我还冲着桥笑了半天。」\n羊羊「谁在拍？」　喝喝「没人。树枝断了。」",
 				S.MILL:"喝喝「窗台上那几个爪印是我的。我够着窗了，没推开。」",
 				S.SEARCH:"喝喝「我把耳朵贴门上听了一下。」\n羊羊「听见什么了？」　喝喝「你等会儿，我这边耳朵还嗡嗡响呢。」",
-				S.BANK:"喝喝「你站石墩上，我在这儿给你招手。看得见吗？」"
+				S.BANK:"喝喝「你去石墩上站站，我在这儿给你招手。」"
 			}[stage])
 		"和黑黑说话":
 			_say({

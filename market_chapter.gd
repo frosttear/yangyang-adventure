@@ -308,6 +308,18 @@ func interact() -> bool:
 				town.journal.update_task(LANTERN, "去屋顶外檐挂灯笼")
 				town._say(town.Speaker.MAPLE, "我从外檐往下看，整条街都亮了，就巷口那块儿黑着。")
 				return true
+			if night >= Night.LIT:
+				town._say(town.Speaker.MAPLE, "这下从阁楼都瞧得见巷口了。灯罩这个角度正好。")
+				return true
+			if night == Night.HUNG:
+				town._say(town.Speaker.MAPLE, "灯是亮了。可你瞧，巷口那块儿还是黑的。")
+				return true
+			if night == Night.SITED:
+				town._say(town.Speaker.MAPLE, "外檐有个空钩子，去年我在那儿挂过灯。")
+				return true
+			if bell_rung:
+				town._say(town.Speaker.MAPLE, "你敲铃的时候，我正趴在窗台上。胡子都跟着颤了一下。")
+				return true
 			if not met_maple:
 				met_maple = true
 				maple.play(&"peek")
@@ -343,6 +355,8 @@ func interact() -> bool:
 				town._say(town.Speaker.PANDA, "小鼠也到了。羊羊，这儿！给你那盘我一直搁在锅上温着呢。")
 			elif night == Night.FINISHED:
 				town._say(town.Speaker.PANDA, "慢点儿吃，底下那块还烫着呢。")
+			elif night == Night.HUNG:
+				town._say(town.Speaker.PANDA, "我这儿看得见灯笼，可拐角那儿怎么还黑着？")
 			elif apples == Apples.FINISHED:
 				town._say(town.Speaker.PANDA, "来吃苹果吧，羊羊。灯还没点，集市还有一会儿才散。")
 			else:
@@ -446,7 +460,7 @@ func _talk_to_rabbit() -> void:
 		Delivery.WAITING:
 			delivery = Delivery.INVITED
 			town.journal.add_task(LETTER, DELIVERY_TITLE, "往街面右边走，找挂着月亮木牌的蓝窗")
-			town._say(town.Speaker.RABBIT, "羊羊，能帮我给小熊递封信吗？我敲了半天门，他在二楼蓝窗那儿，听不见。", INVITATION)
+			town._say(town.Speaker.RABBIT, "羊羊，能帮我给小熊递封信吗？我敲了半天门，他在二楼，听不见。认准蓝窗边的月牙。", INVITATION)
 		Delivery.INVITED:
 			town._say(town.Speaker.RABBIT, "小熊家那扇蓝窗挂着个月牙。你翻过来，我画在信封背面了。", INVITATION)
 		Delivery.VIEW_BLOCKED:

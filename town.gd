@@ -311,7 +311,12 @@ func _update_hud() -> void:
 		task_id = MarketChapter.APPLES
 	if journal.tasks.has(MarketChapter.LANTERN):
 		task_id = MarketChapter.LANTERN
-	objective.text = "去点心摊旁找兔子" if chapter.finished and task_id == MarketChapter.MAIN else journal.tasks[task_id].progress
+	if chapter.night == MarketChapter.Night.FINISHED:
+		objective.text = "去点心摊吃熊猫留的点心"
+	elif chapter.finished and task_id == MarketChapter.MAIN:
+		objective.text = "去点心摊旁找兔子" if chapter.rabbit_ready else "点心摊旁有人过来了"
+	else:
+		objective.text = journal.tasks[task_id].progress
 
 	var prompt := _swat_prompt()
 	var key := "F"
