@@ -117,6 +117,7 @@ func _notes() -> void:
 	_refresh()
 
 func _fill_journal() -> void:
+	journal.opening_story = "羊羊刚寄出信，兮兮就招呼大家去驿站隔壁玩逃跑屋。身后的门咔哒一声锁上了。明明只有四只猫，玻璃上怎么有五个爪印？"
 	if walk: walk.controls.reset_input()
 	journal.tasks.clear()
 	for i in W.chapter(stage)+1:
@@ -127,7 +128,7 @@ func _fill_journal() -> void:
 		if i==W.chapter(stage):
 			journal.tasks[key].guide = "比较两张图的墙脚。" if stage==S.ALIGN and bits>=16 else GUIDES.get(stage,"")
 		else:
-			journal.complete_task(key,["补好风车，开启戏台。","排好纸偶，取到描图片。","找到鼠偶，搭车回到前厅。"][i])
+			journal.complete_task(key,["快门一响，前厅亮了一瞬。对照照片，大家发现风车少了片叶子。叶片装回轴上，木马尾巴下露出一个拉环，幕布终于升起来了。","镜子里的左右和台上恰好相反。把钟声、底座和镜里的身影放在一起想，四只纸偶终于按彩排的顺序登台了。抽屉里还藏着一张描图片。","描图片上的小脚印一路追着奶酪。白幕亮起，光点停在墙脚。羊羊带着藏在那里的鼠偶坐上布景车，沿轨道回到前厅。"][i])
 
 func _input(event: InputEvent) -> void:
 	if loading or journal.overlay.visible: return

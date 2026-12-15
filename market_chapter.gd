@@ -15,8 +15,8 @@ const APPLES_TITLE := "苹果从哪边来"
 const LANTERN := &"market_lantern"
 const LANTERN_TITLE := "留一盏灯"
 const DELIVERY_TITLE := "送到蓝窗的信"
-const CLIP_COMPLETE := "木夹拨开了，绳圈已经松开"
-const HATCH_COMPLETE := "小鼠从挡板后推出了绳头"
+const CLIP_COMPLETE := "从阁楼钻上屋顶，羊羊才看清铃绳拐了好几个弯。晾衣架上，一只木夹连绳圈也夹了进去。轻轻一拨，绳圈就滑了下来。"
+const HATCH_COMPLETE := "格栅里传来一阵窸窸窣窣的声音。羊羊掀开木挡板，小鼠正抱着铃绳的另一头。它使劲往外一推，绳头终于露了出来。"
 const INVITATION := preload("res://assets/chapter/delivery/invitation.png")
 const BLUE_WINDOW_CLOSED := preload("res://assets/chapter/delivery/blue-window-closed.png")
 const STREET_WIDTH := 1956.0
@@ -418,7 +418,7 @@ func _add_rope_tasks() -> void:
 
 func _finish_market(animate_rabbit: bool) -> void:
 	finished = true
-	town.journal.complete_task(MAIN, "敲响了开张铃，石板集市开张了")
+	town.journal.complete_task(MAIN, "铃绳两头都松开了，拉环垂了下来。羊羊一拉，铃声从屋顶一路传到石板街。摊主们终于等到了开张的信号。")
 	delivery_decor.show()
 	rabbit.show()
 	if not animate_rabbit:
@@ -475,7 +475,7 @@ func _finish_delivery() -> void:
 	blue_window.texture = preload("res://assets/chapter/delivery/blue-window-open.png")
 	distant_window.texture = blue_window.texture
 	bear.show()
-	town.journal.complete_task(LETTER, "已把集市邀请函交给蓝窗后的小熊")
+	town.journal.complete_task(LETTER, "兔子还剩一封画着月亮的邀请函。穿过拱门，羊羊在小院二楼认出了同样的月亮。蓝窗推开，小熊接过了信，窗边还摆着一篮红苹果。")
 	town.journal.add_task(APPLES, APPLES_TITLE, "帮小熊打开楼下的小门")
 	courtyard_service_door.show()
 
@@ -541,7 +541,7 @@ func _finish_apples(animate_evening: bool) -> void:
 		sunset.tween_property(evening_tint, "color", EVENING_COLOR, 3.6).set_trans(Tween.TRANS_SINE)
 	else:
 		evening_tint.color = EVENING_COLOR
-	town.journal.complete_task(APPLES, "打开小门，让小熊把苹果带到了集市")
+	town.journal.complete_task(APPLES, "小熊的车装满了苹果，车轮却过不了门前的水沟。羊羊找来木板铺在沟上。车轮咕噜咕噜滚过小门，苹果赶在天黑前到了集市。")
 	town.journal.add_task(LANTERN, LANTERN_TITLE, "去苹果篮旁找小熊")
 
 
@@ -569,7 +569,7 @@ func _light_market(animate_guest: bool) -> void:
 func _finish_lantern_chapter() -> void:
 	night = Night.FINISHED
 	ending_treat.show()
-	town.journal.complete_task(LANTERN, "巷口亮了，去吃熊猫留的点心")
+	town.journal.complete_task(LANTERN, "天暗下来了，巷口却还黑着。羊羊叼着灯笼跑了一趟，暖光终于照亮了石板路。忙了一整天，熊猫还给羊羊留着点心。")
 
 
 func _welcome_lantern_guest() -> void:

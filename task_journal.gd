@@ -27,6 +27,13 @@ var open_button := Button.new()
 var overlay := ColorRect.new()
 var active_list: VBoxContainer
 var completed_list: VBoxContainer
+var opening_story := "石板街上的摊子都摆好了，开张铃却迟迟没响。羊羊刚到集市，就看见仔仔站在雨棚底下，仰着头往上瞧。"
+var page := 0
+var page_number: Label
+var previous_page: Button
+var next_page: Button
+var finger := -1
+var origin := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -50,7 +57,7 @@ func _ready() -> void:
 	overlay.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(980, 410)
+	panel.custom_minimum_size = Vector2(1152, 506)
 	panel.add_theme_stylebox_override("panel", _paper(Color("#fff4dd"), 20))
 	center.add_child(panel)
 
@@ -79,7 +86,7 @@ func _ready() -> void:
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(columns)
 	active_list = _section(columns, "进行中")
-	completed_list = _section(columns, "已完成")
+	completed_list = _section(columns, "已完成 · 故事回顾", true)
 	overlay.hide()
 
 
@@ -137,6 +144,9 @@ func complete_task(id: StringName, summary: String) -> void:
 	if task == null or task.completed:
 		return
 	task.completed = true
+	# Keep completed entries in story order even when several tasks open together.
+	tasks.erase(id)
+	tasks[id] = task
 	task.progress = summary
 	_refresh_if_open()
 
@@ -171,15 +181,21 @@ func _refresh_if_open() -> void:
 		for child in list.get_children():
 			list.remove_child(child)
 			child.queue_free()
-	for task in tasks.values():
-		var list := completed_list if task.completed else active_list
+	var intro := Task.new("故事的开始", opening_story)
+	intro.completed = true
+	for task in [intro] + tasks.values():
+		var list: VBoxContainer = completed_list if task.completed else active_list
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", _paper(Color("#fff4dd"), 10))
 		list.add_child(card)
 		var text := VBoxContainer.new()
 		card.add_child(text)
 		text.add_child(_label(task.title, 26, INK))
-		text.add_child(_label(task.progress, 22, MUTED_INK))
+		var summary := _label(task.progress, 24 if task.completed else 22, MUTED_INK)
+		text.add_child(summary)
+		if task.completed:
+			summary.add_theme_constant_override("line_spacing", 5)
+			card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		if not task.completed and task.guide:
 			var clue := _label("线索 · " + task.guide, 21, Color("#225b59"))
 			if optional_clues:
@@ -190,11 +206,39 @@ func _refresh_if_open() -> void:
 			text.add_child(clue)
 	if active_list.get_child_count() == 0:
 		active_list.add_child(_label("暂无进行中的任务", 18, MUTED_INK))
-	if completed_list.get_child_count() == 0:
-		completed_list.add_child(_label("暂无已完成的任务", 18, MUTED_INK))
+	finger = -1
+	_show_page(completed_list.get_child_count()-1)
 
 
-func _section(parent: HBoxContainer, title: String) -> VBoxContainer:
+func _show_page(index: int) -> void:
+	var total := completed_list.get_child_count()
+	page = clampi(index, 0, total-1)
+	for i in total:
+		completed_list.get_child(i).visible = i == page
+	page_number.text = "%d / %d" % [page+1,total]
+	previous_page.disabled = page == 0
+	next_page.disabled = page == total-1
+
+
+func _input(event: InputEvent) -> void:
+	if not overlay.is_visible_in_tree(): return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if finger == -1 and completed_list.get_global_rect().has_point(event.position):
+				finger = event.index
+				origin = event.position
+		elif event.index == finger:
+			finger = -1
+			var delta: Vector2 = event.position - origin
+			if not event.canceled and absf(delta.x) > maxf(46,absf(delta.y)):
+				_show_page(page + (1 if delta.x < 0 else -1))
+	elif event is InputEventMouseButton and event.pressed and completed_list.get_global_rect().has_point(event.position):
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			_show_page(page + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
+			get_viewport().set_input_as_handled()
+
+
+func _section(parent: HBoxContainer, title: String, history := false) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_theme_stylebox_override("panel", _paper(Color("#efe0c6"), 12))
@@ -203,6 +247,26 @@ func _section(parent: HBoxContainer, title: String) -> VBoxContainer:
 	column.add_theme_constant_override("separation", 10)
 	panel.add_child(column)
 	column.add_child(_label(title, 25, INK))
+	if history:
+		var pages := VBoxContainer.new()
+		pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(pages)
+		var nav := HBoxContainer.new()
+		column.add_child(nav)
+		previous_page = _action("上一页", func(): _show_page(page-1))
+		next_page = _action("下一页", func(): _show_page(page+1))
+		page_number = _label("", 23, INK)
+		page_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		page_number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nav.add_child(previous_page)
+		nav.add_child(page_number)
+		nav.add_child(next_page)
+		for button in [previous_page,next_page]:
+			button.custom_minimum_size = Vector2(178,68)
+			button.add_theme_font_size_override("font_size",24)
+			button.add_theme_color_override("font_disabled_color",Color("#987f65"))
+			button.add_theme_stylebox_override("disabled",_paper(Color("#eddfc7"),9))
+		return pages
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

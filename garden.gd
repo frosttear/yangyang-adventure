@@ -69,17 +69,18 @@ func _record(at: int,data: int) -> void:
 	checkpoint.emit(Vector2i(stage,bits))
 
 func _fill_journal() -> void:
+	journal.opening_story = "水獭洗好了潮池的照片，羊羊带着照片回到镇上。花园里，仔仔正把树皮船往沟里放。围巾剩下的毛线做成了小红旗，船底下却一滴水也没有。"
 	if walk: walk.controls.reset_input()
 	var goal: String = walk.objective if walk else G.GOALS[stage]
 	if walk and walk.conversation: goal += "\n\n"+walk.conversation
 	_record_tasks([
-		[[S.INTRO,S.GATE],"干涸的港口","仔仔的树皮船等了一整个冬天。"],
-		[[S.LEAF,S.COVER,S.STACK,S.OPEN],"被吸走的叶子","叶子被吸进了桥下。原来水都绕去了蓄水池。"],
-		[[S.BOXES],"两只浮箱","枫叶在地面看闸，羊羊搭浮箱查支渠。"],
-		[[S.WEDGE,S.ECHO],"水帘另一边","枫叶听见了羊羊。"],
-		[[S.WHEEL,S.PASS],"三枚爪印","叶板在缺口搭起小桥。"],
-		[[S.HOME,S.REUNION],"回到阳光下","一下是听见了，第二下是催羊羊快点。"],
-		[[S.LAUNCH,S.CHASE,S.FLOW,S.FORK],"追上小红旗","两条水路都通向玻璃房。"],
+		[[S.INTRO,S.GATE],"干涸的港口","仔仔练了整整一个冬天，就等今天放船。明明早上沟里还有水，转眼就见了底。去看水闸的枫叶还没回来，积木桥那头倒是响了两下。"],
+		[[S.LEAF,S.COVER,S.STACK,S.OPEN],"被吸走的叶子","枫叶关了闸，桥底下却还哗哗作响。一片叶子突然钻进石缝，羊羊跟过去一看，通向玻璃房的水全绕进了蓄水池。"],
+		[[S.BOXES],"两只浮箱","羊羊踩着两只浮箱往支渠里走。枫叶留在地面守闸，怕羊羊站不稳，起初只敢开一半。两人隔着格栅，靠一根铜管传话。"],
+		[[S.WEDGE,S.ECHO],"水帘另一边","一块积木卡在轮子里，水才走错了路。隔墙挡住了枫叶的视线。羊羊朝铜管敲了一下，水帘那头响起了回声，闸链一点点收紧了。"],
+		[[S.WHEEL,S.PASS],"三枚爪印","缺口挡住了回去的路。三枚爪印对上，叶板在水面上搭起一座小桥。再往前，已经能看见格栅缝里透下来的阳光。"],
+		[[S.HOME,S.REUNION],"回到阳光下","格栅一开，先露出枫叶的鼻尖。羊羊这才知道，刚才听见的两声，一声是说听见啦，另一声是催羊羊快点。船要开了！"],
+		[[S.LAUNCH,S.CHASE,S.FLOW,S.FORK],"追上小红旗","上回仔仔一松爪，小船就独自漂远了。这回他特意等伙伴们站稳才放船。小红旗在岔口一晃，两条水路竟都通往玻璃房。"],
 		[[S.DOCK,S.PHOTO,S.END],"小码头","三颗葵花籽留在了岸边。"]
 	],stage,goal,G.GUIDE[stage])
 

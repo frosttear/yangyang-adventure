@@ -137,6 +137,7 @@ func _leave_board() -> void:
 		journal.toggle()
 
 func _fill_journal() -> void:
+	journal.opening_story = "开春了，海雾漫过灯塔脚下的礁滩。水獭把灯转了一圈又一圈，船都找着家了。可羊羊顺着他的爪尖往下一看，塔底下还是黑的。"
 	if walk: walk.controls.reset_input()
 	var goal: String = T.GOALS[stage]
 	if walk:
@@ -147,14 +148,14 @@ func _fill_journal() -> void:
 		for digit in board.order: sequence += "日菱月花星心"[int(digit)]
 		goal += " · "+sequence+"（%d/%d）" % [board.progress,board.order.length()]
 	_record_tasks([
-		[[S.INTRO,S.KNOCK,S.CLEAN],"窗外的访客","小螃蟹在找捡贝壳的妹妹。"],
-		[[S.FIRST],"雾里的浮标","心、菱、日照亮了礁滩。"],
-		[[S.OUT,S.FIND,S.INSTALL],"散落的铜簧","找齐四枚铜簧，装回窗框。"],
-		[[S.FIT],"铜簧的刻度","四枚铜簧都扣进了灯座。"],
-		[[S.SECOND],"一拨两响","日、心、月、菱、花照出足迹。"],
-		[[S.FOLLOW,S.TRACK,S.TRAIL,S.POOL],"横着走的脚印","妹妹守着三只怕黑的小蟹。"],
-		[[S.BACK,S.RETURN,S.TURN,S.THIRD],"留给回程的光","花、月、心、星、心、花、菱照亮两岸。"],
-		[[S.TAKE,S.CARRY,S.SHORE,S.ALIGN],"反过来的刻片","水面反光标出了能落脚的石阶。"],
+		[[S.INTRO,S.KNOCK,S.CLEAN],"窗外的访客","窗外来了一只小螃蟹。妹妹趁退潮出去捡贝壳，平时哥哥敲两下，她也回两下。今天哥哥等了好久，窗外一直静悄悄的。"],
+		[[S.FIRST],"雾里的浮标","水獭找出了灯谱。原来礁滩上的小灯都连着这扇窗。第一束光穿过海雾，浮标亮了起来，羊羊总算看清了脚下的石头。"],
+		[[S.OUT,S.FIND,S.INSTALL],"散落的铜簧","羊羊沿着礁石一路找过去，捡回了散落的四枚铜簧。带回灯塔一看，窗框上正好空着四个位置。"],
+		[[S.FIT],"铜簧的刻度","铜簧看着相像，刻度却各有不同。最后一枚扣进灯座，窗框里传来两声轻响。羊羊想起了小螃蟹兄妹的暗号。"],
+		[[S.SECOND],"一拨两响","这回，窗上的光一拨就响了两声。灯光往礁滩深处挪去，湿漉漉的石头上露出一串横着走的小脚印。"],
+		[[S.FOLLOW,S.TRACK,S.TRAIL,S.POOL],"横着走的脚印","脚印一直通到潮池。妹妹早就听见了哥哥的敲击，可一转身，身后就传来哭声。她守着三只怕黑的小蟹，前面的灯一亮，后面又黑了。"],
+		[[S.BACK,S.RETURN,S.TURN,S.THIRD],"留给回程的光","羊羊折回灯塔。只照亮领路的那只小蟹，走在最后的就会害怕。这一次，潮池两岸的灯一起亮着，给落在后面的小家伙也留了光。"],
+		[[S.TAKE,S.CARRY,S.SHORE,S.ALIGN],"反过来的刻片","羊羊把刻片带回潮池，翻过来对着水面。碎光接成一条路，一阶一阶，刚好够小蟹们横着走过去。"],
 		[[S.CROSS],"走过的路","小蟹们平安过了潮池。"]
 	],stage,goal,T.GUIDES[stage])
 

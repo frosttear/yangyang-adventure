@@ -510,17 +510,17 @@ func _ending() -> void:
 				draw_line(Vector2(x-12,y),Vector2(x+12,y),INK,5)
 
 const JOURNAL_ROWS := [
-	[[S.INTRO,S.MEET,S.PHOTO], "散落的合照", "帮三只猫拼好了合照，找到了旧水路图。"],
-	[[S.MAP,S.MILL,S.TRAIN], "磨坊观察窗", "移开木箱，打开了观察窗。"],
-	[[S.SEARCH,S.STORE], "废渠里的水", "打开水闸，让河水退了下去。"],
-	[[S.BANK,S.VIEW], "石墩上的铜扣", "对齐旧照片，找到了快门线。"],
-	[[S.FIND,S.LANDING,S.BRIDGE], "两只猫，一座桥", "和喝喝一起放下了浮桥。"],
-	[[S.CROSSING,S.PIER], "渡口寄存处", "凭寄存票取回了透镜。"],
-	[[S.QUAY,S.OIL,S.FERRY], "渡船上的乘客", "把透镜和乘客安全送到了灯塔。"],
-	[[S.TOWER,S.LIGHT], "灯塔上的朋友", "把透镜交给水獭，装回灯座。"],
-	[[S.FOCUS], "灯塔调焦", "调好透镜，在白帆上找到了木片的影子。"],
-	[[S.SHADOW], "影子航标", "拼出帆船，点亮了灯塔。"],
-	[[S.LIT,S.RETURN,S.HOME], "回到双拱桥", "陪水獭回到了桥边。"],
+	[[S.INTRO,S.MEET,S.PHOTO], "散落的合照", "合照翻过来，背面的线条也接上了。黑黑说，这是他们画的旧水路图。每年水獭叔叔都来桥边给他们拍照，今年却迟迟没来。"],
+	[[S.MAP,S.MILL,S.TRAIN], "磨坊观察窗", "循着旧图来到磨坊，观察窗前堆着两只木箱。窗闩一开，兮兮就看出了水轮停转的缘故。河水全拐进旧渠去了。"],
+	[[S.SEARCH,S.STORE], "废渠里的水", "图上的小门通向检修室。三道锁栓松开，闸板升起，河滩上慢慢露出了三块石墩。站在哪一块上，才能看见照片里的风景呢？"],
+	[[S.BANK,S.VIEW], "石墩上的铜扣", "羊羊站上石墩，举起旧照片。桥拱和风车终于跟眼前的景色重合了。水边还有一根细线，正是相机的快门线。"],
+	[[S.FIND,S.LANDING,S.BRIDGE], "两只猫，一座桥", "顺着细线，羊羊拉起一个相机箱。喝喝一眼就认出了水獭叔叔的相机。箱盖上夹着渡口的寄存票，两只猫合力放下浮桥，赶往渡口。"],
+	[[S.CROSSING,S.PIER], "渡口寄存处", "奶奶接过寄存票，递来一块修好的透镜。上面还贴着水獭的字条。他在灯塔等这块透镜，想请人帮忙捎过去。"],
+	[[S.QUAY,S.OIL,S.FERRY], "渡船上的乘客", "透镜绑在舱底，小船每趟只多出一个空位。发条猫会吓着麻雀，麻雀又惦记着谷子。羊羊来回划了好几趟，终于把大家都送到了对岸。"],
+	[[S.TOWER,S.LIGHT], "灯塔上的朋友", "原来昨晚水獭看见集市亮了灯，也想给晚归的船留一盏。羊羊把修好的透镜交到他爪里，两人一起把它装回了灯座。"],
+	[[S.FOCUS], "灯塔调焦", "灯座上的光起初散成一团。透镜调好后，白帆上浮出了几块木片的影子，边缘越来越清楚。"],
+	[[S.SHADOW], "影子航标", "最后一块影子落好，一艘小帆船出现在白帆上。灯光越过河面，岸那头的黑黑举起柠檬软圈，像举起了一轮小月亮。"],
+	[[S.LIT,S.RETURN,S.HOME], "回到双拱桥", "灯塔亮了，水獭终于能带着发条猫回到双拱桥。三只猫等的摄影师到了，可羊羊看了看镜头后面，总觉得还少了谁。"],
 	[[S.GROUP,S.CAMERA], "照片外的朋友", "和水獭一起拍下了新合照。"]]
 const GOALS := {
 	S.INTRO:"去河边找三只猫。", S.MEET:"走到三个伙伴中间，查看散落的合照。",
@@ -539,6 +539,7 @@ const GOALS := {
 	S.CAMERA:"想办法让水獭也能入镜。"}
 
 func _fill_journal() -> void:
+	journal.opening_story = "风雨过后的清晨，磨坊的水轮停了。双拱桥边，兮兮、黑黑和喝喝正低着头找东西。昨晚风把相框吹落了，三只猫的合照散了一地。"
 	if walk:
 		walk.controls.reset_input()
 	var s := game.stage
@@ -559,7 +560,8 @@ func _fill_journal() -> void:
 			guide = "工作台、灯座和白帆从左到右排开。站到台面上才能操作高处的机关。"
 		elif s == S.QUAY:
 			guide = "灯铺在船边，帮奶奶分油是顺路可以做的事。"
-	_record_tasks(JOURNAL_ROWS, s, goal, guide)
+	var rows := JOURNAL_ROWS.duplicate()
 	if game.flags & Puzzle.LAMPS:
-		journal.add_task(&"lamps", "两盏迎客灯", "")
-		journal.complete_task(&"lamps", "帮奶奶分好了灯油。")
+		# Keep the optional stop between the pier and the crossing.
+		rows.insert(6, [[], "两盏迎客灯", "渡口还有两盏迎客灯要点。趁着等船的工夫，羊羊帮奶奶把灯油分好，回来时也能从水面上认出渡口了。"])
+	_record_tasks(rows, s, goal, guide)
