@@ -340,13 +340,13 @@ func interact() -> bool:
 			elif night == Night.LIT:
 				_finish_lantern_chapter()
 				town.save_checkpoint(ChapterSave.Checkpoint.MARKET_LIT)
-				town._say(town.Speaker.PANDA, "小鼠跟着灯光找过来啦。快坐，给你留的点心还热着呢！")
+				town._say(town.Speaker.PANDA, "小鼠也到了。羊羊，这儿！给你那盘我一直搁在锅上温着呢。")
 			elif night == Night.FINISHED:
-				town._say(town.Speaker.PANDA, "灯会一直亮到收摊。羊羊，再吃一块点心吧。")
+				town._say(town.Speaker.PANDA, "慢点儿吃，底下那块还烫着呢。")
 			elif apples == Apples.FINISHED:
 				town._say(town.Speaker.PANDA, "来吃苹果吧，羊羊。灯还没点，集市还有一会儿才散。")
 			else:
-				town._say(town.Speaker.PANDA, "原来今天敲铃的是你呀！照老规矩，第一盘点心给你留着。")
+				town._say(town.Speaker.PANDA, "我还说呢，今天这铃怎么响得这么欢。老规矩，头一盘归敲铃的。")
 		"和兔子说话":
 			_talk_to_rabbit()
 		"吃点心":
@@ -372,7 +372,7 @@ func interact() -> bool:
 				night = Night.CARRYING
 				town.cat.set_carrying_lantern(true)
 				town.journal.update_task(LANTERN, "拿着灯笼去看看巷口")
-				town._say(town.Speaker.BEAR, "刚才有条小尾巴在巷口晃了晃，又缩回去了。要不，拿我这盏灯去？")
+				town._say(town.Speaker.BEAR, "你看巷口。那条小尾巴探出来三回了，还是不敢过来。拿我这盏灯去吧。")
 			else:
 				_talk_to_bear()
 		"看看巷口":
@@ -397,7 +397,7 @@ func interact() -> bool:
 			_enter(Room.STREET, STREET_SERVICE_DOOR - Vector2(47, 0))
 		"看看苹果车":
 			town.journal.update_task(APPLES, "找一块能盖住排水沟的木板")
-			town._say(town.Speaker.BEAR, "这条沟我一步就跨过去了，可车轮一进去就卡住了。")
+			town._say(town.Speaker.BEAR, "刚才我一步就跨过这条沟了。回头一看，车还在那头，轮子卡住了。")
 		"捡起木板":
 			apples = Apples.PLANK_CARRIED
 			spare_plank.hide()
@@ -446,20 +446,20 @@ func _talk_to_rabbit() -> void:
 		Delivery.WAITING:
 			delivery = Delivery.INVITED
 			town.journal.add_task(LETTER, DELIVERY_TITLE, "往街面右边走，找挂着月亮木牌的蓝窗")
-			town._say(town.Speaker.RABBIT, "小熊在楼上，听不见我敲门。羊羊，能帮我把邀请函送到蓝窗吗？", INVITATION)
+			town._say(town.Speaker.RABBIT, "羊羊，能帮我给小熊递封信吗？我敲了半天门，他在二楼蓝窗那儿，听不见。", INVITATION)
 		Delivery.INVITED:
-			town._say(town.Speaker.RABBIT, "小熊说，他家窗边挂着一弯月牙。我照着样子画在信封背面了。", INVITATION)
+			town._say(town.Speaker.RABBIT, "小熊家那扇蓝窗挂着个月牙。你翻过来，我画在信封背面了。", INVITATION)
 		Delivery.VIEW_BLOCKED:
 			town._say(town.Speaker.RABBIT, "从街边的石窗台上，也许看得见那块木牌。")
 		Delivery.WINDOW_FOUND:
 			town._say(town.Speaker.RABBIT, "你找到蓝窗啦！从集市的拱门往里走，就能到那排房子。")
 		Delivery.DELIVERED:
-			town._say(town.Speaker.RABBIT, "小熊收到信啦，谢谢你，羊羊！")
+			town._say(town.Speaker.RABBIT, "送到啦？那我可放心了。今天就数这封信最难送。")
 
 
 func _talk_to_bear() -> void:
 	if delivery == Delivery.DELIVERED:
-		town._say(town.Speaker.BEAR, "这篮苹果闻着香吧？我特意给大伙儿挑的。")
+		town._say(town.Speaker.BEAR, "这篮苹果随你挑。哎，左边那个留给兔子，她爱吃酸的。")
 		return
 	_finish_delivery()
 	_play_effect(WINDOW_SOUND)
@@ -467,7 +467,7 @@ func _talk_to_bear() -> void:
 	bear.texture = preload("res://assets/chapter/delivery/bear-receiving.png")
 	get_tree().create_timer(2.0, false).timeout.connect(func() -> void:
 		bear.texture = preload("res://assets/chapter/delivery/bear-idle.png"))
-	town._say(town.Speaker.BEAR, "邀请函！我还以为今年赶不上了。苹果装了满满一车，楼下的门却只开了条缝。")
+	town._say(town.Speaker.BEAR, "哎哟，信都送到二楼来了！我这车苹果早装好了，偏偏楼下那门只开这么一条缝。")
 
 
 func _finish_delivery() -> void:
@@ -504,7 +504,7 @@ func _lower_drain_plank(animate: bool) -> void:
 
 func _send_apple_cart() -> void:
 	cart_moving = true
-	town._say(town.Speaker.BEAR, "稳当得很！羊羊，往边上让让，苹果来喽！")
+	town._say(town.Speaker.BEAR, "羊羊，靠边儿站！要是有苹果滚下来，接住了就归你！")
 	var start := apple_cart.position.x
 	var destination := APPLE_STALL_SPOT.x - cart_bear.position.x
 	var travel := destination - start
@@ -612,7 +612,7 @@ func swat() -> bool:
 			hatch.offset = Vector2(-69, -156)
 			mouse.position.y -= 23.0
 			mouse.play(&"peek")
-			town._say(town.Speaker.MOUSE, "我抓到绳头了！两边都松开，拉环就能垂下去啦。")
+			town._say(town.Speaker.MOUSE, "抓住了！先别拽，等我把尾巴抽出来……好啦！")
 			town.journal.complete_task(HATCH, HATCH_COMPLETE)
 			_check_rope()
 		"拨动拉环":

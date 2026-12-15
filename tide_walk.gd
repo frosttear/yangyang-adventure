@@ -55,10 +55,10 @@ func _build() -> void:
 		_solid(1240,0,34,548)
 		spawn = Vector2(390 if stage in [S.BACK,S.CROSS] else 125,390)
 		if stage in [S.ALIGN,S.CROSS]: _otter(215,378)
-		if stage==S.BACK: _say("妹妹「上回起雾，哥哥陪了我一整夜。这回我也想留下。」\n羊羊「好。我去给你哥哥报个平安。」")
+		if stage==S.BACK: _say("妹妹「你跟哥哥说一声，我没事。我再陪他们一会儿。」\n羊羊「好。你们四个就在这儿等我。」")
 		if stage==S.CROSS:
 			for p in STEPS: _solid(int(p.x)-56,int(p.y),112,16,true)
-			_say("妹妹「看，水下有石头！可他们不敢先走。」")
+			_say("妹妹「石头看得见了。谁想先走？」\n羊羊「我先。你们看我踩哪儿。」")
 		else:
 			_solid(504,0,24,548)
 	else:
@@ -77,8 +77,8 @@ func _build() -> void:
 			_say("水獭「听，那边又响了两声。」")
 		if stage==S.OUT: _say("哥哥「只亮了最近一盏。妹妹还在雾那边。」\n水獭「昨晚浪打进窗，把转灯的铜簧都卷到礁滩上了。」")
 		if stage==S.INSTALL: _say("水獭「四枚铜簧，每拨一次就松掉一枚。」\n羊羊「可从浮标到潮池，我数到了五盏灯……」")
-		if stage==S.FOLLOW: _say("哥哥「是妹妹的脚印！她右边那只脚磕掉了一个尖。」\n羊羊「这串脚印旁边，怎么还有几排小的？」")
-		if stage==S.TURN: _say("羊羊「她听见了！她在潮池陪三只怕黑的小蟹。」\n哥哥「那咱们给他们留两排灯。水獭叔叔把灯接好了！」")
+		if stage==S.FOLLOW: _say("哥哥「这儿缺了个尖。是她！上回磕的，回来还不许我看。」\n羊羊「那边上这几排小的呢？」")
+		if stage==S.TURN: _say("哥哥「她呢？怎么就你回来了？」\n羊羊「她没事。还有三个小家伙怕黑，她留下陪他们了。」")
 		if stage==S.TAKE: _say("水獭「以前修灯的人怕涨潮迷路，就把脚印刻在玻璃上。」\n羊羊「这串脚印……我好像在潮池见过。」")
 	cat.position = spawn
 	cat.sprite.flip_h = stage in [S.RETURN,S.BACK,S.INSTALL,S.TURN]

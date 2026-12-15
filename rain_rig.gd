@@ -181,7 +181,7 @@ func _start(auto: bool) -> void:
 	automatic = auto
 	phase = 0
 	show_part = -1
-	message = "小狐狸「我在下面看着，看水拉动了哪根绳！」" if trial and count<=1 else "留意刚才接到水的铜斗。"
+	message = "小狐狸「我在下面看着！」" if trial and count==0 else "留意刚才接到水的铜斗。"
 	_refresh()
 
 func _exit() -> void:

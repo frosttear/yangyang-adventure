@@ -73,7 +73,7 @@ func interact() -> void:
 		"": return
 		"查看矮柜": _say("镜灯太高了。旁边的箱子倒是很结实。")
 		"查看玻璃门": _say("门闩连着地板下面的弹簧。玻璃外有一条小尾巴。")
-		"拉快门绳" when stage != S.CAMERA: _say("喝喝「这回我数清了，玻璃上有五枚！」")
+		"拉快门绳" when stage != S.CAMERA: _say("喝喝「我就按了一回。」\n兮兮「知道啦。你的爪子哪有那么小。」")
 		"检查风车" when stage != S.AXLE: _say("高处的风车连着一根能拉下来的轴。")
 		"拉木马环" when stage not in [S.RING,S.LATCH]: _say("木马晃了晃。背后的齿轮空转了一圈。")
 		"穿过戏台" when stage < S.CLUES: _say("帷幕卡住了，右边台脚下有东西。")

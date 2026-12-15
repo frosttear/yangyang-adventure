@@ -5,7 +5,7 @@ enum Stage { INTRO, LANE, TRAIL, REVEAL, COIL, TAG, TIED, CROSS, WINCH, SHED, TE
 	LEAK, ROOTS, DRY, JAR, FLOWERS, RETURN, END }
 const S := Stage
 const STARTS := [S.INTRO,S.REVEAL,S.SHED,S.LEAK]
-const TITLES := ["第二十五章 · 比雨快一步","第二十六章 · 近路有多近",
+const TITLES := ["第二十五章 · 比雨快一步","第二十六章 · 过不去的绳卷",
 	"第二十七章 · 三声雨","第二十八章 · 给雨留一条路"]
 const ART := ["rain_lane","rain_tree","rain_shed","rain_cast","rain_reveal","rain_end","rain_props"]
 const GOALS := ["看看花架","花架上的撑杆去哪儿了？","跟着白尾尖去树屋","看看小鼠的窗户",

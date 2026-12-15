@@ -216,7 +216,7 @@ func _draw() -> void:
 			_panel(Rect2(616,94,610,390),PAPER)
 			_label("雾里的浮标",Vector2(616,160),610,33,TEAL)
 			_label("哥哥「妹妹趁退潮，沿着灯去捡贝壳了。」",Vector2(616,226),610)
-			_label("「平时我敲两下，她也回两下。今天一直没回。」",Vector2(616,269),610)
+			_label("「我又敲了两下。她平时早敲回来了。」",Vector2(616,269),610)
 			_label("水獭「礁滩的灯都连着这扇窗。还好，灯谱还在。」",Vector2(616,338),610,23)
 			if bits!=63: _label("滑动或轻点玻璃，擦去盐霜",Vector2(616,429),610,25,TEAL)
 		S.POOL:
@@ -225,10 +225,10 @@ func _draw() -> void:
 			draw_texture_rect_region(art.textures.siblings,Rect2(132,129,280,280),Rect2(256,0,256,256))
 			draw_texture_rect(art.textures.babies,Rect2(147,348,270,90),false)
 			_label("留给回程的光",Vector2(420,153),720,32,TEAL)
-			_label("妹妹「我听见哥哥敲了。可我刚要走，身后就有哭声。」",Vector2(420,218),720,25)
+			_label("妹妹「哥哥是不是还在敲？我听见了。我刚要回去……」",Vector2(420,218),720,25)
 			_label("她轻轻松开钳子，三只小蟹从贝壳里探出头来。",Vector2(420,262),720,23)
-			_label("「我想带他们回家。可前面的灯一亮，后面就黑了。",Vector2(420,323),720)
-			_label("最小的那只一害怕，就又缩回去了。」",Vector2(420,363),720)
+			_label("「你看，前头的灯一亮，后头那盏就灭了。",Vector2(420,323),720)
+			_label("我一松手，最小的就往壳里缩。你叫我怎么走呀？」",Vector2(420,363),720)
 		S.ALIGN: _draw_alignment()
 		S.END:
 			draw_texture_rect(art.textures.tide_end,Rect2(153,0,974,548),false)

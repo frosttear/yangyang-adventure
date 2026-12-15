@@ -185,7 +185,7 @@ func interact() -> void:
 		"看看小船": _say("黑黑「咱们捡到的票上，写的是这儿吧？」")
 		"帮奶奶分灯油": reached.emit(S.OIL)
 		"看灯": _say("奶奶「等你们回来，两盏灯会照着桥。」")
-		"和黑黑说话": _say("黑黑「我在岸边等你。岛上亮灯，我就朝你挥挥爪！」")
+		"和黑黑说话": _say("黑黑「我挥爪你看不清吧？等灯一亮，我把脖子上这个黄圈举起来。」")
 		"带着透镜上船": reached.emit(S.FERRY)
 		"和水獭说话":
 			if stage == S.TOWER:
@@ -193,7 +193,7 @@ func interact() -> void:
 			elif stage == S.FOCUS:
 				_say(objective if clocked else "水獭「灯座上的刻度都磨没了。还好，这小家伙记得从前的位置。」")
 			else:
-				_say("水獭「快走吧，要赶上那一抹晚霞！」")
+				_say("水獭「快，趁天还亮。上回拍晚了，黑黑说照片里只看得见他的圈。」")
 		"走下旋梯":
 			if stage == S.LIT:
 				reached.emit(S.RETURN)
@@ -217,7 +217,7 @@ func interact() -> void:
 				_say("光晕虚虚的，连木片的边缘也看不清。")
 		"看看灯铺": _say("两盏灯一起亮了，桥板上暖洋洋的。" if flags & Puzzle.LAMPS else "店门口挂着两盏等着添油的灯。")
 		"回双拱桥": reached.emit(S.GROUP)
-		"和伙伴们说话": _say("黑黑「水獭叔叔每年都来。可是，你在照片里见过他吗？」")
+		"和伙伴们说话": _say("黑黑「羊羊，你站我左边。右边嘛……先给我空着。」")
 		"查看取景框": reached.emit(S.CAMERA)
 
 func _wind_toy() -> void:

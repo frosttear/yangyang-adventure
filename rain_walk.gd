@@ -58,7 +58,7 @@ func _build() -> void:
 			ladder_progress = 1
 		if stage==S.ROOTS and flags>>3==0: cat.position = Vector2(750,473)
 		if stage==S.ROOTS and flags>>3==3: cat.position = Vector2(1095,473)
-		if stage==S.COIL: _say("小狐狸「我自己走，只要三步。带上它……」")
+		if stage==S.COIL: _say("羊羊「这卷绳比洞口还宽呢。」\n小狐狸「我侧过身试试。你往旁边站站。」")
 	_refresh()
 
 func _make_step() -> void:
@@ -151,21 +151,21 @@ func interact() -> void:
 		"帮忙送绳卷":
 			await _travel(1.8)
 			_advance(S.TAG)
-			_say("狐狸倒退出来。标签却从树杈那头飘了出去。")
+			_say("小狐狸「别拉，我能退出来。」\n羊羊「我没拉。你看，那张小标签倒过去了。」")
 		"拨松标签":
 			cat.touch_swat_requested = true
 			_advance(S.TIED)
 			_say("绳卷底下还绕着一截很长的细线。")
-		"递出线头": _say("细线从狐狸爪间滑过去，绳卷却纹丝不动。")
+		"递出线头": _say("小狐狸「我都拽到头了。你那边动了吗？」\n羊羊「没动。整根线都让你抽走了。」")
 		"系个结":
 			cat.touch_swat_requested = true
 			_advance(S.CROSS)
-			_say("小狐狸松开了爪子，试着咬住线头。")
+			_say("小狐狸「这回我咬住。你那头……」\n羊羊「我拿着呢。」")
 		"让狐狸带线":
 			await _travel(3.0)
 			_make_step()
 			_advance(S.WINCH)
-			_say("狐狸钻过了树杈。细线还留在槽里。")
+			_say("小狐狸「唔！唔！」\n羊羊「看见你了。先别说话，当心线掉了。」")
 		"看看槽底","看野花旁的滴水":
 			seen_root = true
 			_say("树槽底是连着的。水珠从另一头滚出来，滴进花丛。")
@@ -197,7 +197,7 @@ func interact() -> void:
 		"接住线头":
 			await _travel(1.15)
 			_hook(3)
-			_say("狐狸衔住另一端。你来选一个挂点。")
+			_say("小狐狸衔住了另一头。\n羊羊「这头交给我。你咬稳了啊。」")
 		"解开旧钉","解开木桩":
 			_hook(3)
 			_say("线头回到爪心，可以换个挂点。")
