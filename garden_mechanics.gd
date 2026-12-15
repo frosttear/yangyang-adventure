@@ -98,7 +98,7 @@ func _pool() -> void:
 	elif water>0:
 		var i := 0 if stage==S.HOME else 1
 		cat.position = Vector2(_x(slots[i]),_top(i))
-	elif stage==S.BOXES: _say("羊羊「玻璃房那条水沟干了，底下倒快成池塘了。」\n枫叶的声音从铜管里传来。「你敲一下，我就开闸！」")
+	elif stage==S.BOXES: _say("羊羊「玻璃房那条水沟干了，底下倒快成池塘了。」\n枫叶「对着铜管敲一下，我就开闸！」")
 
 func _bridge() -> void:
 	_solid(568,300,560,12,true)

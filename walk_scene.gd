@@ -1,4 +1,5 @@
 extends Node2D
+const Faces := preload("res://dialogue_faces.gd")
 
 signal reached(stage: int)
 signal map_requested
@@ -194,16 +195,17 @@ func _draw() -> void:
 	var line: String = speech if countdown > 0 else objective
 	var rows := line.split("\n")
 	var w := maxf(390,FONT.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+40)
-	for row in rows: w = maxf(w,FONT.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+40)
-	draw_style_box(style,Rect2(18,14,w,80+31*(rows.size()-1)))
-	var prompt_y := 98+31*(rows.size()-1)
+	for row in rows: w = maxf(w,Faces.width(row,textures,23)+40)
+	draw_style_box(style,Rect2(18,14,w,84+38*(rows.size()-1)))
+	var prompt_y := 102+38*(rows.size()-1)
 	# On high platforms the cat stands behind the usual prompt position.
 	if cat.position.y>=prompt_y-10 and cat.position.y-76<prompt_y+interact_button.size.y:
 		prompt_y = int(cat.position.y)+50
 	interact_button.position.y = prompt_y
 	draw_string(FONT,Vector2(36,45),heading,HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#265450"))
 	for i in rows.size():
-		draw_string(FONT,Vector2(36,78+31*i),rows[i],HORIZONTAL_ALIGNMENT_LEFT,-1,23,INK)
+		if Faces.paint(self,textures,rows[i],Vector2(36,78+38*i),w-36,23,INK): continue
+		draw_string(FONT,Vector2(36,78+38*i),rows[i],HORIZONTAL_ALIGNMENT_LEFT,-1,23,INK)
 	if not controls.visible:
 		draw_style_box(style,Rect2(18,499,508,41))
 		draw_string(FONT,Vector2(31,527),"A / D 移动    Shift 跑    空格 跳    E 互动    J 日志",HORIZONTAL_ALIGNMENT_LEFT,-1,20,INK)

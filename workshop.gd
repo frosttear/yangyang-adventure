@@ -165,7 +165,7 @@ func _refresh() -> void:
 		ClearScreen.stamp(buttons,"第四关 cleared")
 		ending_shown.emit()
 		_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
-		ClearScreen.caption(buttons,"小老鼠「明年换我躲，你们来找！」",Vector2(401,480),26)
+		ClearScreen.spoken(buttons,art.textures,"小老鼠","小老鼠「明年换我躲，你们来找！」",Vector2(401,480),26)
 		_button("回到标题",Rect2(36,449,180,64),_title,true)
 		return
 	if stage in [S.FLASH,S.COMPARE,S.TRACE,S.CRANK]:
@@ -370,6 +370,7 @@ func _undo(i: int) -> void:
 	_refresh()
 
 func _text(line: String,x: int,y: int,w: int,pt:=23,color:=INK) -> void:
+	if Faces.paint(self,art.textures,line,Vector2(x,y),w,pt,color): return
 	draw_multiline_string(FONT,Vector2(x,y),line,HORIZONTAL_ALIGNMENT_LEFT,w,pt,-1,color,TextServer.BREAK_MANDATORY|TextServer.BREAK_GRAPHEME_BOUND)
 
 func _item(i: int,r: Rect2) -> void:
@@ -480,7 +481,7 @@ func _draw() -> void:
 				draw_texture_rect_region(art.textures.friends,Rect2(286,199,248,248),Rect2(627,627,627,627))
 			else:
 				_item(5,Rect2(257,154,280,280))
-			_text("雪地里，小老鼠正收着绳子。\n\n「我也想坐一回那辆车。可我一松手，门就关了。等大家都出来，里头又熄灯了。」\n\n羊羊把鼠偶的小手贴上玻璃，刚好盖住第五个爪印。" if outside else "四块踏板同时沉下，门开了。羊羊刚一抬脚，门就弹了回来。\n\n玻璃外那条绳子忽然绷紧了。\n「快过来！我拉着呢！」",868,123,360)
+			_text("雪地里，小老鼠正收着绳子。\n\n小老鼠「我也想坐一回那辆车。可我一松手，门就关了。等大家都出来，里头又熄灯了。」\n\n羊羊把鼠偶的小手贴上玻璃，刚好盖住第五个爪印。" if outside else "四块踏板同时沉下，门开了。羊羊刚一抬脚，门就弹了回来。\n\n玻璃外那条绳子忽然绷紧了。\n「快过来！我拉着呢！」",868,123,360)
 		S.ALIGN:
 			_panel(Rect2(40,45,758,452),Color("#ecd197"))
 			_item(8,Rect2(57,282,152,180))

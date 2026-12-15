@@ -201,6 +201,7 @@ func _ice(cell: int) -> Vector2:
 	return Vector2(193+66*(cell%7),43+66*(cell/7))
 
 func _text(line: String,x: int,y: int,w: int,font_size := 24,color := INK) -> void:
+	if Faces.paint(self,art.textures,line,Vector2(x,y),w,font_size,color): return
 	draw_multiline_string(FONT,Vector2(x,y),line,HORIZONTAL_ALIGNMENT_LEFT,w,font_size,-1,color,TextServer.BREAK_MANDATORY | TextServer.BREAK_GRAPHEME_BOUND)
 
 func _draw() -> void:

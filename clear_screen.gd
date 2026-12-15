@@ -43,3 +43,10 @@ static func primary(button: Button) -> void:
 	button.add_theme_color_override("font_color", INK)
 	button.add_theme_font_size_override("font_size", 26)
 	button.custom_minimum_size = Vector2(215, 62)
+
+static func spoken(parent: Control, images: Dictionary, who: String, text: String, at: Vector2, pt: int) -> void:
+	const Faces := preload("res://dialogue_faces.gd")
+	var label := caption(parent,text,at,pt)
+	var portrait := Faces.face(who,images)
+	if not portrait.is_empty():
+		label.draw.connect(Faces.badge.bind(label,portrait,Vector2(-pt,pt*0.7),pt*1.6))
