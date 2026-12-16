@@ -56,7 +56,9 @@ func _build() -> void:
 			cat.position = Vector2(1305,247)
 			_ladder()
 			ladder_progress = 1
-		if stage==S.ROOTS and flags>>3==0: cat.position = Vector2(750,473)
+		if stage==S.ROOTS and flags>>3==0:
+			cat.position = Vector2(750,473)
+			_say("小狐狸「看，树根那儿一直在滴水。等咱们把水引开，再回分水棚试试。」")
 		if stage==S.ROOTS and flags>>3==3: cat.position = Vector2(1095,473)
 		if stage==S.COIL: _say("羊羊「这卷绳比洞口还宽呢。」\n小狐狸「我侧过身试试。你往旁边站站。」")
 	_refresh()
@@ -74,8 +76,10 @@ func _refresh() -> void:
 	objective = R.GOALS[stage]
 	if stage==S.ROOTS:
 		match flags>>3:
-			3: objective = "线头还在爪心"
-			1,2: objective = "水会沿着新路去哪儿？"
+			3: objective = "把线系在折梯两侧的挂点之一"
+			1,2: objective = "进分水棚试水，看看回流落在哪儿" if cat.position.y<255 else "爬上右侧折梯，回分水棚试水"
+			0:
+				if seen_root: objective = "沿树槽向右找宽叶上的线头"
 	if stage==S.LANE and flags&1: objective = "铜斗还在响，花架上又是谁？"
 
 func _advance(at: int,data := 0) -> void:
@@ -116,7 +120,7 @@ func _action() -> String:
 			if y>450 and _near(742): return "看看槽底"
 		S.SHED,S.ROOTS:
 			var hook := flags>>3
-			if y<255 and cat.position.x>1220 and not _near(1408,60): return "走进分水棚"
+			if y<255 and cat.position.x>1220 and not _near(1408,60): return "进分水棚试水" if stage==S.ROOTS else "走进分水棚"
 			if y>450:
 				if _near(760,112): return "看野花旁的滴水"
 				if _near(1040,99): return "接住线头" if hook==0 else "看看宽叶"
@@ -168,6 +172,10 @@ func interact() -> void:
 			_say("小狐狸「唔！唔！」\n羊羊「看见你了。先别说话，当心线掉了。」")
 		"看看槽底","看野花旁的滴水":
 			seen_root = true
+			if stage==S.ROOTS:
+				_refresh()
+				_say("羊羊「这滴水是从右边那片宽叶底下流过来的！」" if flags>>3==0 else "小狐狸「咱们回分水棚放点水，看它往哪儿流。」")
+				return
 			_say("树槽底是连着的。水珠从另一头滚出来，滴进花丛。")
 		"转动卷轴":
 			locked = true
@@ -189,7 +197,7 @@ func interact() -> void:
 			locked = false
 			_advance(S.SHED)
 			_say("卷轴扣住了！通往树根的折梯放了下来。")
-		"走进分水棚":
+		"走进分水棚","进分水棚试水":
 			var hook := flags>>3
 			if stage==S.SHED: _next(S.TEST,(flags&7)|(hook<<5))
 			elif hook==3: _say("手里的线还没固定。折梯下有两处挂点。")
@@ -197,23 +205,30 @@ func interact() -> void:
 		"接住线头":
 			await _travel(1.15)
 			_hook(3)
-			_say("小狐狸衔住了另一头。\n羊羊「这头交给我。你咬稳了啊。」")
+			if stage==S.ROOTS:
+				_say("小狐狸「你拉拉看！系在哪边，叶尖就朝哪边。」\n羊羊「得找个还能接水的地方。小缸和花圃都看看吧。」")
+			else:
+				_say("小狐狸衔住了另一头。\n羊羊「这头交给我。你咬稳了啊。」")
 		"解开旧钉","解开木桩":
 			_hook(3)
 			_say("线头回到爪心，可以换个挂点。")
 		"挂在小缸旧钉上": _hook(1)
 		"挂在花圃木桩上": _hook(2)
 		"看看宽叶": _say("叶柄跟着细线转动，能把雨水送进另一条沟。")
-		"看看旧钉","看看木桩": _say("木头上有一圈线痕。宽叶旁拖着一条细线。")
+		"看看旧钉": _say("羊羊「这口缸有管子接水，一瓢就满了。再来一瓢呢？」")
+		"看看木桩": _say("羊羊「两条沟，只有一条有水。木桩边的土还是干的。」")
 		"沿折梯下去","爬上折梯":
 			locked = true
 			cat.set_physics_process(false)
 			await create_tween().tween_property(cat,"position",Vector2(1408,473 if cat.position.y<350 else 247),0.75).finished
+			_refresh()
 			cat.set_physics_process(true)
 			locked = false
 
 func _hook(value: int) -> void:
 	_advance(stage,(flags&7)|(value<<3))
+	if stage==S.ROOTS and value in [1,2]:
+		_say("小狐狸「系牢了！我在这儿看着，你上折梯，回分水棚放水试试。」")
 
 func _travel(seconds: float) -> void:
 	locked = true
@@ -223,6 +238,14 @@ func _travel(seconds: float) -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	if stage==S.ROOTS and flags>>3==3 and cat.position.y>450:
+		if _near(1250,83):
+			countdown = 0
+			objective = "小缸有管子供水，一瓢就满了"
+		elif _near(1530,78):
+			countdown = 0
+			objective = "花圃有两条沟，靠木桩那条还干着"
+		else: objective = "把线系在折梯两侧的挂点之一"
 	if stage==S.LANE:
 		if fox_departure<0 and flags==0 and cat.position.x>=740:
 			fox_departure = elapsed
@@ -345,6 +368,18 @@ func _tree() -> void:
 		if stage==S.ROOTS:
 			_prop(R.AWNING,Rect2(184,358,156,117))
 		_prop(R.BUCKET,Rect2(1184,415,46,58))
+		if stage==S.ROOTS:
+			# Feed the existing jar and far furrow. The near furrow has no inlet.
+			var inlet := PackedVector2Array([Vector2(1152,349),Vector2(1152,392),Vector2(1207,392)])
+			draw_polyline(inlet,INK,13,true)
+			draw_polyline(inlet,Color("#b18053"),8,true)
+			draw_circle(Vector2(1207,395+27*fmod(elapsed*1.8,1.0)),5,BLUE)
+			draw_line(Vector2(1192,425),Vector2(1222,425),BLUE,4,true)
+			for j in 2:
+				var start := Vector2(1518,477+j*12)
+				var end := start+Vector2(113,0)
+				draw_line(start,end,INK,11,true)
+				draw_line(start,end,BLUE if j else Color("#b48355"),6,true)
 		for j in 3:
 			var stem := Vector2(1560+20*j,468)
 			var tip := stem-Vector2(0,49+14*(j%2))
@@ -362,6 +397,14 @@ func _tree() -> void:
 		draw_texture_rect(MOUSE,Rect2(250,419,55,55),false)
 		if stage==S.ROOTS:
 			draw_line(Vector2(166,473),Vector2(447,473),BLUE,6)
+			if hook==0:
+				draw_polyline(PackedVector2Array([Vector2(1040,402),Vector2(1076,445),Vector2(1120,459)]),CREAM,4,true)
+				draw_arc(Vector2(1129,459),9,0,TAU,24,GOLD,4,true)
+			elif hook==3:
+				for x in [1250,1510]: draw_arc(Vector2(x,417),16+3*sin(elapsed*4),0,TAU,32,GOLD,3,true)
+			else:
+				var arrow := Vector2(1408,290+6*sin(elapsed*4))
+				draw_polyline(PackedVector2Array([arrow+Vector2(-14,14),arrow,arrow+Vector2(14,14)]),GOLD,5,true)
 	if seen_root or stage>=S.WINCH:
 		var t := fmod(elapsed*0.52,1)
 		var start := Vector2(1050,326)

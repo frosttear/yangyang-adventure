@@ -83,11 +83,11 @@ func _button(label: String,r: Rect2,callback: Callable,clear := false) -> void:
 func _failed() -> bool:
 	if trial:
 		return count>0 and R.route(setting,count)[-1]!=R.ORDER[count-1]
-	return count>=4 and R.totals(R.route(setting,4),hook)!=[1,1,0,2]
+	return not R.fault(R.route(setting,count),hook).is_empty()
 
 func _done() -> bool:
 	if trial: return count==3 and Array(R.route(setting,3))==R.ORDER
-	if count!=8: return false
+	if count!=8 or _failed(): return false
 	var paths := R.route(setting,8)
 	return R.totals(paths.slice(0,4),hook)==[1,1,0,2] and R.totals(paths.slice(4),hook)==[1,1,0,2]
 
@@ -120,15 +120,24 @@ func _report() -> void:
 	elif _failed():
 		if trial:
 			message = ["顶绳被外沿缠住了。","篷脚还够不到地钩。","水流进了树根。","篷布还压着外沿。"][R.route(setting,count)[-1]]
-		else: message = "四瓢过后，树根又湿了。" if hook==0 else "小缸满了，花圃还空着一条沟。"
+		else: message = R.fault(R.route(setting,count),hook)
 	elif trial:
 		message = ["点下方试拉，绳子会自己松开。先拨好铜斗，再放水拉紧。","篷顶撑起来了，外沿能动了。","外沿已经伸出。地钩就在篷脚下。"][count]
-	else: message = "每轮四瓢，连续两轮都要接好水。"
+	elif hook!=2:
+		message = "每轮四瓢。小缸各有进水管，花圃还有一条干沟。点出口查看。"
+	elif count==0:
+		message = "右缸开闸，左缸关闸。每四瓢缸底排水，闸没关就会倒灌。"
+	elif count==4:
+		message = "第一轮接好了！铜斗已转回原位，再试一轮。"
+	else:
+		message = ["左缸落下，闸关了。","右缸落下，闸打开了。","回流水穿过闸门，流进了干沟。","这一瓢直接浇进花圃，不经过闸门。"][pointer]
 	_refresh()
 
 func _help() -> void:
 	var tips := ["只有流过水的斗才会翻面。","第一瓢和第三瓢，得从哪只下斗出去？","让第一瓢先向左，再向左。第二瓢避开树根。"] if trial else [
-		"每四瓢看一次浮珠。改朝向能改变总数吗？","还记得那张小标签从哪儿出来的吗？","去树根接线，把宽叶挂在花圃那一侧。"]
+		"每四瓢，四个出口各接一次。宽叶能改变回流水的去向。","小缸本来就有水进，花圃却有一条沟还干着。","去树根接线，系在花圃木桩上，再爬折梯回来试水。"]
+	if not trial and hook==2:
+		tips = ["直通花圃的水不用过闸。想想另外三瓢的先后。","右缸拉开闸，回流水才能通过。过完水再让左缸关闸。","试试先让右缸接水。上斗朝左，左下斗朝右，右下斗朝左。"]
 	message = tips[mini(hint,2)]
 	hint += 1
 	queue_redraw()
@@ -137,7 +146,7 @@ func _inspect(i: int) -> void:
 	show_part = i
 	clear_time = 1.3
 	if not trial:
-		message = ["左缸只有一道水痕。","右缸每轮也只能接一瓢。","回流口下有一片会翻面的宽叶。","花圃有两条引水沟。"][i]
+		message = ["左缸接一瓢就满，缸底的绳子把闸拉下。","右缸接一瓢就满，另一头的绳子拉起闸门。","回流水要趁闸开，沿宽叶进第二条沟。" if hook==2 else "回流水落在宽叶上。叶柄系在哪边，水就往哪儿走。","第一条沟直接进水。第二条沟只能靠宽叶引水。"][i]
 	elif i==2:
 		message = "这里没有绳子。水会沿着旧沟流走。"
 	elif R.ORDER.find(i)<count-int(_failed()):
@@ -182,6 +191,7 @@ func _start(auto: bool) -> void:
 	phase = 0
 	show_part = -1
 	message = "小狐狸「我在下面看着！」" if trial and count==0 else "留意刚才接到水的铜斗。"
+	if not trial: message = "四瓢后缸底排水，闸没关就会倒灌。" if hook==2 else "看看回流这一瓢落到了哪里。"
 	_refresh()
 
 func _exit() -> void:
@@ -234,11 +244,12 @@ func _draw() -> void:
 		_word("三根绳都拉紧了，小鼠的窗不漏雨了。" if trial else "两轮水都接好了，树根是干的。",854,169,398,21,LIGHT)
 	else:
 		_word("三声雨" if trial else "给雨留一条路",858,103,390,28,GOLD)
-		_word("撑开雨篷，替小鼠的窗挡雨" if trial else "让树根保持干燥，别让床下进水",854,141,398,24)
+		_word("撑开雨篷，替小鼠的窗挡雨" if trial else ("回流时开闸，每轮结束关闸" if hook==2 else "让树根保持干燥，别让床下进水"),854,141,398,24)
 		_word("用三瓢水按顺序拉紧三根篷绳" if trial else "每轮左右缸各一瓢，花圃两瓢",854,175,398,23,LIGHT)
 	draw_line(Vector2(870,189),Vector2(1236,189),Color("#466362"),2)
 	draw_multiline_string(FONT,Vector2(874,221),message,HORIZONTAL_ALIGNMENT_LEFT,360,23,-1,CREAM)
 	var paths := R.route(setting,count)
+	var gate := R.sluice(paths)
 	var current := R.facing(setting,count)
 	var next := R.route(setting,count+1)[-1]
 	var branch := next/2
@@ -277,7 +288,7 @@ func _draw() -> void:
 		draw_style_box(panel,Rect2(p.x-77,p.y-6,154,96))
 		if i!=2:
 			draw_texture_rect_region(props,Rect2(p.x-72,p.y+4,36,42),R.BUCKET)
-		var label: String = R.OUTLETS[i] if trial else ["左缸","右缸","树根","花圃"][i]
+		var label: String = R.OUTLETS[i] if trial else ["左缸","右缸","回流","花圃"][i]
 		_word(label,p.x-71,p.y+29,142,23,GOLD if i==show_part else CREAM)
 		if trial:
 			var secured := i!=2 and R.ORDER.find(i)<fixed
@@ -290,16 +301,24 @@ func _draw() -> void:
 			continue
 		for j in totals[i]:
 			draw_circle(p+Vector2((j-(totals[i]-1)*0.5)*26,58),10,LIGHT)
-		if not trial and i!=2:
+		if hook==2 and i==2:
+			_word("闸已开" if gate else "闸已关",p.x-70,p.y+78,140,19,LIGHT if gate else GOLD)
+		if i!=2:
 			for j in (2 if i==3 else 1):
 				draw_line(p+Vector2(-14,75+j*5),p+Vector2(14,75+j*5),GOLD,2)
 	if not trial and hook:
 		var redirected := Vector2(327 if hook==1 else 723,440)
-		_pipe(Vector2(522,440),redirected,true)
-		if pouring and next==2 and phase>=0.88:
+		_pipe(Vector2(522,440),redirected,hook==1 or gate)
+		if pouring and next==2 and phase>=0.88 and (hook==1 or gate):
 			draw_circle(Vector2(522,440).lerp(redirected,(phase-0.88)/0.3),11,LIGHT)
 	if not trial:
-		_word("第二轮" if count>4 else "第一轮",335,486,175,22,GOLD)
+		_word("第二轮" if count>4 or (count==4 and pouring) else "第一轮",443,486,158,22,GOLD)
+		if hook==2:
+			_word("左缸关闸",45,482,162,21,CREAM)
+			_word("右缸开闸",246,482,162,21,CREAM)
+			_word("直通花圃",642,482,162,21,CREAM)
+			var bar := Vector2(619,421 if gate else 440)
+			draw_line(bar-Vector2(0,14),bar+Vector2(0,14),GOLD,7,true)
 	draw_style_box(panel,Rect2(19,17,280,58))
 	_word("已拉紧 %d / 3 根绳" % fixed if trial else "第 %d / 8 瓢" % count,22,56,270,24)
 	_word(" · ".join(_trace(paths)),14,526,810,20)
@@ -326,6 +345,10 @@ func _draw() -> void:
 
 func _trace(paths: PackedInt32Array) -> PackedStringArray:
 	var line := PackedStringArray()
-	for p in paths:
-		line.append(R.OUTLETS[p] if trial else ["左缸","右缸","树根","花圃"][[2,1,3][hook] if p==2 else p])
+	var actual := R.delivered(paths,hook) if not trial else paths
+	for i in paths.size():
+		var p := paths[i]
+		if trial: line.append(R.OUTLETS[p])
+		elif p==2: line.append(["漏水","引入右缸","漏水","引入花圃"][actual[i]])
+		else: line.append(["左缸","右缸","","花圃"][p])
 	return line

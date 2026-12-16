@@ -63,13 +63,17 @@ func pages(n,last):
 
 func test_routes():
 	var solutions := []
+	var cycles := []
 	for setting in 8:
 		var paths := G.route(setting,8)
 		if Array(paths.slice(0,3))==G.ORDER: solutions.append(setting)
 		assert(G.facing(setting,4)==setting)
 		for hook in 3:
-			assert((G.totals(paths.slice(0,4),hook)==[1,1,0,2])==(hook==2))
-			assert((G.totals(paths,hook)==[2,2,0,4])==(hook==2))
+			if G.fault(paths,hook).is_empty():
+				assert(hook==2 and G.totals(paths,hook)==[2,2,0,4])
+				assert(not G.sluice(paths))
+				cycles.append(setting)
+	assert(cycles==[2,7])
 	assert(solutions==[4])
 
 func run():
@@ -182,6 +186,7 @@ func run():
 	assert(journal.completed_list.get_child(0).visible and paused)
 	journal.toggle()
 	await use(756)
+	assert(story.walk.objective.contains("宽叶"))
 	await walk(1408)
 	await tap(54)
 	await use(1300)
@@ -210,10 +215,22 @@ func run():
 		await frames(26)
 	await use(1250)
 	await use(1510)
+	assert(story.walk.objective.contains("回分水棚"))
 	await use(1408)
 	await frames(50)
 	await use(1300)
 	assert(story.stage==S.FLOWERS)
+	await button("连续放水")
+	await frames(300)
+	assert(story.rig._failed() and story.rig.message.contains("倒灌"))
+	await button("泄水复原")
+	story.rig.buttons[2].pressed.emit()
+	await button("连续放水")
+	await frames(155)
+	assert(story.rig._failed() and story.rig.message.contains("漏到树根"))
+	await button("泄水复原")
+	story.rig.buttons[1].pressed.emit()
+	assert(story.rig.setting==2)
 	await button("连续放水")
 	await frames(323)
 	assert(Save.load_detail(Save.Checkpoint.RAIN).x==S.LEAK)
