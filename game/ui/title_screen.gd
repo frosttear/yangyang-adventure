@@ -27,6 +27,7 @@ func _ready() -> void:
 	logo.position = Vector2(127, 121)
 	logo.size = Vector2(516, 144)
 	add_child(logo)
+	_add_version()
 
 	var checkpoint := ChapterSave.load_checkpoint()
 	var start := _menu_button("新的开始", 291)
@@ -50,6 +51,34 @@ func _ready() -> void:
 	else:
 		start.pressed.connect(_confirm_start.bind(resume))
 		resume.grab_focus()
+
+
+func _build_commit() -> String:
+	if OS.has_feature("editor") and not OS.has_feature("web"):
+		var output := []
+		if OS.execute("git", ["-C", ProjectSettings.globalize_path("res://"), "rev-parse", "--short=8", "HEAD"], output) == 0:
+			return str(output[0]).strip_edges()
+	elif FileAccess.file_exists("res://build-commit.txt"):
+		return FileAccess.get_file_as_string("res://build-commit.txt").strip_edges()
+	return "dev"
+
+
+func _add_version() -> void:
+	var badge := Label.new()
+	badge.name = "BuildVersion"
+	badge.text = "v%s  ·  %s" % [ProjectSettings.get_setting("application/config/version"), _build_commit()]
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_font_size_override("font_size", 20)
+	badge.add_theme_color_override("font_color", Color("#fff3d8"))
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color("#38251dcc")
+	background.set_corner_radius_all(10)
+	background.set_content_margin_all(6)
+	background.content_margin_left = 14
+	background.content_margin_right = 14
+	badge.add_theme_stylebox_override("normal", background)
+	add_child(badge)
+	badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
 
 
 func _unhandled_input(event: InputEvent) -> void:

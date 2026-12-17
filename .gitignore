@@ -1,3 +1,4 @@
 .godot/
 /references/photos/**/*.import
 /build/
+/build-commit.txt

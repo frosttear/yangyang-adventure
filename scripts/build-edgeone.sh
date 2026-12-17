@@ -25,6 +25,7 @@ fi
 site="$scratch/site"
 mkdir -p build "$site/engine"
 touch build/.gdignore
+git rev-parse --short=8 HEAD > build-commit.txt
 "$GODOT_BIN" --headless --path . --editor --import --quit
 "$GODOT_BIN" --headless --path . --export-release Web "$site/index.html"
 test -s "$site/index.html"

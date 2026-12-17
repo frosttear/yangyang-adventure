@@ -79,6 +79,7 @@
 
 ```sh
 mkdir -p build/web
+git rev-parse --short=8 HEAD > build-commit.txt
 godot --headless --path . --editor --import --quit
 godot --headless --path . --export-release Web build/web/index.html
 bash scripts/web-art.sh build/web

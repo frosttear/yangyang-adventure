@@ -11,6 +11,8 @@
 
 ## 当前进度
 
+主菜单右下角显示版本号和构建提交短哈希。版本号在 `project.godot` 的 `config/version` 维护，当前为 v0.8.0。Pages 和 EdgeOne 在导出前生成 `build-commit.txt`，本地导出见 README。
+
 主线已接通 **8 关，序章及第 1～32 章**。第八关随 [`0cea26b`](https://github.com/frosttear/yangyang-adventure/commit/0cea26b) 推送到 `main`。第七关结局点「进入下一关」可继续，第八关合照后可回标题。线上版本请核对 [Pages 部署记录](https://github.com/frosttear/yangyang-adventure/actions/workflows/pages.yml)。
 
 | 关卡 | 章节 | 玩法与交接资料 |
