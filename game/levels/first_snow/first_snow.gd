@@ -1,5 +1,6 @@
 extends "res://game/core/story_book.gd"
 
+const EndingCamera := preload("res://game/ui/ending_camera.gd")
 const G := preload("res://game/levels/first_snow/first_snow_state.gd")
 const S := G.Stage
 const Save := preload("res://game/core/chapter_save.gd")
@@ -176,7 +177,7 @@ func _refresh() -> void:
 			_button("回到标题",Rect2(30,454,190,62),_title,true)
 			var back := buttons.get_child(-1) as Button
 			ClearScreen.caption(buttons,"未完待续",Vector2(1098,466),28)
-			preload("res://game/ui/ending_camera.gd").mount(buttons,art.textures.first_snow_end,true,back,loaded_end)
+			EndingCamera.mount(buttons,art.textures.first_snow_end,EndingCamera.Level.WINTER,back,loaded_end)
 
 func _back(title: String,to: int) -> void:
 	_button(title,Rect2(820,448,423,69),_enter.bind(to))

@@ -7,7 +7,36 @@ const DURATION := 9.0
 const FLASH := 6.65
 const PAPER := Color("#fff2d0")
 const INK := Color("#44291c")
-var snow := false
+signal settled
+
+enum Level { MARKET=1, RIVER, POST, STAGE, COAST, GARDEN, RAIN, WINTER }
+const END_KEYS := ["","market-ending","new","winterletter","workshop_end","tide_end","seed_closeup","rain_end","first_snow_end"]
+const SNAPSHOTS := [Level.RIVER,Level.COAST,Level.WINTER]
+# Camera targets use fractions of the original illustration, independent of aspect ratio.
+# Each shot starts close, travels to the second subject and opens out to the whole picture.
+const SHOTS := {
+	Level.MARKET: [Vector2(0.255,0.26),Vector2(0.5,0.643),2.76,2.07],
+	Level.RIVER: [Vector2(0.66,0.20),Vector2(0.53,0.63),2.82,1.88],
+	Level.POST: [Vector2(0.30,0.33),Vector2(0.53,0.44),2.28,1.75],
+	Level.STAGE: [Vector2(0.74,0.54),Vector2(0.49,0.68),2.07,1.69],
+	Level.COAST: [Vector2(0.26,0.205),Vector2(0.665,0.574),2.59,1.89],
+	Level.GARDEN: [Vector2(0.52,0.364),Vector2(0.49,0.715),1.49,2.14],
+	Level.RAIN: [Vector2(0.72,0.24),Vector2(0.38,0.59),2.40,1.71],
+	Level.WINTER: [Vector2(0.52,0.68),Vector2(0.49,0.59),2.62,1.84]
+}
+const WORDS := {
+	Level.MARKET: ["灯亮了，集市开张了。","羊羊终于吃上了第一口点心。"],
+	Level.RIVER: ["上回在这儿拍照，水獭站在相机后头。","这回，羊羊往旁边挪了挪。"],
+	Level.POST: ["羊羊把信往里推了推。","等下一场雪，收信的也是她。"],
+	Level.STAGE: ["门外那只拉绳的小爪子，","这回也伸进了镜头里。"],
+	Level.COAST: ["潮水退了，石桥上响了两声。","嗒，嗒。哥哥也敲了两下。"],
+	Level.GARDEN: ["仔仔说，船上还带了客人。","一颗、两颗……正好一人一颗。"],
+	Level.RAIN: ["雨小了，向日葵又站直了。","小狐狸把竹竿往仔仔那边挪了挪。"],
+	Level.WINTER: ["去年留下的小爪印。","这次，大家都在照片里了。"]
+}
+var level: int
+var dock: Texture2D
+var story_layer: ColorRect
 var time := 0.0
 var finished := false
 var photo := TextureRect.new()
@@ -16,10 +45,11 @@ var reveal: Array[Control] = []
 var focus_after: Control
 var shutter: AudioStreamPlayer
 
-static func mount(parent: Control, texture: Texture2D, winter: bool, focus: Control, immediate := false) -> void:
+static func mount(parent: Control, texture: Texture2D, number: int, focus: Control, immediate := false, opening: Texture2D = null) -> Control:
 	var camera := new()
 	camera.name = "EndingCamera"
-	camera.snow = winter
+	camera.level = number
+	camera.dock = opening
 	camera.photo.texture = texture
 	camera.focus_after = focus
 	for child in parent.get_children():
@@ -30,6 +60,28 @@ static func mount(parent: Control, texture: Texture2D, winter: bool, focus: Cont
 	parent.move_child(camera,0)
 	camera.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	if immediate: camera.finish()
+	return camera
+
+# Chapters 2–7 already have their own ending compositions, including the
+# player's letter and optional photo. Reveal them intact after the shot.
+static func play_story(book: Control,controls: Control,number: int,images: Dictionary) -> void:
+	var layer := ColorRect.new()
+	layer.name = "EndingShot"
+	layer.color = Color("#38251c")
+	book.add_child(layer)
+	layer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	controls.hide()
+	var camera := mount(layer,images[END_KEYS[number]],number,null,false,images.get("garden_end"))
+	camera.story_layer = layer
+	camera.settled.connect(func():
+		layer.hide()
+		layer.queue_free()
+		controls.show()
+		for b in controls.get_children():
+			if b is Button and b.visible:
+				b.grab_focus()
+				break
+	,CONNECT_ONE_SHOT)
 
 func _ready() -> void:
 	clip_contents = true
@@ -40,7 +92,7 @@ func _ready() -> void:
 	air.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	air.mouse_filter = MOUSE_FILTER_IGNORE
 	air.draw.connect(_paint)
-	if snow:
+	if level in SNAPSHOTS:
 		shutter = AudioStreamPlayer.new()
 		add_child(shutter)
 		shutter.stream = preload("res://assets/audio/lantern-click.wav")
@@ -56,6 +108,7 @@ func finish() -> void:
 	for item in reveal: item.show()
 	if focus_after: focus_after.grab_focus()
 	_compose()
+	settled.emit()
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
@@ -72,7 +125,8 @@ func _process(delta: float) -> void:
 	var before := time
 	time += delta
 	if not finished:
-		if snow and before<FLASH and time>=FLASH: shutter.play()
+		if story_layer: story_layer.modulate.a = 1.0-smoothstep(DURATION-0.65,DURATION,time)
+		if level in SNAPSHOTS and before<FLASH and time>=FLASH: shutter.play()
 		if time>=DURATION: finish()
 		else: _compose()
 	else: air.queue_redraw()
@@ -83,11 +137,15 @@ func _compose() -> void:
 	var fit := Vector2(aspect,1)*minf(size.y,size.x/aspect)
 	var pan := smoothstep(0.45,4.55,time)
 	var pull := smoothstep(4.1,8.65,time)
-	var target := Vector2(0.255,0.26).lerp(Vector2(0.5,0.643),pan)
-	var zoom := lerpf(2.76,2.07,pan)
-	if snow:
-		target = Vector2(0.52,0.68).lerp(Vector2(0.49,0.59),pan)
-		zoom = lerpf(2.62,1.84,pan)
+	var shot: Array = SHOTS[level]
+	var target: Vector2 = shot[0].lerp(shot[1],pan)
+	var zoom := lerpf(shot[2],shot[3],pan)
+	if level==Level.GARDEN:
+		target = Vector2(0.55,0.60)
+		zoom = 1.52
+	# Keep the frame inside the painting while travelling, then reveal the margins.
+	var half := size/(2*fit*zoom)
+	target = target.clamp(half,Vector2.ONE-half)
 	photo.size = fit*lerpf(zoom,1,pull)
 	photo.position = size/2-photo.size*target.lerp(Vector2(0.5,0.5),pull)
 	air.queue_redraw()
@@ -143,15 +201,21 @@ func _letter() -> void:
 func _paint() -> void:
 	if photo.size.x<1: return
 	air.draw_set_transform(photo.position,0,photo.size/Vector2(620,349))
-	if snow: _winter()
-	else: _market()
+	match level:
+		Level.MARKET: _market()
+		Level.RIVER: _river()
+		Level.POST: _post()
+		Level.STAGE: _stage()
+		Level.COAST: _coast()
+		Level.GARDEN: _garden()
+		Level.RAIN: _rain()
+		Level.WINTER: _winter()
 	air.draw_set_transform(Vector2.ZERO)
 	if finished: return
-	if snow and time<2.65: _letter()
-	if snow and time>=FLASH:
+	if level==Level.WINTER and time<2.65: _letter()
+	if level in SNAPSHOTS and time>=FLASH:
 		air.draw_rect(Rect2(Vector2.ZERO,size),Color(1,0.97,0.87,0.64*(1-smoothstep(FLASH,FLASH+0.65,time))))
-	var line := "灯亮了，集市开张了。" if time<4.1 else "羊羊终于吃上了第一口点心。"
-	if snow: line = "去年留下的小爪印。" if time<4.1 else "这次，大家都在照片里了。"
+	var line: String = WORDS[level][0 if time<4.1 else 1]
 	var u := time if time<4.1 else time-4.1
 	var alpha := smoothstep(0.25,0.85,u)*(1-smoothstep(3.15,4.0,u))
 	var at := Vector2(0,size.y-45)
@@ -159,3 +223,90 @@ func _paint() -> void:
 	air.draw_string(FONT,at,line,HORIZONTAL_ALIGNMENT_CENTER,size.x,29,Color(PAPER,alpha))
 	air.draw_rect(Rect2(size.x-177,18,154,50),Color("#271b16ad"))
 	air.draw_string(FONT,Vector2(size.x-177,52),"点击跳过",HORIZONTAL_ALIGNMENT_CENTER,154,22,PAPER)
+
+# Coordinates below are in the same 620 × 349 art space as the market.
+func _glints(box: Rect2,count: int,phase: float) -> void:
+	for i in count:
+		var t := time*1.6+phase+2.4*i
+		var a := maxf(0,sin(t))*0.65
+		var point := box.position+box.size*Vector2(fmod(i*0.618,1),fmod(i*0.327,1))
+		point.x += 3*sin(t*0.4)
+		var span := Vector2(1+5*a,0)
+		air.draw_line(point-span,point+span,Color(1,0.96,0.76,a),1.2,true)
+
+func _river() -> void:
+	_glow(Vector2(323,59),53,0)
+	_glints(Rect2(12,168,71,31),18,1)
+	_glints(Rect2(554,150,58,46),17,2)
+	# Petals travel in front of the lens at different depths.
+	for i in 13:
+		var t := time*(0.68+i%4*0.1)+i*4.3
+		var point := Vector2(fposmod(i*131+t*18,620),fposmod(i*83+t*23,376)-14)
+		var axis := Vector2(2+sin(t*2),0).rotated(t)
+		air.draw_line(point-axis,point+axis,Color(1,0.86,0.42,0.72),1.9,true)
+
+func _post() -> void:
+	_glow(Vector2(223,63),42,0)
+	_glow(Vector2(66,105),56,2)
+	_glints(Rect2(478,196,130,30),22,0)
+	for i in 108:
+		var z := 1.0+(i%7)*0.39
+		var x := fposmod(i*107+time*12/z+sin(time+i)*6,620)
+		var y := fposmod(i*61+time*57/z,349)
+		if z>1.5 and x>165 and x<450 and y>70: continue
+		air.draw_circle(Vector2(x,y),2.1/z,Color(1,1,1,0.87),true,-1,true)
+
+func _stage() -> void:
+	for pos in [Vector2(52,44),Vector2(132,77),Vector2(330,94),Vector2(400,94)]:
+		_glow(pos,29,pos.x)
+	# Dust in the pool of light over the little camera.
+	for i in 41:
+		var point := Vector2(365+sin(i*43.0)*113+sin(time+i)*8,fposmod(i*83-time*7,315))
+		air.draw_circle(point,1.15,Color(1,0.89,0.53,0.20+0.18*sin(time*2+i)))
+	_glow(Vector2(369,259),18,3)
+
+func _coast() -> void:
+	var lamp := Vector2(113,46)
+	var pulse := pow(maxf(0,cos(time*1.65)),5)
+	var fan := PackedVector2Array([lamp,Vector2(550,8),Vector2(550,98)])
+	air.draw_polygon(fan,PackedColorArray([Color(1,0.94,0.65,0.40*pulse),Color.TRANSPARENT,Color.TRANSPARENT]))
+	_glow(lamp,25+24*pulse,1)
+	_glints(Rect2(354,134,105,23),27,1)
+	_glints(Rect2(501,290,104,42),22,3)
+	_glints(Rect2(13,154,107,19),19,0)
+
+func _garden() -> void:
+	_glints(Rect2(441,0,139,39),16,2)
+	if not dock or time>=5.3: return
+	var pan := smoothstep(0.45,4.55,time)
+	var shot: Array = SHOTS[level]
+	var target: Vector2 = shot[0].lerp(shot[1],pan)
+	var extent := Vector2(620,349)*size.y/349*lerpf(shot[2],shot[3],pan)
+	var alpha := 1.0-smoothstep(4.1,5.3,time)
+	var origin := size/2-extent*target
+	air.draw_set_transform(Vector2.ZERO)
+	air.draw_texture_rect(dock,Rect2(origin,extent),false,Color(1,1,1,alpha))
+	air.draw_set_transform(origin,0,extent/Vector2(620,349))
+	for i in 3:
+		var spread := fposmod(time*0.55+i/3.0,1.0)
+		var points := PackedVector2Array()
+		for j in 25:
+			var angle := PI*j/24
+			points.append(Vector2(315,272)+Vector2(cos(angle)*(62+55*spread),sin(angle)*(6+18*spread)))
+		air.draw_polyline(points,Color(1,0.95,0.78,alpha*(1-spread)*0.58),1.6,true)
+
+func _rain() -> void:
+	_glow(Vector2(325,64),37,3)
+	_glow(Vector2(379,75),39,1)
+	_glints(Rect2(283,267,129,26),19,4)
+	var strength := 1.0-smoothstep(0,6,time)
+	for i in 70:
+		var point := Vector2(fposmod(i*67-time*18,620),fposmod(i*89+time*158,349))
+		air.draw_line(point,point+Vector2(-1,8),Color(0.89,0.95,1,0.28*strength),1,true)
+	# Match the little mouse beside the fox in the story frame.
+	air.draw_texture_rect(preload("res://assets/market/mouse_4.png"),Rect2(38,229,33,33),false)
+	for i in 4:
+		var r := fposmod(time*0.56+i*0.33,1.0)
+		var center := Vector2(137+109*i,270+24*(i%2))
+		air.draw_set_transform(photo.position+center*photo.size/Vector2(620,349),0,photo.size/Vector2(620,1396))
+		air.draw_arc(Vector2.ZERO,2+21*r,0,TAU,36,Color(1,0.95,0.82,(1-r)*0.62),1.7,true)

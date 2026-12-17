@@ -7,19 +7,18 @@ const Camera := preload("res://game/ui/ending_camera.gd")
 const FontFace := preload("res://assets/ui/town-ui.otf")
 const PAPER := Color("#fff0ce")
 const INK := Color("#573225")
-const TEAL := Color("#225b59")
 const SCENES := [
-	["石板集市","market","market-ending"],
-	["照片外的朋友","windmill","new"],
-	["寄给明年的我","snow","winterletter"],
-	["门外的第五只爪","workshop","workshop_end"],
-	["潮汐窗","tide","tide_end"],
-	["积木花园","garden","seed_closeup"],
-	["雨夜里的脚步声","rain","rain_end"],
-	["初雪，轮到我躲了","first_snow","first_snow_end"]
+	["石板集市","market"],
+	["照片外的朋友","windmill"],
+	["寄给明年的我","snow"],
+	["门外的第五只爪","workshop"],
+	["潮汐窗","tide"],
+	["积木花园","garden"],
+	["雨夜里的脚步声","rain"],
+	["初雪，轮到我躲了","first_snow"]
 ]
 const NUMBERS := "一二三四五六七八"
-const MOVIES := [0,7]
+var dock: Texture2D
 var cards: Array[Button] = []
 var pictures := {}
 var album := Control.new()
@@ -66,32 +65,32 @@ func _load_card(i: int) -> void:
 	var card := cards[i]
 	card.disabled = true
 	card.text = "加载中…"
-	var key: String = SCENES[i][2]
+	var key: String = Camera.END_KEYS[i+1]
 	if i==0:
 		pictures[i] = preload("res://assets/market/market-ending.webp")
 	else:
-		var art := Art.new(SCENES[i][1],[key])
+		var art := Art.new(SCENES[i][1],[key,"garden_end"] if i+1==Camera.Level.GARDEN else [key])
 		art.start(self)
 		while art.pending: await art.updated
+		if i+1==Camera.Level.GARDEN: dock = art.textures.get("garden_end")
 		if art.textures.has(key): pictures[i] = art.textures[key]
 	card.disabled = false
 	if not pictures.has(i):
 		card.text = "点击重试"
 		return
 	card.text = ""
-	_image(card,pictures[i],Rect2(7,7,266,143),true)
-	if i in MOVIES:
-		_text(card,"动态",Rect2(12,12,70,35),19,PAPER,HORIZONTAL_ALIGNMENT_CENTER,TEAL)
+	_thumbnail(card,pictures[i])
+
 	if album.visible and not get_viewport().gui_get_focus_owner(): card.grab_focus()
 
-func _image(host: Control,texture: Texture2D,area: Rect2,crop: bool) -> void:
+func _thumbnail(host: Control,texture: Texture2D) -> void:
 	var image := TextureRect.new()
 	image.texture = texture
 	image.mouse_filter = MOUSE_FILTER_IGNORE
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if crop else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	image.position = area.position
-	image.size = area.size
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.position = Vector2(7,7)
+	image.size = Vector2(266,143)
 	host.add_child(image)
 
 func _text(host: Control,title: String,r: Rect2,pt: int,ink: Color,align := HORIZONTAL_ALIGNMENT_CENTER,bg := Color.TRANSPARENT) -> void:
@@ -149,12 +148,9 @@ func _select(i: int) -> void:
 	add_child(viewer)
 	viewer.size = Vector2(1280,548)
 	viewer.set_anchors_and_offsets_preset(PRESET_CENTER,PRESET_MODE_KEEP_SIZE)
-	if i not in MOVIES: _image(viewer,pictures[i],Rect2(0,0,1280,548),false)
 	var back := _button(viewer,"返回回顾",Rect2(25,461,170,66),_back)
-	if i in MOVIES:
-		_button(viewer,"再看一次",Rect2(1085,461,170,66),_select.bind(i))
-		Camera.mount(viewer,pictures[i],i==7,back)
-	else: back.grab_focus()
+	_button(viewer,"再看一次",Rect2(1085,461,170,66),_select.bind(i))
+	Camera.mount(viewer,pictures[i],i+1,back,false,dock)
 
 func _back() -> void:
 	viewer.hide()

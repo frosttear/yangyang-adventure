@@ -180,8 +180,10 @@ func run():
 	press(w.WISHES[2])
 	await render_stage()
 	check(Save.load_detail(Save.Checkpoint.SNOW)==Vector2i(S.END,2))
+	check(w.get_node("EndingShot/EndingCamera").level==3 and not w.buttons.visible)
 	await restore()
 	check(w.game.stage==S.END and w.wish==2)
+	check(not w.has_node("EndingShot") and w.buttons.visible)
 	for title in ["第三关 cleared",w.WISHES[2]]:
 		check(w.buttons.find_children("*","Label",true,false).any(func(l): return l.text==title))
 	town.queue_free()

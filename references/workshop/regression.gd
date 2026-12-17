@@ -166,8 +166,10 @@ func run():
 	await use_at(412,"拉木马环")
 	await use_at(525,"踩下踏板")
 	check(w.stage==S.END and Save.replay_chapters().size()==17)
+	check(w.get_node("EndingShot/EndingCamera").level==4 and not w.buttons.visible)
 	await restore()
 	check(w.stage==S.END)
+	check(not w.has_node("EndingShot") and w.buttons.visible)
 	town.queue_free()
 	await process_frame
 	OS.delay_msec(200)

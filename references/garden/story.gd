@@ -124,6 +124,7 @@ func chase(inner):
 	assert(story.stage==S.PHOTO)
 	await button("看看船舱")
 	assert(story.stage==S.END)
+	assert(story.get_node("EndingShot/EndingCamera").level==6 and not story.buttons.visible)
 
 func run():
 	Save.save_checkpoint(Save.Checkpoint.TIDE,Vector2i(preload("res://game/levels/tide/tide_state.gd").Stage.END,0))
@@ -182,6 +183,7 @@ func run():
 	await chase(false)
 	await restore()
 	assert(story.stage==S.END)
+	assert(not story.has_node("EndingShot") and story.buttons.visible)
 	var before := FileAccess.get_file_as_bytes(Save.SAVE_PATH)
 	var entries := Save.replay_chapters()
 	assert(entries.size()==25)

@@ -4,6 +4,7 @@ const Cat := preload("res://game/actors/cat.gd")
 const TouchControls := preload("res://game/ui/touch_controls.gd")
 const TaskJournal := preload("res://game/ui/task_journal.gd")
 const ClearScreen := preload("res://game/ui/clear_screen.gd")
+const EndingCamera := preload("res://game/ui/ending_camera.gd")
 const Memories := preload("res://game/core/memories.gd")
 const Market := preload("res://game/levels/market/market.gd")
 const ChapterSave := preload("res://game/core/chapter_save.gd")
@@ -551,7 +552,7 @@ func _show_market_ending_illustration() -> void:
 	var next := _story_button("进入下一关", _start_windmill)
 	ClearScreen.primary(next)
 	footer.add_child(next)
-	preload("res://game/ui/ending_camera.gd").mount(shade,preload("res://assets/market/market-ending.webp"),false,next)
+	EndingCamera.mount(shade,preload("res://assets/market/market-ending.webp"),EndingCamera.Level.MARKET,next)
 	second_art.start(self)
 
 
@@ -616,7 +617,11 @@ func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: Chapt
 	if checkpoint==level:
 		saved_book_chapter = starts.size() if detail.x==ending else ChapterSave.book_chapter(level,detail.x)
 	story.checkpoint.connect(func(data: Vector2i) -> void:
-		if data.x==ending: Memories.remember(level-ChapterSave.Checkpoint.WINDMILL+2)
+		if data.x==ending:
+			var number := level-ChapterSave.Checkpoint.WINDMILL+2
+			Memories.remember(number)
+			if detail.x!=ending and level!=ChapterSave.Checkpoint.FIRST_SNOW:
+				EndingCamera.play_story(story,story.buttons,number,art.textures)
 		var milestone := starts.size() if data.x==ending else starts.find(data.x)
 		if replaying or milestone<=saved_book_chapter: return
 		var margin := 112 if data.x==ending else 8
