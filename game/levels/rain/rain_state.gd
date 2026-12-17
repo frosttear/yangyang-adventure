@@ -7,7 +7,7 @@ const S := Stage
 const STARTS := [S.INTRO,S.REVEAL,S.SHED,S.LEAK]
 const TITLES := ["第二十五章 · 比雨快一步","第二十六章 · 过不去的绳卷",
 	"第二十七章 · 三声雨","第二十八章 · 给雨留一条路"]
-const ART := ["rain_lane","rain_tree","rain_shed","rain_cast","rain_reveal","rain_end","rain_props"]
+const ART := ["rain_lane","rain_tree","rain_shed","rain_cast","rain_reveal","rain_end","rain_morning","rain_props"]
 const GOALS := ["看看花架","花架上的撑杆去哪儿了？","跟着白尾尖去树屋","看看小鼠的窗户",
 	"试着把绳子送到缺桥对面","看看刚才穿过树洞的东西","怎样把篷绳送过缺桥？",
 	"粗绳卷过不了树洞","绳头还留在这边","沿上层的折梯去分水棚","用三瓢水拉紧三根篷绳",

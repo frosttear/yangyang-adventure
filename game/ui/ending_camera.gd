@@ -10,7 +10,7 @@ const INK := Color("#44291c")
 signal settled
 
 enum Level { MARKET=1, RIVER, POST, STAGE, COAST, GARDEN, RAIN, WINTER }
-const END_KEYS := ["","market-ending","new","winterletter","workshop_end","tide_end","seed_closeup","rain_end","first_snow_end"]
+const END_KEYS := ["","market-ending","new","winterletter","workshop_end","tide_end","seed_closeup","rain_morning","first_snow_end"]
 const SNAPSHOTS := [Level.RIVER,Level.COAST,Level.WINTER]
 # Camera targets use fractions of the original illustration, independent of aspect ratio.
 # Each shot starts close, travels to the second subject and opens out to the whole picture.
@@ -18,20 +18,20 @@ const SHOTS := {
 	Level.MARKET: [Vector2(0.255,0.26),Vector2(0.5,0.643),2.76,2.07],
 	Level.RIVER: [Vector2(0.66,0.20),Vector2(0.53,0.63),2.82,1.88],
 	Level.POST: [Vector2(0.30,0.33),Vector2(0.53,0.44),2.28,1.75],
-	Level.STAGE: [Vector2(0.74,0.54),Vector2(0.49,0.68),2.07,1.69],
+	Level.STAGE: [Vector2(0.17,0.39),Vector2(0.51,0.50),2.95,2.12],
 	Level.COAST: [Vector2(0.26,0.205),Vector2(0.665,0.574),2.59,1.89],
 	Level.GARDEN: [Vector2(0.52,0.364),Vector2(0.49,0.715),1.49,2.14],
-	Level.RAIN: [Vector2(0.72,0.24),Vector2(0.38,0.59),2.40,1.71],
+	Level.RAIN: [Vector2(0.31,0.19),Vector2(0.49,0.65),2.52,2.15],
 	Level.WINTER: [Vector2(0.52,0.68),Vector2(0.49,0.59),2.62,1.84]
 }
 const WORDS := {
 	Level.MARKET: ["灯亮了，集市开张了。","羊羊终于吃上了第一口点心。"],
 	Level.RIVER: ["上回在这儿拍照，水獭站在相机后头。","这回，羊羊往旁边挪了挪。"],
 	Level.POST: ["羊羊把信往里推了推。","等下一场雪，收信的也是她。"],
-	Level.STAGE: ["门外那只拉绳的小爪子，","这回也伸进了镜头里。"],
+	Level.STAGE: ["门绳松了。喝喝陪小鼠坐上了布景车。","车刚停在台口，底下就响起了掌声。"],
 	Level.COAST: ["潮水退了，石桥上响了两声。","嗒，嗒。哥哥也敲了两下。"],
 	Level.GARDEN: ["仔仔说，船上还带了客人。","一颗、两颗……正好一人一颗。"],
-	Level.RAIN: ["雨小了，向日葵又站直了。","小狐狸把竹竿往仔仔那边挪了挪。"],
+	Level.RAIN: ["第二天一早，仔仔刚推开门，","小狐狸已经叼着画笔在等他了。"],
 	Level.WINTER: ["去年留下的小爪印。","这次，大家都在照片里了。"]
 }
 var level: int
@@ -257,13 +257,15 @@ func _post() -> void:
 		air.draw_circle(Vector2(x,y),2.1/z,Color(1,1,1,0.87),true,-1,true)
 
 func _stage() -> void:
-	for pos in [Vector2(52,44),Vector2(132,77),Vector2(330,94),Vector2(400,94)]:
+	for pos in [Vector2(33,68),Vector2(251,100),Vector2(389,100)]:
 		_glow(pos,29,pos.x)
-	# Dust in the pool of light over the little camera.
-	for i in 41:
-		var point := Vector2(365+sin(i*43.0)*113+sin(time+i)*8,fposmod(i*83-time*7,315))
-		air.draw_circle(point,1.15,Color(1,0.89,0.53,0.20+0.18*sin(time*2+i)))
-	_glow(Vector2(369,259),18,3)
+	# The spotlight rises as the view moves from the slack rope to the stage.
+	var light := smoothstep(1.6,4.2,time)
+	air.draw_rect(Rect2(0,0,620,349),Color(0.12,0.05,0.02,0.32*(1-light)))
+	_glow(Vector2(316,152),74*light,3)
+	for i in 37:
+		var point := Vector2(318+sin(i*43.0)*35+sin(time+i)*4,74+fposmod(i*83-time*6,116))
+		air.draw_circle(point,0.85,Color(1,0.93,0.66,light*(0.32+0.23*sin(time*2+i))))
 
 func _coast() -> void:
 	var lamp := Vector2(113,46)
@@ -296,17 +298,12 @@ func _garden() -> void:
 		air.draw_polyline(points,Color(1,0.95,0.78,alpha*(1-spread)*0.58),1.6,true)
 
 func _rain() -> void:
-	_glow(Vector2(325,64),37,3)
-	_glow(Vector2(379,75),39,1)
-	_glints(Rect2(283,267,129,26),19,4)
-	var strength := 1.0-smoothstep(0,6,time)
-	for i in 70:
-		var point := Vector2(fposmod(i*67-time*18,620),fposmod(i*89+time*158,349))
-		air.draw_line(point,point+Vector2(-1,8),Color(0.89,0.95,1,0.28*strength),1,true)
-	# Match the little mouse beside the fox in the story frame.
-	air.draw_texture_rect(preload("res://assets/market/mouse_4.png"),Rect2(38,229,33,33),false)
-	for i in 4:
-		var r := fposmod(time*0.56+i*0.33,1.0)
-		var center := Vector2(137+109*i,270+24*(i%2))
-		air.draw_set_transform(photo.position+center*photo.size/Vector2(620,349),0,photo.size/Vector2(620,1396))
-		air.draw_arc(Vector2.ZERO,2+21*r,0,TAU,36,Color(1,0.95,0.82,(1-r)*0.62),1.7,true)
+	_glow(Vector2(196,56),65,1)
+	_glints(Rect2(39,162,66,20),14,2)
+	_glints(Rect2(266,307,127,22),14,4)
+	# A drop of paint catches the light at the brush tip.
+	_glow(Vector2(273,237),9,2)
+	for i in 16:
+		var t := time*0.54+i*2.1
+		var point := Vector2(400+sin(t)*13+i*13,15+fposmod(i*31+t*6,110))
+		air.draw_circle(point,1.1,Color(1,0.94,0.65,0.35+0.26*sin(t)))

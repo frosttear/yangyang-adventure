@@ -158,6 +158,18 @@ func _control_point(point: Vector2) -> Vector2:
 	return (point - Vector2(0, _strip_bottom())) / _control_scale()
 
 
+# Keep the full pad visible without moving the finger's neutral point.
+func _visible_pad_center() -> Vector2:
+	var scale_factor := _control_scale()
+	var radius := 69.0
+	var center := movement_center
+	center.x = maxf(radius, center.x)
+	center.y = clampf(center.y, radius - _strip_bottom() / scale_factor, -radius)
+	if journal_available and absf(center.y - ACTION_Y) < radius + ACTION_HIT_RADIUS:
+		center.x = minf(center.x, _action_center(0).x - ACTION_HIT_RADIUS - radius)
+	return center
+
+
 func _draw() -> void:
 	var height := _strip_bottom()
 	var strip_height := maxf(0.0, height - SCENE_HEIGHT)
@@ -165,12 +177,13 @@ func _draw() -> void:
 		draw_rect(Rect2(0, SCENE_HEIGHT, 1280, strip_height), Color("#352820"))
 		draw_line(Vector2(0, SCENE_HEIGHT), Vector2(1280, SCENE_HEIGHT), Color("#b99b78"), 2.0)
 	draw_set_transform(Vector2(0, height), 0, Vector2.ONE * _control_scale())
-	draw_circle(movement_center, 67, Color("#594332dd" if movement_center==MOVE_CENTER else "#59433266"), true, -1, true)
-	draw_arc(movement_center, 67, 0, TAU, 64, Color("#b99b78"), 2, true)
-	_draw_caption(movement_center + Vector2(-48, 0), "←", 19)
-	_draw_caption(movement_center + Vector2(48, 0), "→", 19)
-	_draw_caption(movement_center + Vector2(0, 48), "↓", 19)
-	draw_circle(movement_center + movement_offset * 43, 25, Color("#a97d55"), true, -1, true)
+	var pad_center := _visible_pad_center()
+	draw_circle(pad_center, 67, Color("#594332dd" if pad_center==MOVE_CENTER else "#59433266"), true, -1, true)
+	draw_arc(pad_center, 67, 0, TAU, 64, Color("#b99b78"), 2, true)
+	_draw_caption(pad_center + Vector2(-48, 0), "←", 19)
+	_draw_caption(pad_center + Vector2(48, 0), "→", 19)
+	_draw_caption(pad_center + Vector2(0, 48), "↓", 19)
+	draw_circle(pad_center + movement_offset * 43, 25, Color("#a97d55"), true, -1, true)
 	if movement_finger == -1:
 		_draw_caption(Vector2(350 / _control_scale(), ACTION_Y), "↓ ＋ 跳跃  下跳", 22)
 	var labels := ["日志", "奔跑" if running else "走路", "行动", "跳跃"]

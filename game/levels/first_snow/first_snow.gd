@@ -16,7 +16,7 @@ const HANDLE_STEP := 80
 const Boards := preload("res://game/levels/first_snow/first_snow_boards.gd")
 const TRACES := [
 	"仔仔的爪印！每隔几步就掉一粒饼干屑。",
-	"水獭的相机还在滴答响，镜头正对着戏台。",
+	"水獭的相机架好了，镜头正对着戏台。",
 	"兔子的邮戳还没干。信封上写着「等羊羊来拆」。",
 	"这撮软毛是枫叶的。箱子后头还有一串脚印，往前厅去了。"]
 var boards := Boards.new(self)
@@ -65,6 +65,7 @@ func _enter(at: int,x := -1.0) -> void:
 		walk = null
 	if x>=0: return_x = x
 	var from_peek := stage==S.PEEK
+	var returning_to_rig := stage==S.QUIET and at==S.HIDE
 	if at==S.MODEL and reflection and 0 in holes and 2 in holes:
 		at = S.MIRROR
 	stage = at
@@ -79,13 +80,13 @@ func _enter(at: int,x := -1.0) -> void:
 			house = -1
 		S.INTRO:
 			lines = [
-				["花架上多了一朵歪歪的小花。第一场雪落下来，刚好填满了那一瓣。","羊羊刚走到雪坡驿站，绿门就开了。"],
+				["初雪落在花架上。第四朵花有一瓣歪了，正好兜住一小团雪。","羊羊刚走到雪坡驿站，绿门就开了。"],
 				["兔子「正好。爪子借我一下。」","羊羊「盖邮戳？」"],
 				["兔子「接信呀。我都举半天了。」","羊羊「咦，这个爪印……我去年按的！」"],
 				[WISHES[wish] if wish>=0 else "信封里夹着去年冬天按下的小爪印。","羊羊「这封信真的寄到了。」" if wish>=0 else "羊羊「那时候我的爪子这么小呀。」"],
-				["工坊门边，两只圆耳朵冒了出来。","小鼠「羊羊，还记得去年你们找了我多久吗？」"],
-				["羊羊「找遍了整个工坊！谁知道你在门外拉绳子呀。」","小鼠「这次我就躲在里面。你数到二十，不许偷看！」"],
-				["羊羊「十八，十九……」雪地里沙沙响，接着是车轮咯噔一声。","一声小小的喷嚏。羊羊「二十！我来啦！」"]]
+				["工坊门边，两只圆耳朵冒了出来。","小鼠「羊羊，去年咱们说好了的。今年该谁躲啦？」"],
+				["羊羊「你呀！去年你在门外替我们拉绳子，今年我来找你。」","小鼠「那你转过去。数到二十，不许偷看！」"],
+				["羊羊「十八，十九……」雪地里沙沙响，接着是车轮咯噔一声。","羊羊「咦，谁打喷嚏了？……二十！我来啦！」"]]
 		S.SORT:
 			lines = [["羊羊「兔子，刚才那辆车上是不是有个会打喷嚏的包袱？」","兔子「难怪我说要把它搬下来，它一个劲儿往里缩！」"],
 				["兔子「昨晚换了枕木，转盘还没对齐。你看，车都开不进岔道了。」","羊羊「我试试。等三条轨道都通了，这几辆车要往哪儿开？」"],
@@ -109,9 +110,10 @@ func _enter(at: int,x := -1.0) -> void:
 		S.PARTY:
 			lines = [["羊羊「找到了！仔仔，你一路走一路掉饼干屑！」","仔仔「啊？我就尝了一小口……你们怎么都笑了？」"],
 				["枫叶「这块给你留的。快看上面！」","饼干上印着一只小爪子，跟去年信封上的一模一样。"],
-				["兔子「信是去年收的。饼干可都是今天才烤的哦。」","小鼠「我都陪你玩了两轮了，总算等到它出炉啦！」"],
+				["兔子「信是去年收的。饼干可都是今天才烤的哦。」","小鼠「我都快藏不住了，厨房里还喊再等一会儿！」"],
 				["兔子「还差最后一家。羊羊，陪我送到小鼠手上吧？」" if wish==1 else "兔子「这封信，就请羊羊替我送给小鼠吧。」","羊羊拆开信封，把画着工坊小门的节日卡递给小鼠。"],
 				["羊羊「这回不用在门外吹冷风啦。」","小鼠「这次门我没关。你瞧，拿木头顶着呢。」"],
+				["仔仔「小狐狸，往我这儿挤挤。你看，给你留了个空！」","小狐狸「我站后头就行。哎哎，仔仔，你坐着我尾巴啦！」"],
 				["水獭按下快门，赶在最后一声滴答前挤进了大家中间。",
 				["羊羊「明年还站这儿，给我留个位子！」","羊羊「兔子，下次送信还叫我啊。」","羊羊「就知道回家有点心吃！」","羊羊把爪子按到旧印子上，大了整整一圈。"][wish]]]
 		S.YARD,S.DEPOT,S.WINGS,S.HALL,S.SEARCH,S.BACKSTAGE:
@@ -128,7 +130,8 @@ func _enter(at: int,x := -1.0) -> void:
 			walk.journal_requested.connect(journal.toggle)
 			walk.controls.activated.connect(journal.set_strip_visible.bind(true))
 	_refresh()
-	if stage in G.STARTS or stage==S.END: checkpoint.emit(Vector2i(stage,0))
+	if not returning_to_rig and (stage in G.STARTS or stage==S.END):
+		checkpoint.emit(Vector2i(stage,0))
 
 func _visit(i: int) -> void:
 	match stage:
@@ -312,7 +315,7 @@ func _choose(i: int) -> void:
 	house = i
 	if stage==S.MODEL:
 		if reflection: message = "先看左右两孔，比一比月牙。"
-		elif holes.size()<3: message = "再去前厅换个角度看看吧。"
+		elif holes.size()<3: message = "还差中孔。回前厅看看吧。"
 		elif i==G.MOUSE:
 			house = -1
 			_enter(S.FOUND)
@@ -364,8 +367,8 @@ func _record() -> String:
 
 func _fill_journal() -> void:
 	if walk: walk.controls.reset_input()
-	journal.opening_story = "初雪一落，兔子就把去年的信送来了。上次大家在工坊里找了半天，小鼠却一直在门外拉绳。这次它终于轮到躲了。"
-	var goal := "去年寄出的信，今天送到了。小鼠想再玩一次捉迷藏。这回它会躲在哪儿？"
+	journal.opening_story = "初雪一落，兔子就把去年的信送来了。去年玩逃跑屋，小鼠在门外拉着绳子，让大家先走。它说过，明年换它躲，让我们来找。"
+	var goal := "去年寄出的信，今天送到了。小鼠来赴约了。这回它会躲在哪儿？"
 	var clue := "在雪院找三处交叉的痕迹。|后留下的痕迹会压住先前的。|仔细看红线旁那道车辙的缺口。"
 	for i in prints: goal += NOTES[i]
 	if stage in [S.SORT,S.DEPOT,S.RAIL,S.CALL,S.POINTS]:
@@ -376,7 +379,7 @@ func _fill_journal() -> void:
 	elif stage in [S.WINGS,S.HALL,S.PEEK,S.MODEL,S.FOUND,S.MIRROR]:
 		goal = "小鼠不会换屋，红围巾露在门外。穿过左边红幕，从前厅看三个孔，再到右边桌上的模型敲门。"+_record()
 		clue = "在模型上点一个孔，沿线看哪些门被挡住。|没看见红穗，也能排除一间屋。|把每个孔的记录合起来。还剩两间屋时，去看最后一个孔。"
-	elif stage>=S.HIDE:
+	elif stage in [S.HIDE,S.FINALE]:
 		goal = "这次换小鼠数数。挪动布景，让同一间屋从三个孔都看不到。"
 		clue = "先点一间屋。金线还能通到门口，碰到布景的线就断了。|试试松果屋。三条线穿过中轨的位置刚好隔一格。|先把后两片右移，再让前两片靠拢。过低梁前收短吊臂。"
 	if stage==S.FORKS:
@@ -385,6 +388,12 @@ func _fill_journal() -> void:
 	elif stage==S.POINTS or (stage==S.DEPOT and not boards.repaired):
 		goal = "转盘错了位。让接车台通往三条轨道，每块转盘都要接上。"
 		clue = "先看四角，轨道不能伸到墙外。|左上角只能朝右和朝下。右边三块都要朝外。"
+	elif stage in [S.HALL,S.PEEK,S.MODEL] and reflection:
+		goal = "从前厅的三个孔看看，记下哪儿露出了红穗。"
+		if 0 in holes and 2 in holes:
+			goal = "小鼠说它不会换屋。左右两个孔里，看到的是同一条围巾吗？"
+		goal += _record()
+		clue = "先比一比左右两个孔。|留意台上那枚月牙。|看过两边后，去桌上的模型对照。"
 	elif stage==S.MIRROR:
 		goal = "同一条围巾竟然在两个孔里出现了。哪边是倒影？"
 		clue = "镜子会把左右颠倒。|前厅的月牙开口朝右。"
@@ -491,7 +500,10 @@ func _draw_scene() -> void:
 		S.FINALE,S.EMPTY: key = "snow_theatre"
 		S.PARTY: key = "first_snow_end"
 	if key=="first_snow_end":
-		_pic(key,Rect2(0,-94,1280,720))
+		_pic("snow_theatre",Rect2(-182,0,1644,548))
+		draw_rect(Rect2(0,0,1280,548),Color("#26150d99"))
+		_panel(Rect2(161,-86,958,550),PAPER,10)
+		_pic(key,Rect2(168,-79,944,531))
 	elif key=="first_letter":
 		_pic(key,Rect2(153,0,974,548))
 	else: _pic(key,Rect2(-364 if stage==S.INTRO else -182,0,1644,548))
@@ -579,7 +591,7 @@ func _observations() -> void:
 	var clue := "还没从这个孔看过，回前厅看看吧。"
 	if selected in holes:
 		clue = "看到红穗，小鼠就在能看见的屋里。" if _seen(selected) else "没看到红穗，能看见的屋就排除了。"
-	if reflection: clue = "左右两孔的月牙，开口朝哪边？"
+	if reflection: clue = "看看左右两孔，月牙有什么不同？"
 	_label(clue,Vector2(811,343),440,22)
 	if not message:
 		_label("看完三个孔再敲门" if holes.size()<3 else "想好后，点上方的小屋敲门",Vector2(811,398),440,23,TEAL)

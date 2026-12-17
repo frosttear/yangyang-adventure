@@ -35,9 +35,12 @@ func run():
 	touch(1,Vector2(620,621))
 	assert(actions.pop_back()==&"journal" and pad.movement_finger==-1)
 	touch(1,Vector2.ZERO,false)
-	for start in [Vector2(2,2),Vector2(639,200),Vector2(313,510),Vector2(420,610)]:
+	for start in [Vector2(2,2),Vector2(639,200),Vector2(313,510),Vector2(420,610),Vector2(2,709),Vector2(574,621)]:
 		touch(0,start)
 		assert(pad.movement_finger==0 and direction==0)
+		var center := pad._visible_pad_center()
+		assert(center.x>=69 and center.y<=-69 and center.y>=69-pad._strip_bottom())
+		assert(center.distance_to(pad._action_center(0))>=69+Pad.ACTION_HIT_RADIUS)
 		move(0,start+Vector2(96,0))
 		assert(direction==1.0)
 		touch(1,Vector2(50,125))

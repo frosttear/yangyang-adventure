@@ -358,9 +358,9 @@ func interact() -> bool:
 			elif night == Night.HUNG:
 				town._say(town.Speaker.PANDA, "我这儿看得见灯笼，可拐角那儿怎么还黑着？")
 			elif apples == Apples.FINISHED:
-				town._say(town.Speaker.PANDA, "来吃苹果吧，羊羊。灯还没点，集市还有一会儿才散。")
+				town._say(town.Speaker.PANDA, "尝一块？我刚切的。咦，巷口那盏灯怎么还没亮？")
 			else:
-				town._say(town.Speaker.PANDA, "我还说呢，今天这铃怎么响得这么欢。老规矩，头一盘归敲铃的。")
+				town._say(town.Speaker.PANDA, "我一听这铃声就知道是你。头一盘给你留着，忙完了来吃啊。")
 		"和兔子说话":
 			_talk_to_rabbit()
 		"吃点心":

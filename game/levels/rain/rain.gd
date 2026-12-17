@@ -43,8 +43,8 @@ func _enter(at: int,data := 0) -> void:
 	match stage:
 		S.INTRO:
 			lines = [
-				["雨越下越大，码头边最高的那株向日葵歪了下来。","仔仔「羊羊，帮我扶一下！我去拿竹竿。」"],
-				["仔仔「咦？我明明把两根都绑在花架底下了。」","羊羊「你说的是画着小花的那两根？」　仔仔「对，三朵！」"],
+				["入夏时种下的三棵向日葵都开了。一阵急雨，最高的那棵弯下了腰。","仔仔「羊羊，帮我扶一下！我去拿竹竿。」"],
+				["仔仔「咦？我明明把两根都绑在花架底下了。」","羊羊「画着小花的那两根？」　仔仔「对，三朵！」"],
 				["头顶忽然响起一串急促的脚步声。","羊羊「仔仔，你爬上去了？」　仔仔「没啊，我还在花架底下呢。」"]]
 			_pages("去花架看看")
 		S.REVEAL:
@@ -65,7 +65,7 @@ func _enter(at: int,data := 0) -> void:
 			lines = [
 				["一滴水沿树槽滚出，落在向日葵叶尖。","小狐狸「仔仔，竹竿还你。对不起，我该先问你一声的。」"],
 				["仔仔「你倒是叫我一声啊，我还有块油布呢。来，帮我扶一下。」","小狐狸把两根竹竿拢在一起。仔仔绕了两圈绳，打了个结。"],
-				["小狐狸「仔仔，明早搭花架，我也能来吗？」","仔仔「能啊。你会画花吗？」　小狐狸「会一点儿。怎么了？」"]]
+				["小狐狸「仔仔，明早搭花架，我也能来吗？」","仔仔「当然能！竹竿上还空着一块，第四朵留给你画。」"]]
 			_pages("一起回家")
 		S.END:
 			ending_shown.emit()
@@ -139,7 +139,10 @@ func _draw() -> void:
 		_label(loading,Vector2(0,270),1280,30,PAPER)
 		return
 	if walk or rig: return
-	var key := "rain_end" if stage>=S.RETURN else "rain_lane" if stage==S.INTRO else "rain_reveal"
+	var key := "rain_reveal"
+	if stage==S.INTRO: key = "rain_lane"
+	elif stage==S.RETURN: key = "rain_end"
+	elif stage==S.END: key = "rain_morning"
 	draw_texture_rect(art.textures[key],Rect2(-182,0,1644,548) if stage==S.INTRO else Rect2(153,0,974,548),false)
 	if stage==S.RETURN and page==0:
 		_water_route()
@@ -151,8 +154,9 @@ func _draw() -> void:
 		draw_texture_rect_region(art.textures.rain_props,Rect2(-144,-18,258,36),R.POLES)
 		draw_set_transform(Vector2.ZERO)
 	if stage==S.END:
-		_panel(Rect2(292,452,681,68),Color("#fff1cff2"))
-		_label("仔仔「那第四朵留给你画。」",Vector2(292,495),681,26,TEAL)
+		_panel(Rect2(320,418,640,116),Color("#fff1cff2"))
+		_label("小狐狸「这瓣画歪了，我擦掉重画吧。」",Vector2(320,462),640,25,TEAL)
+		_label("仔仔「别擦！我一看就知道是你画的。」",Vector2(320,510),640,25)
 		return
 	_panel(Rect2(32,412,969,121),Color("#fff1cff5"))
 	_label(lines[page][0],Vector2(46,459),932,24,TEAL)
