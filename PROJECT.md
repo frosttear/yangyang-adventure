@@ -26,6 +26,10 @@
 
 ### 近期改动与维护记录
 
+- 主菜单「场景回顾」由 `game/ui/scene_gallery.gd` 管理，按已解锁关卡加载结局单图。第一、八关共用剧情里的动态镜头。收藏进度由 `game/core/memories.gd` 单独写入 `user://endings.unlock`，按线性主线记录最高通关关数。旧档按所在关和结局阶段补齐，第一关仅点灯还不能确认已看结局，需吃点心查看结局图或进入第二关。新周目保留收藏。用独立目录运行 `references/gallery.gd` 检查旧档、重看和主存档隔离。
+
+- 第一关和第八关试用 9 秒绘本结局镜头，共用 `game/ui/ending_camera.gd`。点画面、按空格或 E 可跳过。播放完或跳过后出现通关按钮，第一关仍在过场开始时预载第二关。第八关进入过场即保存结局，读回结局直接展示合照。角色沿用原插画，灯光、茶汽、飘雪和信纸由程序绘制。第二至七关暂时维持原结局。
+
 - 小游戏合集的剧情页改成双列。汉诺塔随机生成三至五层套板，最少步数分别不低于 5、11、22 步。铜斗分水复用第七关分水棚，三档依次为撑雨篷、控回流、两项连闯。换题只改变铜斗初始朝向，花圃线预先系好。回归入口为 references/arcade.gd。
 
 - 第五关礁石、连接石和浮标跟随场景滚动。第六关在岔口和码头补上过沟木板，追船角色按石路高度落脚。第七关分水棚提示支持中文换行。
@@ -115,7 +119,7 @@
 set -e
 godot --headless --editor --import --quit
 for test in market/regression windmill/regression snow/regression workshop/regression \
-            tide/story garden/story rain/story first_snow/story replay touch arcade; do
+            tide/story garden/story rain/story first_snow/story replay touch arcade gallery; do
   XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s "references/$test.gd"
 done
 ```
@@ -138,7 +142,7 @@ done
 - 开张铃声由 Godot 合成。定帧无窗口测试退出时会报告音频播放对象仍在释放。实机听感和长时间游玩待试玩检查。
 - 游戏内循环播放原创《石板集市》配乐。开窗、推箱、挡门升降、小门插销和灯罩使用独立音效，读档恢复机关时不重播动作音效。
 
-Web 加载页随机轮播八关场景，每轮每关一次，跨轮避免连续重复。页面显示下载进度并在游戏启动后撤下。浏览器标签页显示猫头像。加载结束后进入《羊羊大冒险》标题画面，可点击、点触或用键盘选择菜单。Web 页面禁用浏览器的捏合缩放、双击放大和拖动手势。触屏 Web 版支持横屏和竖屏，游戏画面按窗口尺寸缩放。
+Web 加载页随机轮播八关场景，每轮每关一次，跨轮避免连续重复。页面显示下载进度并在游戏启动后撤下。浏览器、iOS 主屏幕及 PWA 共用羊羊的银虎斑头像。图标位于 `web/icons/`，安装清单为 `web/manifest.webmanifest`，两种部署均由 `scripts/web-art.sh` 复制。加载结束后进入《羊羊大冒险》标题画面，可点击、点触或用键盘选择菜单。Web 页面禁用浏览器的捏合缩放、双击放大和拖动手势。触屏 Web 版支持横屏和竖屏，游戏画面按窗口尺寸缩放。
 
 ## 第四部分《门外的第五只爪》
 

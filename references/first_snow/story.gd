@@ -131,7 +131,12 @@ func run():
 	for name in ["右移","靠拢","右移","收短","右移","伸长","松果屋"]: await button(name)
 	assert(story.stage==S.FINALE)
 	await pages()
+	var camera = story.buttons.get_node("EndingCamera")
+	assert(not camera.finished and Save.load_detail(Save.Checkpoint.FIRST_SNOW).x==S.END)
+	await tap(625,260)
+	assert(camera.finished)
 	await restore()
+	assert(story.buttons.get_node("EndingCamera").finished)
 	assert(story.stage==S.END and Save.replay_chapters().size()==33)
 	var before := FileAccess.get_file_as_bytes(Save.SAVE_PATH)
 	town.replaying = true

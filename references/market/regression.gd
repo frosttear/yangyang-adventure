@@ -349,6 +349,10 @@ func run() -> void:
 	if not require(labels[0].text == "第一关 cleared", "First level clear stamp"): return
 	var buttons = town.opening_layer.find_children("*", "Button", true, false)
 	if not require(buttons.size() == 2 and buttons[1].text == "进入下一关", "Ending shows the continuation footer"): return
+	var camera = town.opening_layer.find_child("EndingCamera",true,false)
+	if not require(not buttons[0].is_visible_in_tree() and not camera.finished,"Controls wait for the camera"): return
+	await tap(&"interact")
+	if not require(camera.finished and buttons[0].is_visible_in_tree(),"Skip restores controls"): return
 	buttons[0].pressed.emit()
 	await frames(3)
 	if not require(town.opening_layer == null and cat.is_physics_processing(), "Continue exploring after closing the ending"): return

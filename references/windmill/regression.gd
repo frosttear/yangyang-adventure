@@ -56,6 +56,9 @@ func run():
 	root.add_child(town)
 	await process_frame
 	town._show_market_ending_illustration()
+	var ending = town.opening_layer.find_child("EndingCamera",true,false)
+	await frames(550)
+	check(ending.finished)
 	await render_stage()
 	var proceed = town.opening_layer.find_children("*","Button",true,false)[1]
 	check(proceed.text == "进入下一关" and proceed.position.x > 900)

@@ -40,6 +40,10 @@ func _ready() -> void:
 	var arcade := _menu_button("小游戏合集", 382)
 	arcade.position.x = 396
 	arcade.pressed.connect(_show_arcade)
+	var memories := preload("res://game/core/memories.gd").sync()
+	var gallery := _menu_button("场景回顾",473)
+	gallery.size = Vector2(532,66)
+	gallery.pressed.connect(_show_gallery.bind(gallery,memories))
 	if resume.disabled:
 		start.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
 		start.grab_focus()
@@ -95,6 +99,18 @@ func _confirm_start(resume: Button) -> void:
 			button.show()
 		resume.grab_focus())
 	cancel_start.grab_focus()
+
+
+func _show_gallery(entry: Button,count: int) -> void:
+	var menu := get_children().filter(func(child): return child is Button)
+	for item in menu: item.hide()
+	var album := preload("res://game/ui/scene_gallery.gd").new()
+	add_child(album)
+	album.closed.connect(func() -> void:
+		album.queue_free()
+		for item in menu: item.show()
+		entry.grab_focus())
+	album.open(count)
 
 
 func _show_arcade() -> void:

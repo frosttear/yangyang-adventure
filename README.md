@@ -58,6 +58,10 @@
 
 第三关通关时会记下你选的那句话。第八关拆信时可以再读到它。旧存档没有保留这句话时，羊羊会收到去年留下的小爪印。[第八关剧情和解法](docs/levels/FIRST_SNOW.md)含剧透。
 
+## 场景回顾
+
+主菜单点「场景回顾」可翻看已收藏的结局。第一关和第八关标有「动态」，播放时轻点画面可跳过，结束后可选「再看一次」。第二至七关展示结局原画。回顾不会改动冒险存档，在同一设备和浏览器中重新开始游戏也会保留收藏。
+
 ## 小游戏合集
 
 主菜单可直接进入合集。随剧情解锁仓库推箱子、三猫合照、木纹路牌、冰面雪橇、旧压印机、汉诺塔和铜斗分水。「新玩法试玩」无需存档即可玩基础、镜像和涨落潮三种三消。合集中的操作不会改写冒险进度。
@@ -78,7 +82,7 @@ mkdir -p build/web
 godot --headless --path . --editor --import --quit
 godot --headless --path . --export-release Web build/web/index.html
 bash scripts/web-art.sh build/web
-cp web/loading.webp web/favicon.svg build/web/
+cp web/loading.webp build/web/
 python3 -m http.server 8000 --directory build/web
 ```
 

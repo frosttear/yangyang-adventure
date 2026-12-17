@@ -4,6 +4,7 @@ const Cat := preload("res://game/actors/cat.gd")
 const TouchControls := preload("res://game/ui/touch_controls.gd")
 const TaskJournal := preload("res://game/ui/task_journal.gd")
 const ClearScreen := preload("res://game/ui/clear_screen.gd")
+const Memories := preload("res://game/core/memories.gd")
 const Market := preload("res://game/levels/market/market.gd")
 const ChapterSave := preload("res://game/core/chapter_save.gd")
 const SCARF_TASK := &"zaizai_scarf"
@@ -531,15 +532,9 @@ func _show_story_text(title: String, body: String, button_label: String, action:
 
 
 func _show_market_ending_illustration() -> void:
+	Memories.remember(1)
 	var shade := _open_story_layer()
 	shade.color = Color("#241913")
-	var illustration := TextureRect.new()
-	illustration.texture = preload("res://assets/market/market-ending.webp")
-	illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shade.add_child(illustration)
-	illustration.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ClearScreen.stamp(shade, "第一关 cleared")
 	var footer := HBoxContainer.new()
 	shade.add_child(footer)
@@ -556,7 +551,7 @@ func _show_market_ending_illustration() -> void:
 	var next := _story_button("进入下一关", _start_windmill)
 	ClearScreen.primary(next)
 	footer.add_child(next)
-	next.grab_focus()
+	preload("res://game/ui/ending_camera.gd").mount(shade,preload("res://assets/market/market-ending.webp"),false,next)
 	second_art.start(self)
 
 
@@ -621,6 +616,7 @@ func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: Chapt
 	if checkpoint==level:
 		saved_book_chapter = starts.size() if detail.x==ending else ChapterSave.book_chapter(level,detail.x)
 	story.checkpoint.connect(func(data: Vector2i) -> void:
+		if data.x==ending: Memories.remember(level-ChapterSave.Checkpoint.WINDMILL+2)
 		var milestone := starts.size() if data.x==ending else starts.find(data.x)
 		if replaying or milestone<=saved_book_chapter: return
 		var margin := 112 if data.x==ending else 8

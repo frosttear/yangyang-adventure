@@ -14,6 +14,7 @@ const HANDLE_TOP := 225
 const HANDLE_STEP := 80
 var walk: Walk
 var stage := S.INTRO
+var loaded_end := false
 var wish := -1
 var page := 0
 var lines: Array
@@ -44,6 +45,7 @@ func _resume(detail: Vector2i) -> void:
 	if file and file.get_length()==1:
 		var id := file.get_8()
 		if id<WISHES.size(): wish = id
+	loaded_end = detail.x==S.END
 	_enter(detail.x)
 
 func _enter(at: int,x := -1.0) -> void:
@@ -172,6 +174,9 @@ func _refresh() -> void:
 		S.END:
 			ClearScreen.stamp(buttons,"第八关 cleared")
 			_button("回到标题",Rect2(30,454,190,62),_title,true)
+			var back := buttons.get_child(-1) as Button
+			ClearScreen.caption(buttons,"未完待续",Vector2(1098,466),28)
+			preload("res://game/ui/ending_camera.gd").mount(buttons,art.textures.first_snow_end,true,back,loaded_end)
 
 func _back(title: String,to: int) -> void:
 	_button(title,Rect2(820,448,423,69),_enter.bind(to))
@@ -347,7 +352,8 @@ func _draw() -> void:
 		_label(loading,Vector2(0,270),1280,30,PAPER)
 		return
 	if walk or not art: return
-	if lines or stage==S.END:
+	if stage==S.END: return
+	if lines:
 		_draw_scene()
 		return
 	_panel(Rect2(798,5,466,539),PAPER)
@@ -393,19 +399,15 @@ func _draw_scene() -> void:
 			if page>=4: key = "snow_courtyard"
 		S.SORT: key = "snow_sorting"
 		S.CALL,S.FOUND: key = "snow_wings"
-		S.FINALE,S.END: key = "first_snow_end" if stage==S.END or page>=2 else "snow_theatre"
-	if key in ["first_letter","first_snow_end"]:
+		S.FINALE: key = "snow_theatre"
+	if key=="first_letter":
 		_pic(key,Rect2(153,0,974,548))
 	else: _pic(key,Rect2(-364 if stage==S.INTRO else -182,0,1644,548))
-	if stage==S.END:
-		_panel(Rect2(1061,462,186,58),TEAL)
-		_label("未完待续",Vector2(1050,505),205,28,PAPER)
-		return
 	if stage==S.INTRO and page>=4:
 		_frame("yangyang_count",Rect2(412,284,148,148),mini(5,int(elapsed*4)) if page==6 else 0)
 		if page!=6: _frame("mouse_peek",Rect2(1018,309,94,94),mini(5,int(elapsed*5)))
 	if stage==S.FOUND: _pic("mouse_scarf",Rect2(924,241,173,173))
-	if stage==S.FINALE and page<2:
+	if stage==S.FINALE:
 		_pic("yangyang_hide",Rect2(469,266,220,165))
 		_pic("mouse_scarf",Rect2(699,307,118,118))
 	_panel(Rect2(22,17,455,55),PAPER)
