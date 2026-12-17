@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Pad := preload("res://touch_controls.gd")
+const Pad := preload("res://game/ui/touch_controls.gd")
 var pad := Pad.new()
 var actions := []
 var direction := 0.0

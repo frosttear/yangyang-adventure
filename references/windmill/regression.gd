@@ -1,6 +1,6 @@
 extends SceneTree
-const Save = preload("res://chapter_save.gd")
-const S = preload("res://windmill_puzzles.gd").Stage
+const Save = preload("res://game/core/chapter_save.gd")
+const S = preload("res://game/levels/windmill/windmill_puzzles.gd").Stage
 var town
 var w
 
@@ -51,7 +51,7 @@ func press(label):
 
 func run():
 	Save.save_checkpoint(Save.Checkpoint.MARKET_LIT)
-	town=load("res://town.tscn").instantiate()
+	town=load("res://game/levels/market/market_scene.tscn").instantiate()
 	town.checkpoint=Save.load_checkpoint()
 	root.add_child(town)
 	await process_frame
@@ -206,7 +206,7 @@ func run():
 	Save.save_checkpoint(Save.Checkpoint.WINDMILL,Vector2i(S.CAMERA,3))
 	town.queue_free()
 	await process_frame
-	town=load("res://town.tscn").instantiate()
+	town=load("res://game/levels/market/market_scene.tscn").instantiate()
 	town.checkpoint=Save.load_checkpoint()
 	root.add_child(town)
 	await process_frame
@@ -223,7 +223,7 @@ func run():
 	press("合上相册")
 	town.queue_free()
 	await process_frame
-	town=load("res://town.tscn").instantiate()
+	town=load("res://game/levels/market/market_scene.tscn").instantiate()
 	town.checkpoint=Save.load_checkpoint()
 	root.add_child(town)
 	await render_stage()

@@ -1,5 +1,5 @@
 extends SceneTree
-const Save = preload("res://chapter_save.gd")
+const Save = preload("res://game/core/chapter_save.gd")
 func _initialize():
 	call_deferred("run")
 func run():
@@ -15,7 +15,7 @@ func run():
 	Save.save_checkpoint(Save.Checkpoint.SNOW, Vector2i(17, 2))
 	assert(Save.replay_chapters().size() == 13)
 	var before := FileAccess.get_file_as_bytes(Save.SAVE_PATH)
-	var title = load("res://title_screen.tscn").instantiate()
+	var title = load("res://game/ui/title_screen.tscn").instantiate()
 	root.add_child(title)
 	current_scene = title
 	var menu = title.find_children("*", "Button", true, false)
@@ -73,7 +73,7 @@ func run():
 	for existing in [true, false]:
 		if not existing:
 			DirAccess.remove_absolute(Save.SAVE_PATH)
-		title = load("res://title_screen.tscn").instantiate()
+		title = load("res://game/ui/title_screen.tscn").instantiate()
 		root.add_child(title)
 		current_scene = title
 		title.find_children("*", "Button", true, false)[0].pressed.emit()

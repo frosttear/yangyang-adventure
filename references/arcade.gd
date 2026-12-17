@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Arcade := preload("res://arcade.gd")
-const G := preload("res://arcade_puzzles.gd")
+const Arcade := preload("res://game/arcade/arcade.gd")
+const G := preload("res://game/arcade/arcade_puzzles.gd")
 const Save := G.Save
 
 func _initialize() -> void:

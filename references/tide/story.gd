@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Save := preload("res://chapter_save.gd")
-const T := preload("res://tide_state.gd")
+const Save := preload("res://game/core/chapter_save.gd")
+const T := preload("res://game/levels/tide/tide_state.gd")
 const S := T.Stage
 const MOVES := preload("res://references/tide/regression.gd").MOVES[0]
 var town
@@ -20,7 +20,7 @@ func restore():
 	if town:
 		town.queue_free()
 		await process_frame
-	town = load("res://town.tscn").instantiate()
+	town = load("res://game/levels/market/market_scene.tscn").instantiate()
 	town.checkpoint = Save.load_checkpoint()
 	root.add_child(town)
 	await frames()
@@ -98,7 +98,7 @@ func solve(index):
 	assert(Save.load_moves().is_empty())
 
 func run():
-	var puzzle = preload("res://water_story.gd")
+	var puzzle = preload("res://game/core/water_story.gd")
 	for kind in 4:
 		var solutions := []
 		for data in [24,256,81,256][kind]:

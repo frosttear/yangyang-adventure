@@ -1,4 +1,4 @@
-"""Build arcade_crates.gd offline. Each reverse BFS edge costs one push."""
+"""Build game/arcade/arcade_crates.gd offline. Each reverse BFS edge costs one push."""
 from itertools import permutations
 from pathlib import Path
 from random import Random
@@ -74,4 +74,4 @@ if __name__ == "__main__":
             lines.append('\t\t["%s", %d, "%s"],' % board)
             print(limits, i, board[1], flush=True)
         lines.append("\t],")
-    Path("arcade_crates.gd").write_text("\n".join(lines+["]", ""]))
+    Path("game/arcade/arcade_crates.gd").write_text("\n".join(lines+["]", ""]))

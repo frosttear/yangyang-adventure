@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Save := preload("res://chapter_save.gd")
-const G := preload("res://garden_state.gd")
+const Save := preload("res://game/core/chapter_save.gd")
+const G := preload("res://game/levels/garden/garden_state.gd")
 const S := G.Stage
 var town
 var story
@@ -19,7 +19,7 @@ func restore():
 	if town:
 		town.queue_free()
 		await process_frame
-	town = load("res://town.tscn").instantiate()
+	town = load("res://game/levels/market/market_scene.tscn").instantiate()
 	town.checkpoint = Save.load_checkpoint()
 	root.add_child(town)
 	await frames()
@@ -126,7 +126,7 @@ func chase(inner):
 	assert(story.stage==S.END)
 
 func run():
-	Save.save_checkpoint(Save.Checkpoint.TIDE,Vector2i(preload("res://tide_state.gd").Stage.END,0))
+	Save.save_checkpoint(Save.Checkpoint.TIDE,Vector2i(preload("res://game/levels/tide/tide_state.gd").Stage.END,0))
 	await restore()
 	assert(town.garden_art.textures.size()==28)
 	await button("进入下一关")

@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Market := preload("res://market_chapter.gd")
-const Save := preload("res://chapter_save.gd")
+const Market := preload("res://game/levels/market/market.gd")
+const Save := preload("res://game/core/chapter_save.gd")
 
 var reverse := "--reverse" in OS.get_cmdline_user_args()
 var town
@@ -57,7 +57,7 @@ func climb(x: float) -> void:
 	await frames(60)
 
 func run() -> void:
-	town = load("res://town.tscn").instantiate()
+	town = load("res://game/levels/market/market_scene.tscn").instantiate()
 	root.add_child(town)
 	cat = town.cat
 	await frames(8)

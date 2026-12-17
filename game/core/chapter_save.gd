@@ -1,0 +1,159 @@
+extends RefCounted
+
+enum Checkpoint { NONE, PROLOGUE, MARKET_OPENED, LETTER_DELIVERED, APPLES_DELIVERED, MARKET_LIT, WINDMILL, SNOW, WORKSHOP, TIDE, GARDEN, RAIN, FIRST_SNOW }
+const FirstSnow := preload("res://game/levels/first_snow/first_snow_state.gd")
+const LETTER := "user://winter-letter"
+const Rain := preload("res://game/levels/rain/rain_state.gd")
+const Garden := preload("res://game/levels/garden/garden_state.gd")
+const Tide := preload("res://game/levels/tide/tide_state.gd")
+const Workshop := preload("res://game/levels/workshop/workshop_state.gd")
+
+const SAVE_PATH := "user://chapter.save"
+const FORMAT_VERSION := 1
+
+
+static func load_checkpoint() -> Checkpoint:
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null or file.get_length() < 2 or file.get_8() != FORMAT_VERSION:
+		return Checkpoint.NONE
+	var checkpoint := file.get_8()
+	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.FIRST_SNOW:
+		return Checkpoint.NONE
+	if checkpoint == Checkpoint.FIRST_SNOW:
+		if file.get_length()!=4: return Checkpoint.NONE
+		var at := file.get_8()
+		if not FirstSnow.STARTS.has(at) and at!=FirstSnow.Stage.END: return Checkpoint.NONE
+		return checkpoint if file.get_8()==0 else Checkpoint.NONE
+	if checkpoint == Checkpoint.RAIN:
+		if file.get_length()!=4 or not Rain.valid(file.get_8(),file.get_8()): return Checkpoint.NONE
+		return Checkpoint.RAIN
+	if checkpoint == Checkpoint.GARDEN:
+		if file.get_length()!=4 or not Garden.valid(file.get_8(),file.get_8()): return Checkpoint.NONE
+		return Checkpoint.GARDEN
+	if checkpoint == Checkpoint.TIDE:
+		var length := file.get_length()
+		if length<4 or length>46 or length%2: return Checkpoint.NONE
+		var stage := file.get_8()
+		if stage==Tide.Stage.FIT and file.get_8()>=24: return Checkpoint.NONE
+		if stage>Tide.Stage.TRAIL or (length>4 and stage not in Tide.WINDOWS): return Checkpoint.NONE
+		return Checkpoint.TIDE
+	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP]:
+		var last: int = preload("res://game/levels/windmill/windmill_puzzles.gd").Stage.GROUP if checkpoint == Checkpoint.WINDMILL else preload("res://game/levels/snow/snow_puzzles.gd").Stage.END
+		if checkpoint == Checkpoint.WORKSHOP:
+			last = Workshop.Stage.END
+		if file.get_length() != 4 or file.get_8() > last:
+			return Checkpoint.NONE
+	elif file.get_length() != 2:
+		return Checkpoint.NONE
+	return checkpoint as Checkpoint
+
+
+static func load_windmill() -> Vector2i:
+	return load_detail(Checkpoint.WINDMILL)
+
+
+static func load_detail(expected: Checkpoint) -> Vector2i:
+	if load_checkpoint() != expected:
+		return Vector2i.ZERO
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	file.seek(2)
+	return Vector2i(file.get_8(), file.get_8())
+
+
+static func load_moves() -> PackedByteArray:
+	if load_checkpoint()!=Checkpoint.TIDE: return PackedByteArray()
+	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
+	file.seek(4)
+	return file.get_buffer(file.get_length()-4) if file.get_length()>4 else PackedByteArray()
+
+
+static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO, moves := PackedByteArray()) -> bool:
+	var temporary_path := SAVE_PATH + ".tmp"
+	var file := FileAccess.open(temporary_path, FileAccess.WRITE)
+	if file == null:
+		push_warning("Could not open the chapter save.")
+		return false
+	file.store_8(FORMAT_VERSION)
+	file.store_8(checkpoint)
+	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP, Checkpoint.TIDE, Checkpoint.GARDEN, Checkpoint.RAIN, Checkpoint.FIRST_SNOW]:
+		file.store_8(detail.x)
+		file.store_8(detail.y)
+	if checkpoint==Checkpoint.TIDE and not moves.is_empty(): file.store_buffer(moves)
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	if error == OK:
+		error = DirAccess.rename_absolute(temporary_path, SAVE_PATH)
+	if error != OK:
+		push_warning("Could not write the chapter save: %s" % error_string(error))
+	elif checkpoint==Checkpoint.PROLOGUE and FileAccess.file_exists(LETTER):
+		DirAccess.remove_absolute(LETTER)
+	elif checkpoint==Checkpoint.SNOW and detail.x==Snow.END:
+		var letter := FileAccess.open(LETTER,FileAccess.WRITE)
+		if letter: letter.store_8(detail.y)
+	return error == OK
+
+
+const Wind := preload("res://game/levels/windmill/windmill_puzzles.gd").Stage
+const Snow := preload("res://game/levels/snow/snow_puzzles.gd").Stage
+const BOOK_STARTS := {
+	Checkpoint.WINDMILL: [Wind.INTRO, Wind.LANDING, Wind.PIER, Wind.TOWER],
+	Checkpoint.SNOW: [Snow.INTRO, Snow.POND, Snow.DOOR, Snow.DESK],
+	Checkpoint.WORKSHOP: Workshop.STARTS,
+	Checkpoint.TIDE: Tide.STARTS,
+	Checkpoint.GARDEN: Garden.STARTS,
+	Checkpoint.RAIN: Rain.STARTS,
+	Checkpoint.FIRST_SNOW: FirstSnow.STARTS,
+}
+
+# Old saves may point inside a puzzle. Stage ids are not in story order.
+static func book_chapter(level: Checkpoint, stage: int) -> int:
+	match level:
+		Checkpoint.WINDMILL:
+			if stage in [Wind.LANDING, Wind.BRIDGE, Wind.CROSSING]: return 1
+			if stage in [Wind.PIER, Wind.QUAY, Wind.OIL, Wind.FERRY]: return 2
+			if stage in [Wind.TOWER, Wind.LIGHT, Wind.FOCUS, Wind.SHADOW, Wind.LIT,
+					Wind.RETURN, Wind.HOME, Wind.GROUP, Wind.CAMERA, Wind.END]: return 3
+			return 0
+		Checkpoint.SNOW: return BOOK_STARTS[level].bsearch(stage,false)-1
+		Checkpoint.WORKSHOP: return Workshop.chapter(stage)
+		Checkpoint.TIDE: return Tide.chapter(stage)
+		Checkpoint.GARDEN: return Garden.chapter(stage)
+		Checkpoint.RAIN: return Rain.chapter(stage)
+		Checkpoint.FIRST_SNOW: return FirstSnow.chapter(stage)
+	return -1
+
+
+static func replay_chapters() -> Array[Dictionary]:
+	var checkpoint := load_checkpoint()
+	if checkpoint == Checkpoint.NONE:
+		return []
+	var entries: Array[Dictionary] = []
+	var titles := ["序章 · 仔仔的围巾", "第一章 · 集市开张", "第二章 · 送到蓝窗的信",
+		"第三章 · 苹果从哪边来", "第四章 · 留一盏灯", "第五章 · 风车房的水闸",
+		"第六章 · 浮桥", "第七章 · 渡口寄存处", "第八章 · 灯塔上的朋友",
+		"第九章 · 雪坡驿站", "第十章 · 冰上的热茶", "第十一章 · 无名的信",
+		"第十二章 · 明年的邮戳"]
+	titles.append_array(Workshop.TITLES)
+	titles.append_array(Tide.TITLES)
+	titles.append_array(Garden.TITLES)
+	titles.append_array(Rain.TITLES)
+	titles.append_array(FirstSnow.TITLES)
+	var latest := mini(checkpoint, Checkpoint.APPLES_DELIVERED)
+	var starts := []
+	for level in BOOK_STARTS:
+		if level==checkpoint:
+			latest = 5 + starts.size() + book_chapter(checkpoint,load_detail(checkpoint).x)
+		starts.append_array(BOOK_STARTS[level])
+	for i in range(latest + 1):
+		var level := i if i < 5 else (Checkpoint.WINDMILL if i < 9 else Checkpoint.SNOW)
+		if i >= 13: level = Checkpoint.WORKSHOP
+		if i >= 17: level = Checkpoint.TIDE
+		if i >= 21: level = Checkpoint.GARDEN
+		if i >= 25: level = Checkpoint.RAIN
+		if i >= 29: level = Checkpoint.FIRST_SNOW
+		var detail := Vector2i(starts[i - 5], 0) if i >= 5 else Vector2i.ZERO
+		if level==Checkpoint.RAIN: detail.y = Rain.initial(detail.x)
+		if level==Checkpoint.GARDEN: detail.y = Garden.initial(detail.x)
+		entries.append({"title": titles[i], "checkpoint": level, "detail": detail})
+	return entries

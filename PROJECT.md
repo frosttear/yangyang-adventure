@@ -2,20 +2,27 @@
 
 本项目是用 Godot 4 制作的 2D 横版猫咪探索游戏。已发布的原型位于 [GitHub Pages](https://frosttear.github.io/yangyang-adventure/)。
 
+## 目录与命名
+
+- `game/levels/` 按关卡收纳脚本与场景。第一关目录为 `market`，覆盖序章和第 1～4 章。入口是 `game/levels/market/market_scene.tscn`。
+- `game/core/` 放跨关卡玩法和存档，`game/actors/` 放共用角色，`game/ui/` 放标题与界面，`game/arcade/` 放小游戏合集。
+- `assets/` 下的关卡素材沿用关卡目录名，第一关统一放在 `assets/market/`。绘图原稿和回归脚本见 `references/`，关卡路线和绘图提示词见 `docs/levels/`。
+- `web/` 放网页外壳，`scripts/` 放构建脚本。Web 独立加载的关卡图片目录沿用原发布路径。
+
 ## 当前进度
 
 主线已接通 **8 关，序章及第 1～32 章**。第八关随 [`0cea26b`](https://github.com/frosttear/yangyang-adventure/commit/0cea26b) 推送到 `main`。第七关结局点「进入下一关」可继续，第八关合照后可回标题。线上版本请核对 [Pages 部署记录](https://github.com/frosttear/yangyang-adventure/actions/workflows/pages.yml)。
 
 | 关卡 | 章节 | 玩法与交接资料 |
 |---|---|---|
-| 石板集市 | 序章、1～4 | [开市、交信、苹果车与点灯](CHAPTERS.md) |
-| 照片外的朋友 | 5～8 | [三猫合照、浮桥与灯塔](WINDMILL.md) |
-| 寄给明年的我 | 9～12 | [雪坡驿站、雪橇与寄信](SNOW.md) |
-| 门外的第五只爪 | 13～16 | [弹弹工坊、找茬与纸偶试演](WORKSHOP.md) |
-| 潮汐窗 | 17～20 | [礁滩、光序与潮汐](TIDE.md) |
-| 积木花园 | 21～24 | [浮箱、铜管与树皮船](GARDEN.md) |
-| 雨夜里的脚步声 | 25～28 | [小狐狸、雨篷与分水棚](RAIN.md) |
-| 初雪，轮到我躲了 | 29～32 | [雪痕、调车与戏台捉迷藏](FIRST_SNOW.md) |
+| 石板集市 | 序章、1～4 | [开市、交信、苹果车与点灯](docs/levels/MARKET.md) |
+| 照片外的朋友 | 5～8 | [三猫合照、浮桥与灯塔](docs/levels/WINDMILL.md) |
+| 寄给明年的我 | 9～12 | [雪坡驿站、雪橇与寄信](docs/levels/SNOW.md) |
+| 门外的第五只爪 | 13～16 | [弹弹工坊、找茬与纸偶试演](docs/levels/WORKSHOP.md) |
+| 潮汐窗 | 17～20 | [礁滩、光序与潮汐](docs/levels/TIDE.md) |
+| 积木花园 | 21～24 | [浮箱、铜管与树皮船](docs/levels/GARDEN.md) |
+| 雨夜里的脚步声 | 25～28 | [小狐狸、雨篷与分水棚](docs/levels/RAIN.md) |
+| 初雪，轮到我躲了 | 29～32 | [雪痕、调车与戏台捉迷藏](docs/levels/FIRST_SNOW.md) |
 
 ### 近期改动与维护记录
 
@@ -23,9 +30,9 @@
 
 - 第五关礁石、连接石和浮标跟随场景滚动。第六关在岔口和码头补上过沟木板，追船角色按石路高度落脚。第七关分水棚提示支持中文换行。
 
-- 第二十八章增加树下挂点的水量线索和返回分水棚的指引。第二次分水需通过两轮开闸引水和关闸排水，原先的铜斗朝向会倒灌。详见 RAIN.md。
+- 第二十八章增加树下挂点的水量线索和返回分水棚的指引。第二次分水需通过两轮开闸引水和关闸排水，原先的铜斗朝向会倒灌。详见 docs/levels/RAIN.md。
 
-- 第二至八关的剧情卡和行走对白按说话人显示圆形头像及名字，同一行接话分别标注。dialogue_faces.gd 直接读取本关已加载的角色图，渡口奶奶使用独立头像。第一关沿用原有对话框。
+- 第二至八关的剧情卡和行走对白按说话人显示圆形头像及名字，同一行接话分别标注。game/ui/dialogue_faces.gd 直接读取本关已加载的角色图，渡口奶奶使用独立头像。第一关沿用原有对话框。
 
 - 复查第一至七关对白、任务和日志的先后关系。枫叶按敲铃和挂灯进度回应，工坊区分木偶与门外的小鼠，螃蟹哥哥留在潮池，水獭在灯塔接话。第六关查看船舱后才揭晓葵花籽。
 
@@ -39,32 +46,32 @@
 
 - 分水棚面板常驻挡雨目的和三瓢水的限制，各出口显示绳子是否拉紧。第二轮分水常驻每轮用水目标。
 
-- 各关只在章节交接、进入下一关和关卡结局时自动保存。第二至八关的章节入口与重玩共用 ChapterSave.BOOK_STARTS，town.gd 跳过同章、回退和重玩。旧版谜题存档可继续使用，直到下次过章。
+- 各关只在章节交接、进入下一关和关卡结局时自动保存。第二至八关的章节入口与重玩共用 ChapterSave.BOOK_STARTS，game/levels/market/market_scene.gd 跳过同章、回退和重玩。旧版谜题存档可继续使用，直到下次过章。
 
 - 行走时左半屏支持浮动摇杆，底栏原摇杆保留按方向即走。日志和场景互动按钮优先响应，持摇杆跨越中线时保留原手指控制。
 
 - 高处互动提示避开羊羊。第二十五章羊羊靠近花架时，小狐狸只跑过一次，地面或横梁调查完成后收起旧提示。
 
-- 第五、六关各新增两道主线谜题，规则与界面见 `water_story.gd`。新阶段追加到存档枚举末尾，保留原章节入口和旧存档。机关状态仅在本次游玩中保留。礁滩各阶段共用三块礁石的坐标，涨潮时左岸到第一块礁石有 62 像素水隙，退潮后露出三段缓坡，浮标按水线定位。
+- 第五、六关各新增两道主线谜题，规则与界面见 `game/core/water_story.gd`。新阶段追加到存档枚举末尾，保留原章节入口和旧存档。机关状态仅在本次游玩中保留。礁滩各阶段共用三块礁石的坐标，涨潮时左岸到第一块礁石有 62 像素水隙，退潮后露出三段缓坡，浮标按水线定位。
 
 - 对白修订覆盖第一至七关。河边三只猫随探索阶段更换对白。第二十六章《过不去的绳卷》聚焦小狐狸不肯开口求助的性格，结尾仔仔邀它一起搭花架，给它留了第四朵花的位置。枫叶首次出现在水闸旁，可交谈，敲击两次后停下倾听。第三关兔子认出去年的信，第四关小老鼠讲明自己一直在墙外，第五关以兄妹互敲两下收尾。第六关紧接潮池事件数日后，岸边种下的葵花籽在第七关盛夏开花。
 - 第五至八关日志默认显示目标与已知信息，手动点「需要一点提示」后分层查看线索。关窗收起提示。第五关补充铜簧和灯数、兄妹与幼蟹的来由，第六关补充水路故障与敲管约定。浮箱升降统一显示敲铜管。
-- [第七关《雨夜里的脚步声》](RAIN.md) 接续第六关结局，第二十五至二十八章。横版探索、过桥带线和挂点在 `rain_walk.gd`，角色对白与日志在 `rain.gd`，翻斗试验在 `rain_rig.gd`。网页在第六关结局预载 `rain/` 的七张 WebP。原作狐狸参考图和设计来历见关卡文档。
-- 存档编号 11，阶段和参数见 `rain_state.gd`。兼容按初始斗向和瓢数恢复旧存档。用 `XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s references/rain/story.gd` 测入口、两种调查路线、卷轴卡绳和高位提线、分流、提前挂线、读档及重玩隔离。
+- [第七关《雨夜里的脚步声》](docs/levels/RAIN.md) 接续第六关结局，第二十五至二十八章。横版探索、过桥带线和挂点在 `game/levels/rain/rain_walk.gd`，角色对白与日志在 `game/levels/rain/rain.gd`，翻斗试验在 `game/levels/rain/rain_rig.gd`。网页在第六关结局预载 `rain/` 的七张 WebP。原作狐狸参考图和设计来历见关卡文档。
+- 存档编号 11，阶段和参数见 `game/levels/rain/rain_state.gd`。兼容按初始斗向和瓢数恢复旧存档。用 `XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s references/rain/story.gd` 测入口、两种调查路线、卷轴卡绳和高位提线、分流、提前挂线、读档及重玩隔离。
 
-- 第六关[《积木花园》](GARDEN.md)已接入第五关结局，覆盖第二十一至二十四章。第五关过关图开始预载 `Assets_Lv6` 提供的 28 张 WebP，Web 发布目录为 `garden/`。对应[素材提示词](GARDEN_ART.md)。
-- 第六关存档编号 10，阶段和机关参数各占一字节，见 `garden_state.gd`。剧情与日志见 `garden.gd`，移动与机关见 `garden_mechanics.gd`，场景绘制见 `garden_walk.gd`。用 `XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s references/garden/story.gd` 检查跨关、半程读档、回程补救、水轮、两条水路、结局与重玩隔离。
+- 第六关[《积木花园》](docs/levels/GARDEN.md)已接入第五关结局，覆盖第二十一至二十四章。第五关过关图开始预载 `Assets_Lv6` 提供的 28 张 WebP，Web 发布目录为 `garden/`。对应[素材提示词](docs/levels/GARDEN_ART.md)。
+- 第六关存档编号 10，阶段和机关参数各占一字节，见 `game/levels/garden/garden_state.gd`。剧情与日志见 `game/levels/garden/garden.gd`，移动与机关见 `game/levels/garden/garden_mechanics.gd`，场景绘制见 `game/levels/garden/garden_walk.gd`。用 `XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s references/garden/story.gd` 检查跨关、半程读档、回程补救、水轮、两条水路、结局与重玩隔离。
 
-- [第五关《潮汐窗》](TIDE.md) 已接入第四关结局，包含第十七至二十章。第四关结局预载 23 张潮汐窗 WebP 与第二关的水獭。阶段与资源清单见 `tide_state.gd`，横版场景见 `tide_walk.gd`，剧情和刻片对光见 `tide.gd`。主线复用三局基础三消，第二局限四枚铜簧。小游戏合集仍可独立试玩三种模式。
+- [第五关《潮汐窗》](docs/levels/TIDE.md) 已接入第四关结局，包含第十七至二十章。第四关结局预载 23 张潮汐窗 WebP 与第二关的水獭。阶段与资源清单见 `game/levels/tide/tide_state.gd`，横版场景见 `game/levels/tide/tide_walk.gd`，剧情和刻片对光见 `game/levels/tide/tide.gd`。主线复用三局基础三消，第二局限四枚铜簧。小游戏合集仍可独立试玩三种模式。
 - 存档编号 9 的旧版存档可带交换序列，加载时重建撤销栈。不要重排阶段和已发布的基础棋盘。独立目录运行 `XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s references/tide/story.gd`，覆盖第四关结局、擦窗中断、铜簧收集和落水、三局读档撤销、刻片反射、压簧过桥、结局与章节重玩隔离。
 
-- 合集「新玩法试玩」不检查剧情进度。[潮汐窗三消](TIDE.md) 有基础、镜像、涨落潮三个独立入口，各有三局固定棋盘。后续原型在 `arcade.gd` 的 `DEMOS` 添加标题、简介和脚本，脚本根节点为 1280×548 的 Control，离开时发出 `finished`，不写主存档。用独立存档目录执行 `godot --headless --fixed-fps 60 -s references/tide/regression.gd` 验证无存档试玩、九局光序、镜像联动、潮汐方向、整步撤销和返回。
+- 合集「新玩法试玩」不检查剧情进度。[潮汐窗三消](docs/levels/TIDE.md) 有基础、镜像、涨落潮三个独立入口，各有三局固定棋盘。后续原型在 `game/arcade/arcade.gd` 的 `DEMOS` 添加标题、简介和脚本，脚本根节点为 1280×548 的 Control，离开时发出 `finished`，不写主存档。用独立存档目录执行 `godot --headless --fixed-fps 60 -s references/tide/regression.gd` 验证无存档试玩、九局光序、镜像联动、潮汐方向、整步撤销和返回。
 - 三种三消共用长按预览、常速／慢速／逐波播放和四档求助。轻松允许额外消除，进阶只在点亮全部目标后允许，挑战严格匹配。基础轻松 A2↔A3、H1↔H2、A5↔B5 的太阳后多消星星现在可以通关。错误整步回退，撤销同时恢复已消波数和目标进度。回归会穷举轻松与进阶每步都推进目标的分支。
 
 - 主菜单「小游戏合集」按剧情存档进度开放仓库推箱子（第二章交信后）、三猫合照（第五章拼图）、木纹路牌（第九章路牌）、冰面雪橇（第十章第一趟）、旧压印机（第十二章压印）、汉诺塔（第二十一章）和铜斗分水（第二十七章）。无存档时默认打开「新玩法试玩」，可自由切回剧情小游戏查看解锁条件。合集只读存档，不写入题目或成绩。
-- `arcade.gd` 提供三档难度、换题、撤销和原题重来。仓库由 `references/build_crates.py` 离线反向广搜生成 `arcade_crates.gd`，每档 24 题，随机顺序和镜像。双箱、三箱、四箱的最少推数下限分别为 6、13、21，后两档比忽略障碍的最佳分配至少多推 2、6 次。撤销同步回退推数。冒险模式沿用原题。雪橇按最短解 3、6、10 步分级，压印机从随机寄存票倒推初态。合照按需加载 old.webp。用独立存档目录执行 `godot --headless -s references/arcade.gd` 验证解锁、随机解和存档隔离。
+- `game/arcade/arcade.gd` 提供三档难度、换题、撤销和原题重来。仓库由 `references/build_crates.py` 离线反向广搜生成 `game/arcade/arcade_crates.gd`，每档 24 题，随机顺序和镜像。双箱、三箱、四箱的最少推数下限分别为 6、13、21，后两档比忽略障碍的最佳分配至少多推 2、6 次。撤销同步回退推数。冒险模式沿用原题。雪橇按最短解 3、6、10 步分级，压印机从随机寄存票倒推初态。合照按需加载 old.webp。用独立存档目录执行 `godot --headless -s references/arcade.gd` 验证解锁、随机解和存档隔离。
 
-- 石板集市和东巷共用 `assets/chapter/stone-market.webp` 连续全景。调整时核对 `town.gd` 的 `_draw_street()` 和 `market_chapter.gd` 的梯脚、小门、望窗和苹果车坐标。蓝窗在后排楼上，交信后远景窗扇也会开启。小门在近处院墙，解锁后街道和后院两面均虚掩，只露出暖光，铰链方向相反。屋顶木梯敲钟后才放下。
+- 石板集市和东巷共用 `assets/market/stone-market.webp` 连续全景。调整时核对 `game/levels/market/market_scene.gd` 的 `_draw_street()` 和 `game/levels/market/market.gd` 的梯脚、小门、望窗和苹果车坐标。蓝窗在后排楼上，交信后远景窗扇也会开启。小门在近处院墙，解锁后街道和后院两面均虚掩，只露出暖光，铰链方向相反。屋顶木梯敲钟后才放下。
 - 苹果车到摊位后保留原车和全身小熊，减速停在双脚着地帧。街道小鼠单独补后爪，与车轮共用街面基线，阁楼探头图保持原样。
 
 - 新开局先交代红瓦小镇与石板集市等待开张的背景。继续后进入序章，羊羊帮仔仔取回雨棚上的围巾。仔仔会周期性张望，归还时用七帧动作接住围巾并戴好。
@@ -83,20 +90,22 @@
 
 ## 第二部分《照片外的朋友》
 
-- 第一关结局图显示「第一关 cleared」。玩家可返回集市，或点右下角「进入下一关」。第五至八章均有横版探索与绘本近景。第八章完成自拍后展示五人合照和「进入下一关」，可以查看旧合照和保留的试拍照，加载通关存档可重看。[原始设计和解法](WINDMILL.md)及[双猫桥原型](references/windmill/echo-bridge.html)可供比较。
-- `river_walk.gd` 实现第五章沿河行走。找三只猫拼图后，往左踩箱上窗台，推开观察窗后向右穿过桥畔找检修门。开闸后从门口往左跳上石墩，用行动键拨动铜扣，再从任意石墩取景。四段新增存档在旧编号后追加，旧检修门选择题读档后落在观察窗。河岸复用羊羊和触屏控件，独立使用碰撞层 128。
-- `walk_scene.gd` 共用行走、触屏、地图和交互。`coast_walk.gd` 负责浮桥、渡口、灯塔和返程。第六章喝喝跟到绞盘，双猫同步解锁浮桥，桥面落下后才能通行。第七章在寄存处取透镜，灯铺分油可选，往右到小船。第八章找水獭，通过凳子上工作台拧发条，踩箱跳上灯座调焦，再到帆幕。点灯后从旋梯离开，经原桥返回合影。通关样式在 `clear_screen.gd`。
+- 第一关结局图显示「第一关 cleared」。玩家可返回集市，或点右下角「进入下一关」。第五至八章均有横版探索与绘本近景。第八章完成自拍后展示五人合照和「进入下一关」，可以查看旧合照和保留的试拍照，加载通关存档可重看。[原始设计和解法](docs/levels/WINDMILL.md)及[双猫桥原型](references/windmill/echo-bridge.html)可供比较。
+- `game/levels/windmill/river_walk.gd` 实现第五章沿河行走。找三只猫拼图后，往左踩箱上窗台，推开观察窗后向右穿过桥畔找检修门。开闸后从门口往左跳上石墩，用行动键拨动铜扣，再从任意石墩取景。四段新增存档在旧编号后追加，旧检修门选择题读档后落在观察窗。河岸复用羊羊和触屏控件，独立使用碰撞层 128。
+- `game/core/walk_scene.gd` 共用行走、触屏、地图和交互。`game/levels/windmill/coast_walk.gd` 负责浮桥、渡口、灯塔和返程。第六章喝喝跟到绞盘，双猫同步解锁浮桥，桥面落下后才能通行。第七章在寄存处取透镜，灯铺分油可选，往右到小船。第八章找水獭，通过凳子上工作台拧发条，踩箱跳上灯座调焦，再到帆幕。点灯后从旋梯离开，经原桥返回合影。通关样式在 `game/ui/clear_screen.gd`。
 - 喝喝与水獭跟随时使用 assets/windmill 下的 hehe_walk 和 otter_walk 六帧横排图，复用白底透明着色器，按行进距离切帧，静止显示第二帧。
-- `windmill.gd` 负责场景、对白和操作，`windmill_puzzles.gd` 负责拼图、双箱和三箱推箱、取景、同步桥、渡船、分油、光影及合影机关。关卡顺序是存档编号，后续新增时保持原值。第一部分的两字节存档继续可用，第二部分增加阶段和灯油、试拍标记。保存当前关卡入口，撤销栈不跨会话。
-- `assets/windmill/` 含河岸、浮桥渡口、灯塔全景、生成的场景图集、角色道具图集、旧照、地图、取景背景、试拍和新合照。Web 导出从主包排除这些图，`scripts/web-art.sh` 复制独立文件并注入版本。第一关结局图出现时由 `windmill_art.gd` 启动预载。请求由场景持有，切换页面后仍能复用，回集市不会改写存档。直接加载第二关存档时按需请求。原生版直接读导入后的贴图。
+- `game/levels/windmill/windmill.gd` 负责场景、对白和操作，`game/levels/windmill/windmill_puzzles.gd` 负责拼图、双箱和三箱推箱、取景、同步桥、渡船、分油、光影及合影机关。关卡顺序是存档编号，后续新增时保持原值。第一部分的两字节存档继续可用，第二部分增加阶段和灯油、试拍标记。保存当前关卡入口，撤销栈不跨会话。
+- `assets/windmill/` 含河岸、浮桥渡口、灯塔全景、生成的场景图集、角色道具图集、旧照、地图、取景背景、试拍和新合照。Web 导出从主包排除这些图，`scripts/web-art.sh` 复制独立文件并注入版本。第一关结局图出现时由 `game/levels/windmill/windmill_art.gd` 启动预载。请求由场景持有，切换页面后仍能复用，回集市不会改写存档。直接加载第二关存档时按需请求。原生版直接读导入后的贴图。
 - 第二部分回归可在项目导入后用 `XDG_DATA_HOME="$(mktemp -d)" godot --headless -s references/windmill/regression.gd` 运行。覆盖结局入口、可选灯油、错误渡船、两组推箱、试拍后读档和五人合照。
 
 ## 第三部分《寄给明年的我》
 
-- 第二关结局图出现即预载第三关的四张 WebP。点击「进入下一关」进入雪坡驿站。旧压印机可分三次向兔子求助，最后一级实时计算手柄剩余次数。第九至十二章串联路牌、三趟双雪橇、两半寄存单、寄存架与压印机。末尾给明年的自己写信，结局图显示留言、「第三关 cleared」和「进入下一关」。详见[路线、原型与回归](SNOW.md)。
-- `snow_walk.gd` 处理室内外行走，`snow.gd` 管理剧情、谜面和留言，`snow_puzzles.gd` 保存阶段编号及谜题规则。存档编号 7 追加在第二关之后。第二、三关共用 `story_book.gd`、`walk_scene.gd` 和按目录加载的 `windmill_art.gd`。增删独立贴图时检查 Web 导出排除项、素材列表与文件名，版本标签按文件名区分。
+- 第二关结局图出现即预载第三关的四张 WebP。点击「进入下一关」进入雪坡驿站。旧压印机可分三次向兔子求助，最后一级实时计算手柄剩余次数。第九至十二章串联路牌、三趟双雪橇、两半寄存单、寄存架与压印机。末尾给明年的自己写信，结局图显示留言、「第三关 cleared」和「进入下一关」。详见[路线、原型与回归](docs/levels/SNOW.md)。
+- `game/levels/snow/snow_walk.gd` 处理室内外行走，`game/levels/snow/snow.gd` 管理剧情、谜面和留言，`game/levels/snow/snow_puzzles.gd` 保存阶段编号及谜题规则。存档编号 7 追加在第二关之后。第二、三关共用 `game/core/story_book.gd`、`game/core/walk_scene.gd` 和按目录加载的 `game/levels/windmill/windmill_art.gd`。增删独立贴图时检查 Web 导出排除项、素材列表与文件名，版本标签按文件名区分。
 
 ## 已验证
+
+目录重整后用 Godot 4.7.2 重新导入并通过下列 11 组回归。EdgeOne Web 构建通过单文件大小检查。无头 Chromium 通过第一关的触屏、安全区和横竖屏切换回归。
 
 `0cea26b` 本地使用 Godot 4.7.2 通过八关剧情、章节重玩、触屏输入和小游戏合集共 11 组回归。Web 导出成功，已核对第八关 27 张 WebP 及 HTML 版本标记。触屏脚本覆盖输入逻辑，第八关手机实机布局仍需试玩。
 
@@ -133,20 +142,22 @@ Web 加载页随机轮播八关场景，每轮每关一次，跨轮避免连续�
 
 ## 第四部分《门外的第五只爪》
 
-第十三至十六章在弹弹工坊展开。第十五章需要根据运动方向选出绞盘联动的两处，再根据排练记录推理完整路线。连线存档沿用旧前缀编号 0–5，其余尝试由 Workshop.trace_paths() 编码，勿重排。两轮找茬提供密室线索，最后一次由玩家亲手制造差异。详见[剧情、机关解法与验收条件](WORKSHOP.md)。第三关结局预载 assets/workshop 下的 12 张 WebP。原始房间和车图保存在 references/workshop。第四关追加存档编号 8，阶段编号见 workshop_state.gd，勿重排。旧版按阶段复用最后一个字节保存找茬标记、线索和纸偶排列、穿线孔、连线路程或投影设置。第四关完整通关和章节重玩已通过本地回归，Chromium 横屏验证了第三关结局预载与找茬触屏存档。
+第十三至十六章在弹弹工坊展开。第十五章需要根据运动方向选出绞盘联动的两处，再根据排练记录推理完整路线。连线存档沿用旧前缀编号 0–5，其余尝试由 Workshop.trace_paths() 编码，勿重排。两轮找茬提供密室线索，最后一次由玩家亲手制造差异。详见[剧情、机关解法与验收条件](docs/levels/WORKSHOP.md)。第三关结局预载 assets/workshop 下的 12 张 WebP。原始房间和车图保存在 references/workshop。第四关追加存档编号 8，阶段编号见 game/levels/workshop/workshop_state.gd，勿重排。旧版按阶段复用最后一个字节保存找茬标记、线索和纸偶排列、穿线孔、连线路程或投影设置。第四关完整通关和章节重玩已通过本地回归，Chromium 横屏验证了第三关结局预载与找茬触屏存档。
 
-- workshop.gd 负责剧情、纸偶试演和投影，workshop_walk.gd 负责横版探索，workshop_photo.gd 负责两轮找茬、描图和最后的门影。找茬可并排或单图切换，手记可看当前阶段的标记照并离场。
+- game/levels/workshop/workshop.gd 负责剧情、纸偶试演和投影，game/levels/workshop/workshop_walk.gd 负责横版探索，game/levels/workshop/workshop_photo.gd 负责两轮找茬、描图和最后的门影。找茬可并排或单图切换，手记可看当前阶段的标记照并离场。
 - 第四关回归用 `XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s references/workshop/regression.gd`。覆盖第三关结局入口、存档恢复、两轮找茬、跳箱取线索、试演重排、穿线、乘车、找门影、通关及章节列表。
 
 ## 第八部分《初雪，轮到我躲了》
 
-[第二十九至三十二章](FIRST_SNOW.md)已接入第七关结局、章节重玩和日志。雪院辨痕、后台调车、窥孔找小鼠、挪景片藏羊羊。Assets_lv8 的 27 张[配套素材](FIRST_SNOW_ART.md)在 `assets/first_snow/`，随第七关结局预加载。第三关通关时另存愿望编号到 `user://winter-letter`，旧档缺失时展示爪印。重玩不改信，新周目清空。
+[第二十九至三十二章](docs/levels/FIRST_SNOW.md)已接入第七关结局、章节重玩和日志。雪院辨痕、后台调车、窥孔找小鼠、挪景片藏羊羊。Assets_lv8 的 27 张[配套素材](docs/levels/FIRST_SNOW_ART.md)在 `assets/first_snow/`，随第七关结局预加载。第三关通关时另存愿望编号到 `user://winter-letter`，旧档缺失时展示爪印。重玩不改信，新周目清空。
 
-- `first_snow.gd` 管理剧情、日志与谜题界面，`first_snow_walk.gd` 管理四个横版场景。`first_snow_state.gd` 集中定义素材清单、调车搜索、视线与手柄联动。
-- `chapter_save.gd` 中第八关编号为 12。四章入口依次为 `INTRO`、`SORT`、`WINGS`、`HIDE`，另存结局 `END`。保留枚举顺序。确认新周目后，归还围巾并成功写入序章存档时清除旧信。
+- `game/levels/first_snow/first_snow.gd` 管理剧情、日志与谜题界面，`game/levels/first_snow/first_snow_walk.gd` 管理四个横版场景。`game/levels/first_snow/first_snow_state.gd` 集中定义素材清单、调车搜索、视线与手柄联动。
+- `game/core/chapter_save.gd` 中第八关编号为 12。四章入口依次为 `INTRO`、`SORT`、`WINGS`、`HIDE`，另存结局 `END`。保留枚举顺序。确认新周目后，归还围巾并成功写入序章存档时清除旧信。
 - `references/first_snow/story.gd` 覆盖跨关、四章恢复与重玩、旧信、调车撤销与 11 步通关、九条视线和全部手柄组合。
 
 ## 接下来
+
+第八关模型的铜孔和小屋图案可直接点击，复位键已移到两列手柄之间的下方。844×390 横屏窗口已模拟点击试躲、移动手柄和复位。通关脚本也会按坐标点击景车、窥孔和小屋。
 
 优先试玩第八关。请关注玩家能否辨认雪痕覆盖顺序、看懂主轨左右方向，以及能否从窥孔观察推断遮挡。手机横屏重点检查手柄、复位键和自动保存提示之间的间距。
 
@@ -163,17 +174,17 @@ Web 加载页随机轮播八关场景，每轮每关一次，跨轮避免连续�
 3. 试玩标题菜单读档，检查玩家是否容易理解章节存档和「新的开始」覆盖存档的时机。
 4. 发布工程仍可参考《羊羊大闯关》补上游戏版本号、构建 Git 短号，以及 GitHub Pages 的跨版本 WASM 浏览器缓存。
 
-第二至第四章的剧情草案与第二章绘图提示词见 [CHAPTERS.md](CHAPTERS.md)。
-第二章首批 10 张原图归档在 `references/chapter-02/`，运行素材位于 `assets/chapter/delivery/`。
+第二至第四章的剧情草案与第二章绘图提示词见 [docs/levels/MARKET.md](docs/levels/MARKET.md)。
+第二章首批 10 张原图归档在 `references/market/delivery/`，运行素材位于 `assets/market/delivery/`。
 
 ## 实现与素材
 
-- `title_screen.tscn` 是启动场景。`town.tscn` 和 `town.gd` 是玩法入口，负责街面、围巾任务、全局对话框和控制提示。`market_chapter.gd` 负责阁楼与屋顶、主线状态和开张装饰。`task_journal.gd` 通过任务 ID 分别保存进行中和已完成任务。
+- `game/ui/title_screen.tscn` 是启动场景。`game/levels/market/market_scene.tscn` 和 `game/levels/market/market_scene.gd` 是玩法入口，负责街面、围巾任务、全局对话框和控制提示。`game/levels/market/market.gd` 负责阁楼与屋顶、主线状态和开张装饰。`game/ui/task_journal.gd` 通过任务 ID 分别保存进行中和已完成任务。
 - 触屏行走时只保留底部日志键，谜题界面保留独立入口。各关任务日志随当前目标补充观察线索。第二、三关复用第一关任务日志，依剧情顺序、当前场景和支线标记重建进行中与已完成任务。J 和触屏日志键统一打开日志，水路图与随身笔记另设按钮。灯塔调焦后向右到白帆调整影子。
 - 键盘用 A/D 或方向键走、Shift 跑、空格跳、F 拨爪、E 互动、↓ 或 S 垂直下跳、J 查看日志。触屏左侧使用二维模拟摇杆，起触区避开屏幕边缘；右侧「行动」合并互动与拨爪，「走路／奔跑」切换速度，向下加「跳跃」触发下跳。行走时在 1280×548 游戏画面下方预留触控条（Web 横屏 104 个逻辑像素，竖屏 162 个），可直接打开任务日志，进入谜题或剧情时收起。Web 使用安全区内的画布，尺寸变化由网页同步。低格栅使用自动伏低和较矮的碰撞体，进出时播放压低身体和起身的过渡。
 - 下跳保持横坐标，只穿过当前落脚面。平台刻痕和碰撞共用边界。屋顶下跳玩法应把目标落点放在角色正下方。
-- 第一部分绘本素材位于 `assets/chapter/`，包含用户提供的图和按集市原图重绘的街景。精灵帧按统一脚底裁切。羊羊的舔爪待机用用户提供的六帧，叼围巾时沿用站立待机。窗框、挡板和绳圈的两种状态用相同的场景锚点。需要补绘时提供可复制的提示词，尊重用户优先用其他绘图工具的偏好。
-- Web 中文字体是 `assets/town-ui.otf` 子集。增加对白、任务或按钮文字后，从同一款 Noto Sans CJK SC 重新生成字形，纳入所有界面脚本里的文字。
+- 第一部分绘本素材位于 `assets/market/`，包含用户提供的图和按集市原图重绘的街景。精灵帧按统一脚底裁切。羊羊的舔爪待机用用户提供的六帧，叼围巾时沿用站立待机。窗框、挡板和绳圈的两种状态用相同的场景锚点。需要补绘时提供可复制的提示词，尊重用户优先用其他绘图工具的偏好。
+- Web 中文字体是 `assets/ui/town-ui.otf` 子集。增加对白、任务或按钮文字后，从同一款 Noto Sans CJK SC 重新生成字形，纳入所有界面脚本里的文字。
 - `web/loading_shell.html` 负责浏览器加载画面和手势处理。触屏输入在窗口失焦时清除。
 - GitHub Pages 由 `.github/workflows/pages.yml` 在 `main` 推送后构建。EdgeOne 从 Git 读取根目录的 `edgeone.json`，运行 `bash scripts/build-edgeone.sh` 并发布 `build/edgeone`。WASM 和加载器按内容哈希命名，WASM 使用 gzip，脚本会检查每个文件低于 25 MB。
 - 发布前用 Godot 4.7.2 回归完整剧情及两个分支顺序，再用无头 Chromium 确认 Web 启动、键鼠与触控入口。交付线上更新时也核对实际部署提交。

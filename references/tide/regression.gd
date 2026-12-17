@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Arcade := preload("res://arcade.gd")
-const Save := preload("res://chapter_save.gd")
+const Arcade := preload("res://game/arcade/arcade.gd")
+const Save := preload("res://game/core/chapter_save.gd")
 const MOVES := [
 	[[[8,16],[7,15],[32,33]],
 	[[27,35],[53,61],[42,43],[30,38]],

@@ -1,6 +1,6 @@
 extends SceneTree
-const Save = preload("res://chapter_save.gd")
-const S = preload("res://snow_puzzles.gd").Stage
+const Save = preload("res://game/core/chapter_save.gd")
+const S = preload("res://game/levels/snow/snow_puzzles.gd").Stage
 var town
 var w
 
@@ -53,7 +53,7 @@ func restore():
 	if town:
 		town.queue_free()
 		await process_frame
-	town=load("res://town.tscn").instantiate()
+	town=load("res://game/levels/market/market_scene.tscn").instantiate()
 	town.checkpoint=Save.load_checkpoint()
 	root.add_child(town)
 	await render_stage()
@@ -66,7 +66,7 @@ func use_at(x,action):
 	await render_stage()
 
 func check_press():
-	var puzzle = preload("res://snow_puzzles.gd").new()
+	var puzzle = preload("res://game/levels/snow/snow_puzzles.gd").new()
 	for n in 125:
 		puzzle.start(S.PRESS)
 		puzzle.state = [n%5, n/5%5, n/25]
@@ -79,7 +79,7 @@ func check_press():
 
 func run():
 	check_press()
-	var end = preload("res://windmill_puzzles.gd").Stage.END
+	var end = preload("res://game/levels/windmill/windmill_puzzles.gd").Stage.END
 	Save.save_checkpoint(Save.Checkpoint.WINDMILL,Vector2i(end,3))
 	await restore()
 	check(Save.load_windmill()==Vector2i(end,3))

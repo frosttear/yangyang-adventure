@@ -45,7 +45,7 @@ jobs:
           test -s build/web/index.html
           test -s build/web/index.wasm
           test -s build/web/index.pck
-          cp assets/town-ui-OFL.txt assets/title-logo-OFL.txt web/loading.webp web/favicon.svg build/web/
+          cp assets/ui/town-ui-OFL.txt assets/ui/title-logo-OFL.txt web/loading.webp web/favicon.svg build/web/
           bash scripts/web-art.sh build/web
       - uses: actions/upload-pages-artifact@v3
         with:

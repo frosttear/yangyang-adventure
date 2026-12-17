@@ -1,6 +1,6 @@
 extends SceneTree
-const Save = preload("res://chapter_save.gd")
-const S = preload("res://workshop_state.gd").Stage
+const Save = preload("res://game/core/chapter_save.gd")
+const S = preload("res://game/levels/workshop/workshop_state.gd").Stage
 var town
 var w
 
@@ -53,7 +53,7 @@ func restore():
 	if town:
 		town.queue_free()
 		await process_frame
-	town=load("res://town.tscn").instantiate()
+	town=load("res://game/levels/market/market_scene.tscn").instantiate()
 	town.checkpoint=Save.load_checkpoint()
 	root.add_child(town)
 	await render_stage()

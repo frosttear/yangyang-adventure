@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Save := preload("res://chapter_save.gd")
-const G := preload("res://first_snow_state.gd")
+const Save := preload("res://game/core/chapter_save.gd")
+const G := preload("res://game/levels/first_snow/first_snow_state.gd")
 const S := G.Stage
 var town
 var story
@@ -19,7 +19,7 @@ func restore():
 	if town:
 		town.queue_free()
 		await process_frame
-	town = load("res://town.tscn").instantiate()
+	town = load("res://game/levels/market/market_scene.tscn").instantiate()
 	town.checkpoint = Save.load_checkpoint()
 	root.add_child(town)
 	await frames()
@@ -32,6 +32,16 @@ func button(label):
 			await frames()
 			return
 	assert(false,"Missing "+label)
+
+# Exercise GUI hit testing, including pictures with no text labels.
+func tap(x: int,y: int):
+	for pressed in [true,false]:
+		var event := InputEventMouseButton.new()
+		event.position = story.get_global_transform_with_canvas()*Vector2(x,y)
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		root.push_input(event,true)
+		await frames()
 
 func go(x):
 	story.walk.cat.position.x = x
@@ -82,8 +92,9 @@ func run():
 	await restore()
 	await pages()
 	await go(814)
-	await button("主轨")
-	await button("上支轨")
+	await tap(210,182)
+	assert(story.selected==0)
+	await tap(420,295)
 	await button("回调车场")
 	await go(814)
 	assert(story.tracks[1]=="D")
@@ -103,13 +114,21 @@ func run():
 		await go(x)
 		await button("回前厅")
 	await go(1280)
-	await button("中孔")
+	await tap(398,422)
+	assert(story.selected==1)
 	await button("铃铛屋")
-	await button("纽扣屋")
+	await tap(570,62)
+	assert(story.stage==S.FOUND)
 	await pages()
 	await restore()
 	assert(story.stage==S.HIDE)
-	for name in ["松果屋","右移","靠拢","右移","收短","右移","伸长","松果屋"]: await button(name)
+	await tap(398,62)
+	assert(story.exposed>=0)
+	await tap(1180,340)
+	assert(story.levers.y==1)
+	await tap(1031,477)
+	assert(story.levers==Vector3i(0,0,1) and story.house==-1)
+	for name in ["右移","靠拢","右移","收短","右移","伸长","松果屋"]: await button(name)
 	assert(story.stage==S.FINALE)
 	await pages()
 	await restore()
