@@ -1,0 +1,499 @@
+extends "res://story_book.gd"
+
+const G := preload("res://first_snow_state.gd")
+const S := G.Stage
+const Save := preload("res://chapter_save.gd")
+const Walk := preload("res://first_snow_walk.gd")
+const WISHES := preload("res://snow.gd").WISHES
+const TRACK_NAMES := ["主轨","上支轨","下支轨"]
+const HOUSE_X := [2,4,6]
+const SIDES := ["左","中","右"]
+const MARKS := ["兔脚印","小爪印","车辙"]
+const NOTES := ["小爪印踩塌了长脚印的边。","车辙压断了爪印，缺口里勾着红线。","轮纹完整，兔脚印一路朝驿站去。"]
+var walk: Walk
+var stage := S.INTRO
+var wish := -1
+var page := 0
+var lines: Array
+var elapsed := 0.0
+var message := ""
+var return_x := 170.0
+var prints := []
+var view := 0
+var order := []
+var tracks := ["ABCD","",""]
+var history := []
+var selected := -1
+var holes := []
+var origin := S.HALL
+var levers := Vector3i(0,0,1)
+var exposed := -1
+var house := -1
+var previous := G.screens(levers)
+var slide := 1.0
+var bump := 0.0
+
+func _init() -> void:
+	level_name = "第八关"
+	journal.optional_clues = true
+
+func _resume(detail: Vector2i) -> void:
+	var file := FileAccess.open(Save.LETTER,FileAccess.READ)
+	if file and file.get_length()==1:
+		var id := file.get_8()
+		if id<WISHES.size(): wish = id
+	_enter(detail.x)
+
+func _enter(at: int,x := -1.0) -> void:
+	if walk:
+		return_x = walk.cat.position.x
+		walk.pause_walk(true)
+		walk.hide()
+		walk.queue_free()
+		walk = null
+	if x>=0: return_x = x
+	stage = at
+	elapsed = 0
+	page = 0
+	message = ""
+	selected = -1
+	lines = []
+	match stage:
+		S.INTRO:
+			lines = [
+				["花架上多了一朵歪歪的小花。第一场雪落下来，刚好填满了那一瓣。","羊羊刚走到雪坡驿站，绿门就开了。"],
+				["兔子「正好。爪子借我一下。」","羊羊「盖邮戳？」"],
+				["兔子「接信呀。我都举半天了。」","羊羊「咦，这个爪印……我去年按的！」"],
+				[WISHES[wish] if wish>=0 else "信封里夹着去年冬天按下的小爪印。","羊羊「这封信真的寄到了。」" if wish>=0 else "羊羊「那时候我的爪子这么小呀。」"],
+				["工坊门边，两只圆耳朵冒了出来。","小鼠「羊羊，还记得去年你们找了我多久吗？」"],
+				["羊羊「找遍了整个工坊！谁知道你在门外拉绳子呀。」","小鼠「这次我就躲在里面。你数到二十，不许偷看！」"],
+				["羊羊「十八，十九……」雪地里沙沙响，接着是车轮咯噔一声。","一声小小的喷嚏。羊羊「二十！我来啦！」"]]
+		S.SORT:
+			lines = [["羊羊「兔子，刚才那辆车上是不是有个会打喷嚏的包袱？」","兔子「难怪我说要把它搬下来，它一个劲儿往里缩！」"],
+				["兔子「哎呀，车全挤在主轨上了。你能帮我调个头吗？」","羊羊「墙上有四个浅印子。以前就照这样挂的吧？」"],
+				["兔子「嗯。靠墙那头挂月亮，岔口这头留给屋顶。」","幕布后传来细细的笑声。"]]
+		S.CALL:
+			lines = [["四幅布景顺着吊绳升了起来。","小鼠「羊羊，你数到几啦？」"],
+				["羊羊「二十。还多数了十一下。」" if history.size()==11 else "羊羊「后来光顾着数车了！」","小鼠「我在台上这三间小屋里。只许从前厅的小孔看哦。」"]]
+		S.FOUND:
+			lines = [["羊羊「叩，叩，叩。在家吗？」","小鼠「不在！……哎，我怎么答应了。」"],
+				["羊羊「围巾上怎么少了根红线？」","小鼠「下车时挂住了。我都坐到台后了，围巾还在站台上！」"],
+				["羊羊「换我躲。你帮我看看尾巴露出来没有？」","小鼠「好呀。景片我推回去了，手柄留给你。我要数啦！」"]]
+		S.FINALE:
+			lines = [["小鼠把三个孔看了两遍，背过身去。","小鼠「奇怪，明明没人，怎么听见有人肚子叫？」"],
+				["羊羊「……你又没说还得捂肚子。」","小鼠「快出来吧！仔仔把点心都端来了。」"],
+				["羊羊陪兔子送完最后一程，把工坊的节日卡递给小鼠。","小鼠「这次门我没关。你瞧，拿木头顶着呢。」"],
+				["水獭按下快门，赶在最后一声滴答前挤进了大家中间。",
+				["羊羊「明年还站这儿，给我留个位子！」","羊羊「兔子，下次送信还叫我啊。」","羊羊「就知道回家有点心吃！」","羊羊把爪子按到旧印子上，大了整整一圈。"][wish]]]
+		S.YARD,S.DEPOT,S.WINGS,S.HALL:
+			walk = Walk.new()
+			add_child(walk)
+			walk.start_x = return_x
+			walk.setup(stage,art.textures,prints.size() if stage==S.YARD else holes.size())
+			walk.reached.connect(_visit)
+			walk.journal_requested.connect(journal.toggle)
+			walk.controls.activated.connect(journal.set_strip_visible.bind(true))
+	_refresh()
+	if stage in G.STARTS or stage==S.END: checkpoint.emit(Vector2i(stage,0))
+
+func _visit(i: int) -> void:
+	match stage:
+		S.YARD:
+			if i==0:
+				walk._say("兔子「我推回来的那辆是空车。\n另一辆还在工坊呢。」")
+				return
+			view = i-1
+			if view<3 and not prints.has(view): prints.append(view)
+			_enter(S.TRACKS)
+		S.DEPOT:
+			if i==0: _enter(S.RAIL)
+			else: walk._say("红幕被景车压住了。")
+		S.WINGS,S.HALL:
+			if i==0:
+				_enter(S.HALL if stage==S.WINGS else S.WINGS,200)
+			elif i==4:
+				origin = stage
+				_enter(S.MODEL)
+			elif stage==S.WINGS: walk._say("门槛上刻着%s。帘子里静悄悄的。" % G.NAMES[i-1].left(-1))
+			else:
+				view = i-1
+				if not holes.has(view): holes.append(view)
+				_enter(S.PEEK)
+
+func _refresh() -> void:
+	for child in buttons.get_children():
+		child.hide()
+		child.queue_free()
+	_layout_journal(stage!=S.END,walk)
+	queue_redraw()
+	if walk: return
+	if lines:
+		_button("继续",Rect2(1020,439,230,82),_turn,true)
+		return
+	match stage:
+		S.TRACKS:
+			if prints.size()==3:
+				if order.size()<3:
+					for i in 3:
+						_button(MARKS[i],Rect2(815+145*i,269,137,65),_mark.bind(i),order.has(i))
+				else:
+					_button("上轨",Rect2(820,269,207,65),_route.bind(false))
+					_button("下轨",Rect2(1036,269,207,65),_route.bind(true))
+				_button("重新排列",Rect2(820,352,423,64),_reset_marks)
+			for i in prints:
+				_button("拓印 "+str(i+1),Rect2(78+222*i,438,205,65),_inspect.bind(i),view==i)
+			_back("回雪院",S.YARD)
+		S.RAIL:
+			for i in 3:
+				_button(TRACK_NAMES[i],Rect2(597,142+112*i,149,85),_rail.bind(i),selected==i)
+				_button("",Rect2(55,142+112*i,538,85),_rail.bind(i),false,true)
+			_button("退一步",Rect2(820,357,205,63),_undo)
+			_button("重来",Rect2(1035,357,208,63),_restart)
+			_back("回调车场",S.DEPOT)
+		S.PEEK:
+			_button("查看模型",Rect2(820,350,423,68),_enter.bind(S.MODEL),true)
+			origin = S.HALL
+			_back("回前厅",S.HALL)
+		S.MODEL,S.HIDE:
+			for i in 3:
+				_button(G.NAMES[i],Rect2(145+172*i,110,163,59),_choose.bind(i),house==i)
+				_button(SIDES[i]+"孔",Rect2(5+344*i,467,99,63),_line.bind(i),selected==i)
+			if stage==S.MODEL:
+				_back("离开模型",origin)
+			else:
+				for i in 3:
+					_button("左移" if i==1 else "分开" if i==0 else "收短",Rect2(812,255+84*i,130,69),_shift.bind(i,-1))
+					_button("右移" if i==1 else "靠拢" if i==0 else "伸长",Rect2(1120,255+84*i,130,69),_shift.bind(i,1))
+				_button("复位",Rect2(812,498,438,43),_reset_rig)
+		S.END:
+			ClearScreen.stamp(buttons,"第八关 cleared")
+			_button("回到标题",Rect2(30,454,190,62),_title,true)
+
+func _back(title: String,to: int) -> void:
+	_button(title,Rect2(820,448,423,69),_enter.bind(to))
+
+func _turn() -> void:
+	page += 1
+	elapsed = 0
+	_play(CLICK)
+	if page<lines.size():
+		queue_redraw()
+		return
+	match stage:
+		S.INTRO: _enter(S.YARD,194)
+		S.SORT: _enter(S.DEPOT,185)
+		S.CALL: _enter(S.WINGS,1360)
+		S.FOUND: _enter(S.HIDE)
+		S.FINALE: _enter(S.END)
+
+func _inspect(i: int) -> void:
+	view = i
+	message = ""
+	_refresh()
+
+func _reset_marks() -> void:
+	order.clear()
+	_inspect(0)
+
+func _mark(i: int) -> void:
+	if order.has(i): return
+	order.append(i)
+	message = ""
+	_play(CLICK)
+	if order.size()==3:
+		if order!=[0,1,2]:
+			message = "顺序对不上。再看看谁压住了谁。"
+			order.clear()
+		else: view = 3
+	_refresh()
+
+func _route(notched: bool) -> void:
+	if notched: _enter(S.SORT)
+	else:
+		message = "轮纹是完整的。这辆车回了驿站。"
+		_play(LATCH)
+		queue_redraw()
+
+func _rail(i: int) -> void:
+	message = ""
+	if selected<0:
+		if tracks[i]=="": message = "这条轨道上没有车。"
+		else: selected = i
+	elif selected==i: selected = -1
+	else:
+		var dest := G.transfer(tracks,selected,i)
+		if not dest: message = "这条轨道已经满了。"
+		else:
+			history.append(tracks)
+			tracks = dest
+			selected = -1
+			_play(SLIDE)
+			if tracks[0]==G.TARGET:
+				_enter(S.CALL)
+				return
+	_refresh()
+
+func _undo() -> void:
+	if history: tracks = history.pop_back()
+	selected = -1
+	message = ""
+	_refresh()
+
+func _restart() -> void:
+	history.clear()
+	tracks = ["ABCD","",""]
+	_undo()
+
+func _line(i: int) -> void:
+	selected = i if selected!=i else -1
+	exposed = -1
+	message = ""
+	_refresh()
+
+func _choose(i: int) -> void:
+	house = i
+	if stage==S.MODEL:
+		if holes.size()<2: message = "再去前厅换个角度看看吧。"
+		elif i==G.MOUSE:
+			house = -1
+			_enter(S.FOUND)
+			return
+		else: message = "小鼠「你敲的是隔壁呀！」"
+	else:
+		for hole in 3:
+			if G.visible_from(hole,i,G.screens(levers)):
+				selected = hole
+				exposed = hole
+				message = "小鼠「从%s孔看得见尾巴尖！」" % SIDES[hole]
+				_refresh()
+				return
+		_enter(S.FINALE)
+		return
+	_refresh()
+
+func _reset_rig() -> void:
+	previous = G.screens(levers)
+	slide = 0
+	levers = Vector3i(0,0,1)
+	_line(-1)
+	house = -1
+
+func _shift(i: int,d: int) -> void:
+	message = G.blocked(levers,i,d)
+	if message=="":
+		previous = G.screens(levers)
+		slide = 0
+		levers[i] += d
+		exposed = -1
+		_play(SLIDE)
+	else:
+		bump = 0.32
+		_play(LATCH)
+	_refresh()
+
+func _seen(i: int) -> bool:
+	return G.visible_from(i,G.MOUSE,G.FIXED)
+
+func _record() -> String:
+	var result := ""
+	for i in holes:
+		result += SIDES[i]+("孔有红穗　" if _seen(i) else "孔没看见　")
+	return result
+
+func _fill_journal() -> void:
+	if walk: walk.controls.reset_input()
+	journal.opening_story = "初雪一落，兔子就把去年的信送来了。上次大家在工坊里找了半天，小鼠却一直在门外拉绳。这次它终于轮到躲了。"
+	var goal := "去年寄出的信，今天送到了。小鼠想再玩一次捉迷藏。这回它会躲在哪儿？"
+	var clue := "在雪院找三处交叉的痕迹。|后留下的痕迹会压住先前的。|仔细看红线旁那道车辙的缺口。"
+	for i in prints: goal += NOTES[i]
+	if stage in [S.SORT,S.DEPOT,S.RAIL,S.CALL]:
+		goal = "布景压住了红幕。照墙上的轮廓，把四辆车排回主轨。"
+		clue = "最靠岔口的车最后回主轨。|月亮要先回到空的主轨，得给它留一条出路。"
+		var move := G.next_move(tracks)
+		if move.x>=0: clue += "|这一步可以从%s调一辆到%s。" % [TRACK_NAMES[move.x],TRACK_NAMES[move.y]]
+	elif stage in [S.WINGS,S.HALL,S.PEEK,S.MODEL,S.FOUND]:
+		goal = "三间小屋只住了一位客人。穿过红幕，从不同的孔看舞台，再去右边的模型敲门。"+_record()
+		clue = "在模型上点一个孔，沿线看哪些门被挡住。|没看见红穗，也能排除一间屋。|中孔看不见，右孔却能看见。哪间屋符合？"
+	elif stage>=S.HIDE:
+		goal = "这次换小鼠数数。挪动布景，让同一间屋从三个孔都看不到。"
+		clue = "点模型下方的孔试拉视线。|试试松果屋。三条线穿过中轨的位置刚好隔一格。|先把后两片右移，再让前两片靠拢。过低梁前收短吊臂。"
+	_record_tasks([
+		[[S.INTRO,S.YARD,S.TRACKS],"初雪里的约定","兔脚印上有小爪印，车轮又盖住了小爪印。那根红线带我们找到了开进工坊的景车。"],
+		[[S.SORT,S.DEPOT,S.RAIL,S.CALL],"压住红幕的车","布景升起来了。小鼠还惦记我有没有数到二十，我倒是连调了几次车都记住了。"],
+		[[S.WINGS,S.HALL,S.PEEK,S.MODEL,S.FOUND],"露馅的红围巾","右孔里闪过一小截红穗。我敲了敲纽扣屋，小鼠在里面大声说自己不在。"],
+		[[S.HIDE,S.FINALE],"藏好尾巴","尾巴没露出来，肚子却叫了。幸好仔仔带来了点心。"]
+	],stage,goal,clue)
+
+func _process(delta: float) -> void:
+	elapsed += delta
+	if stage==S.HIDE and (slide<1 or bump>0):
+		slide = minf(slide+delta*5,1)
+		bump = maxf(bump-delta,0)
+		queue_redraw()
+	if (stage==S.INTRO and page>=4) or stage==S.PEEK: queue_redraw()
+
+func _pic(key: String,r: Rect2) -> void:
+	draw_texture_rect(art.textures[key],r,false)
+
+func _frame(key: String,r: Rect2,frame: int) -> void:
+	draw_texture_rect_region(art.textures[key],r,Rect2(frame*256,0,256,256))
+
+func _draw() -> void:
+	if loading!="":
+		_label(loading,Vector2(0,270),1280,30,PAPER)
+		return
+	if walk or not art: return
+	if lines or stage==S.END:
+		_draw_scene()
+		return
+	_panel(Rect2(798,5,466,539),PAPER)
+	var title := ""
+	var text := ""
+	match stage:
+		S.TRACKS:
+			title = "雪里的岔路"
+			_draw_tracks()
+			text = NOTES[view] if view<3 else "两条岔轨，哪一条通向工坊？"
+			if prints.size()<3: text += "\n还有 %d 处雪痕没看过。" % (3-prints.size())
+			elif order.size()<3: text += "\n按留下痕迹的先后排列。"
+			else: text = "哪条轨道上有去程的车辙？"
+			var names := []
+			for i in order: names.append(MARKS[i])
+			_label("  ·  ".join(names),Vector2(812,247),436,23,TEAL)
+		S.RAIL:
+			title = "后台调车场"
+			text = "照上方的挂位排回主轨。\n先点来源轨，再点目标轨。每次只能调走最右边的一辆。\n\n已调车 %d 次" % history.size()
+			_draw_rail()
+		S.PEEK:
+			title = SIDES[view]+"孔"
+			_draw_peek()
+			text = ["小鼠「听得见吗？」","小鼠「刚才是你在挠门吗？」","小鼠「阿嚏！……这声不算。」"][view]
+			text += "\n\n"+_record()
+		S.MODEL,S.HIDE:
+			title = "戏台模型" if stage==S.MODEL else "这回我来数"
+			_draw_model()
+			text = "点孔看视线，点小屋敲门。\n金线能通过，黑点表示挡住了。\n\n"+_record() if stage==S.MODEL else "让三个孔都看不见同一间屋。\n点孔看视线，点小屋试躲。"
+	_label(title,Vector2(814,57),280,27,TEAL)
+	var rows := text.split("\n")
+	for row in rows.size():
+		_label(rows[row],Vector2(816,111+row*34),430,22)
+	if message!="":
+		var y := 197 if stage in [S.TRACKS,S.HIDE] else 312
+		_panel(Rect2(805,y-28,452,48),TEAL)
+		_label(message,Vector2(809,y+4),444,21,PAPER)
+
+func _draw_scene() -> void:
+	var key := "first_letter"
+	match stage:
+		S.INTRO:
+			if page>=4: key = "snow_courtyard"
+		S.SORT: key = "snow_sorting"
+		S.CALL,S.FOUND: key = "snow_wings"
+		S.FINALE,S.END: key = "first_snow_end" if stage==S.END or page>=2 else "snow_theatre"
+	if key in ["first_letter","first_snow_end"]:
+		_pic(key,Rect2(153,0,974,548))
+	else: _pic(key,Rect2(-364 if stage==S.INTRO else -182,0,1644,548))
+	if stage==S.END:
+		_panel(Rect2(1061,462,186,58),TEAL)
+		_label("未完待续",Vector2(1050,505),205,28,PAPER)
+		return
+	if stage==S.INTRO and page>=4:
+		_frame("yangyang_count",Rect2(412,284,148,148),mini(5,int(elapsed*4)) if page==6 else 0)
+		if page!=6: _frame("mouse_peek",Rect2(1018,309,94,94),mini(5,int(elapsed*5)))
+	if stage==S.FOUND: _pic("mouse_scarf",Rect2(924,241,173,173))
+	if stage==S.FINALE and page<2:
+		_pic("yangyang_hide",Rect2(469,266,220,165))
+		_pic("mouse_scarf",Rect2(699,307,118,118))
+	_panel(Rect2(22,17,455,55),PAPER)
+	_label(G.TITLES[G.chapter(stage)],Vector2(22,54),455,25,TEAL)
+	_panel(Rect2(23,414,977,119),PAPER)
+	for i in 2: _label(lines[page][i],Vector2(32,459+45*i),958,23,TEAL if i==0 else INK)
+
+func _track(y: int,notched: bool) -> void:
+	_pic("wheel_track",Rect2(112,y-82,559,164))
+	if notched:
+		_panel(Rect2(422,y-23,25,48),Color("#fffdf0"),3)
+		draw_arc(Vector2(435,y),37,0,TAU,48,TEAL,3,true)
+
+func _draw_tracks() -> void:
+	_pic("snow_tracks",Rect2(17,0,762,548))
+	if view==0:
+		_pic("rabbit_print",Rect2(170,45,282,376))
+		_pic("mouse_print",Rect2(261,41,360,360))
+	elif view==3:
+		_track(146,false)
+		_track(324,true)
+		_label("上轨",Vector2(58,153),74)
+		_label("下轨",Vector2(58,331),74)
+	else:
+		if view==1: _pic("mouse_print",Rect2(194,31,396,396))
+		_track(228,view==1)
+		if view==1: _pic("red_thread",Rect2(360,192,165,82))
+		else:
+			for x in [205,369,533]: _pic("rabbit_print",Rect2(x,282,94,125))
+
+func _draw_rail() -> void:
+	_pic("snow_yard_board",Rect2(18,0,760,548))
+	_label("墙边",Vector2(56,94),91)
+	_label("岔口",Vector2(602,94),116)
+	for j in 4: _tile(G.TARGET[j],163+j*106,47)
+	for i in 3:
+		var y := 185+i*112
+		var x: int = 584-107*G.LIMITS[i]
+		for dy in [-23,23]: draw_line(Vector2(x,y+dy),Vector2(600,y+dy),INK,6)
+		for j in G.LIMITS[i]:
+			_pic("scenery_cart",Rect2(x+j*107,y-54,107,107))
+			if j<tracks[i].length(): _tile(tracks[i][j],x+j*107+10,y-43)
+			else: _panel(Rect2(x+j*107+14,y-34,78,68),Color("#503528ad"),7)
+
+func _tile(letter: String,x: int,y: int) -> void:
+	var key: String = G.SCENES["ABCD".find(letter)]
+	_panel(Rect2(x,y,86,82),PAPER,9)
+	var w := 92 if key=="bridge" else 116
+	_pic(key,Rect2(x+43-w/2,y+41-w/2,w,w))
+
+func _draw_peek() -> void:
+	_panel(Rect2(0,0,790,548),Color("#211c1b"))
+	draw_circle(Vector2(395,274),214,Color("#543831"))
+	if _seen(view):
+		_frame("mouse_peek",Rect2(249,99,289,289),1+int(elapsed*2)%2)
+		_pic("red_thread",Rect2(356,277,136,68))
+	else:
+		var blocker := G.FIXED.find(2*view+1+G.MOUSE)
+		_pic(G.SCENES[blocker],Rect2(153,27,488,488))
+	_pic("peephole",Rect2(95,-26,600,600))
+
+func _draw_model() -> void:
+	_pic("snow_stage_model",Rect2(0,0,790,548))
+	var p := G.FIXED if stage==S.MODEL else G.screens(levers)
+	for i in 3:
+		var x: int = 54+86*HOUSE_X[i]
+		_pic(G.HOUSES[i],Rect2(x-49,13,98,98))
+		_pic("peephole",Rect2(12+344*i,380,84,84))
+		if selected>=0:
+			var start := Vector2(54+344*selected,422)
+			var end := Vector2(x,166)
+			if G.visible_from(selected,i,p): draw_line(start,end,Color("#fff1a3"),6,true)
+			else: draw_line(start,start.lerp(end,0.5),INK,4,true)
+	draw_line(Vector2(55,294),Vector2(743,294),INK,5)
+	for j in 9: draw_circle(Vector2(54+j*86,294),7,PAPER)
+	for i in 3:
+		var x := 54.0+86*lerpf(previous[i],p[i],slide) if stage==S.HIDE else float(54+p[i]*86)
+		_panel(Rect2(x-36,257,72,74),TEAL,6)
+		_pic(G.SCENES[i],Rect2(x-45,249,90,90))
+		if selected>=0 and p[i] in [1+2*selected,2+2*selected,3+2*selected]:
+			draw_circle(Vector2(x,324),8,Color.BLACK)
+	if stage==S.HIDE:
+		for i in 3:
+			var y := 298+84*i
+			_label(["前两片","后两片","吊臂"][i],Vector2(945,y-11),171,21,TEAL)
+			for j in (2 if i==2 else 3):
+				draw_circle(Vector2(1001+j*30,y+9),8,TEAL if levers[i]==j else Color("#c2ad88"))
+		var arm_x := 54+86*lerpf(previous[2],p[2],slide)
+		var beam := 527
+		var jam := bump>0 and message.contains("低梁")
+		if jam: arm_x += signf(beam-arm_x)*sin(bump*PI/0.32)*24
+		_pic("brass_handle",Rect2(arm_x-16,202 if levers.z else 225,32,62 if levers.z else 39))
+		_panel(Rect2(beam-15,181,30,42),Color("#bc402e") if jam else INK,4)
+		if exposed>=0:
+			_pic("yangyang_hide",Rect2(129+172*house,152,193,144))

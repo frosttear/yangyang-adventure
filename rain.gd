@@ -1,5 +1,8 @@
 extends "res://story_book.gd"
 
+signal ending_shown
+signal next_level
+
 const R := preload("res://rain_state.gd")
 const S := R.Stage
 const Walk := preload("res://rain_walk.gd")
@@ -65,6 +68,8 @@ func _enter(at: int,data := 0) -> void:
 				["小狐狸「仔仔，明早搭花架，我也能来吗？」","仔仔「能啊。你会画花吗？」　小狐狸「会一点儿。怎么了？」"]]
 			_pages("一起回家")
 		S.END:
+			ending_shown.emit()
+			_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
 			ClearScreen.stamp(buttons,"第七关 cleared")
 			_button("回到标题",Rect2(30,454,190,62),_title,true)
 		S.TEST,S.DRY,S.JAR,S.FLOWERS:
@@ -148,7 +153,6 @@ func _draw() -> void:
 	if stage==S.END:
 		_panel(Rect2(292,452,681,68),Color("#fff1cff2"))
 		_label("仔仔「那第四朵留给你画。」",Vector2(292,495),681,26,TEAL)
-		_label("未完待续",Vector2(1060,506),199,29,PAPER)
 		return
 	_panel(Rect2(32,412,969,121),Color("#fff1cff5"))
 	_label(lines[page][0],Vector2(46,459),932,24,TEAL)

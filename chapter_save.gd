@@ -1,6 +1,8 @@
 extends RefCounted
 
-enum Checkpoint { NONE, PROLOGUE, MARKET_OPENED, LETTER_DELIVERED, APPLES_DELIVERED, MARKET_LIT, WINDMILL, SNOW, WORKSHOP, TIDE, GARDEN, RAIN }
+enum Checkpoint { NONE, PROLOGUE, MARKET_OPENED, LETTER_DELIVERED, APPLES_DELIVERED, MARKET_LIT, WINDMILL, SNOW, WORKSHOP, TIDE, GARDEN, RAIN, FIRST_SNOW }
+const FirstSnow := preload("res://first_snow_state.gd")
+const LETTER := "user://winter-letter"
 const Rain := preload("res://rain_state.gd")
 const Garden := preload("res://garden_state.gd")
 const Tide := preload("res://tide_state.gd")
@@ -15,8 +17,13 @@ static func load_checkpoint() -> Checkpoint:
 	if file == null or file.get_length() < 2 or file.get_8() != FORMAT_VERSION:
 		return Checkpoint.NONE
 	var checkpoint := file.get_8()
-	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.RAIN:
+	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.FIRST_SNOW:
 		return Checkpoint.NONE
+	if checkpoint == Checkpoint.FIRST_SNOW:
+		if file.get_length()!=4: return Checkpoint.NONE
+		var at := file.get_8()
+		if not FirstSnow.STARTS.has(at) and at!=FirstSnow.Stage.END: return Checkpoint.NONE
+		return checkpoint if file.get_8()==0 else Checkpoint.NONE
 	if checkpoint == Checkpoint.RAIN:
 		if file.get_length()!=4 or not Rain.valid(file.get_8(),file.get_8()): return Checkpoint.NONE
 		return Checkpoint.RAIN
@@ -68,7 +75,7 @@ static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO, mov
 		return false
 	file.store_8(FORMAT_VERSION)
 	file.store_8(checkpoint)
-	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP, Checkpoint.TIDE, Checkpoint.GARDEN, Checkpoint.RAIN]:
+	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP, Checkpoint.TIDE, Checkpoint.GARDEN, Checkpoint.RAIN, Checkpoint.FIRST_SNOW]:
 		file.store_8(detail.x)
 		file.store_8(detail.y)
 	if checkpoint==Checkpoint.TIDE and not moves.is_empty(): file.store_buffer(moves)
@@ -79,6 +86,11 @@ static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO, mov
 		error = DirAccess.rename_absolute(temporary_path, SAVE_PATH)
 	if error != OK:
 		push_warning("Could not write the chapter save: %s" % error_string(error))
+	elif checkpoint==Checkpoint.PROLOGUE and FileAccess.file_exists(LETTER):
+		DirAccess.remove_absolute(LETTER)
+	elif checkpoint==Checkpoint.SNOW and detail.x==Snow.END:
+		var letter := FileAccess.open(LETTER,FileAccess.WRITE)
+		if letter: letter.store_8(detail.y)
 	return error == OK
 
 
@@ -91,6 +103,7 @@ const BOOK_STARTS := {
 	Checkpoint.TIDE: Tide.STARTS,
 	Checkpoint.GARDEN: Garden.STARTS,
 	Checkpoint.RAIN: Rain.STARTS,
+	Checkpoint.FIRST_SNOW: FirstSnow.STARTS,
 }
 
 # Old saves may point inside a puzzle. Stage ids are not in story order.
@@ -107,6 +120,7 @@ static func book_chapter(level: Checkpoint, stage: int) -> int:
 		Checkpoint.TIDE: return Tide.chapter(stage)
 		Checkpoint.GARDEN: return Garden.chapter(stage)
 		Checkpoint.RAIN: return Rain.chapter(stage)
+		Checkpoint.FIRST_SNOW: return FirstSnow.chapter(stage)
 	return -1
 
 
@@ -124,6 +138,7 @@ static func replay_chapters() -> Array[Dictionary]:
 	titles.append_array(Tide.TITLES)
 	titles.append_array(Garden.TITLES)
 	titles.append_array(Rain.TITLES)
+	titles.append_array(FirstSnow.TITLES)
 	var latest := mini(checkpoint, Checkpoint.APPLES_DELIVERED)
 	var starts := []
 	for level in BOOK_STARTS:
@@ -136,6 +151,7 @@ static func replay_chapters() -> Array[Dictionary]:
 		if i >= 17: level = Checkpoint.TIDE
 		if i >= 21: level = Checkpoint.GARDEN
 		if i >= 25: level = Checkpoint.RAIN
+		if i >= 29: level = Checkpoint.FIRST_SNOW
 		var detail := Vector2i(starts[i - 5], 0) if i >= 5 else Vector2i.ZERO
 		if level==Checkpoint.RAIN: detail.y = Rain.initial(detail.x)
 		if level==Checkpoint.GARDEN: detail.y = Garden.initial(detail.x)

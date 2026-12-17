@@ -46,6 +46,7 @@ var touch_controls := TouchControls.new()
 var journal := TaskJournal.new()
 var chapter := MarketChapter.new()
 var music := AudioStreamPlayer.new()
+var first_snow_art := preload("res://windmill_art.gd").new("first_snow", ChapterSave.FirstSnow.ART)
 var rain_art := preload("res://windmill_art.gd").new("rain", preload("res://rain_state.gd").ART)
 var garden_art := preload("res://windmill_art.gd").new("garden", preload("res://garden_state.gd").ART)
 var tide_art := preload("res://windmill_art.gd").new("tide", preload("res://tide_state.gd").ART)
@@ -131,6 +132,8 @@ func _ready() -> void:
 	add_child(dialogue_timer)
 	if checkpoint == ChapterSave.Checkpoint.WINDMILL:
 		_start_windmill(replay_detail if replaying else ChapterSave.load_windmill())
+	elif checkpoint == ChapterSave.Checkpoint.FIRST_SNOW:
+		_start_first_snow(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 	elif checkpoint == ChapterSave.Checkpoint.RAIN:
 		_start_rain(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 	elif checkpoint == ChapterSave.Checkpoint.GARDEN:
@@ -596,7 +599,13 @@ func _start_garden(detail := Vector2i.ZERO) -> void:
 
 func _start_rain(detail := Vector2i.ZERO) -> void:
 	var story := preload("res://rain.gd").new()
+	story.ending_shown.connect(first_snow_art.start.bind(self))
+	story.next_level.connect(_start_first_snow)
 	_start_book(story, detail, rain_art, ChapterSave.Checkpoint.RAIN, story.S.END)
+
+func _start_first_snow(detail := Vector2i.ZERO) -> void:
+	var story := preload("res://first_snow.gd").new()
+	_start_book(story, detail, first_snow_art, ChapterSave.Checkpoint.FIRST_SNOW, story.S.END)
 
 
 func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: ChapterSave.Checkpoint, ending: int) -> void:
@@ -616,6 +625,8 @@ func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: Chapt
 		if replaying or milestone<=saved_book_chapter: return
 		var margin := 112 if data.x==ending else 8
 		if level==ChapterSave.Checkpoint.RAIN and not story.walk: margin = 115
+		if level==ChapterSave.Checkpoint.FIRST_SNOW and not story.walk:
+			margin = 321 if data.x==ChapterSave.FirstSnow.Stage.HIDE else 115
 		if get_window().content_scale_size.y > TouchControls.SCENE_HEIGHT:
 			margin += TouchControls.STRIP_HEIGHT
 		_place_save_notice(margin)

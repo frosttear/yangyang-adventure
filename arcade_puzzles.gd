@@ -9,6 +9,7 @@ const ICE_DEPTH := [3,6,10]
 
 static func unlocked() -> int:
 	var cp := Save.load_checkpoint()
+	if cp > Save.Checkpoint.RAIN: return 7
 	if cp == Save.Checkpoint.RAIN:
 		return 7 if Save.Rain.chapter(Save.load_detail(cp).x)>=2 else 6
 	if cp == Save.Checkpoint.GARDEN: return 6
