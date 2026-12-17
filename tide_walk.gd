@@ -210,9 +210,9 @@ func _reef_rock(i: int) -> void:
 	var top: int = [136,122,108][i]
 	var bottom: int = [221,224,215][i]
 	var face := Rect2(p.x-width/2,p.y-14,width,water_y-p.y+14)
-	draw_set_transform(Vector2(p.x,water_y-4),0,Vector2(1,0.16))
+	draw_set_transform(world.position+Vector2(p.x,water_y-4),0,Vector2(1,0.16))
 	draw_circle(Vector2.ZERO,width*0.46,Color("#173c4444"))
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform(world.position)
 	var source := Rect2(i*320,top,320,bottom-top)
 	var fade := 14
 	var ratio := source.size.y/face.size.y
@@ -234,10 +234,10 @@ const MOORINGS := [Vector2(795,298),Vector2(885,263),Vector2(966,239),Vector2(10
 func _buoy(i: int) -> void:
 	var p: Vector2 = MOORINGS[i]+Vector2(0,sin(elapsed*1.7+i)*1.6)
 	var w := 45.0-i*5.5
-	draw_set_transform(p,0,Vector2(1,0.19))
+	draw_set_transform(world.position+p,0,Vector2(1,0.19))
 	draw_circle(Vector2.ZERO,w*0.59,Color("#1e46498a"))
 	draw_arc(Vector2.ZERO,w*0.74,0.1,3.1,24,Color("#c9f7e4b0"),2,true)
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform(world.position)
 	for j in 4:
 		var y := p.y+(j+1)*w*0.1
 		var d := w*(0.32-0.05*j+sin(elapsed*3+j)*0.06)
@@ -256,9 +256,9 @@ func _paint_bank() -> void:
 			for i in 3:
 				var a := _gap_start(i)
 				var b: Vector2 = REEF_STEPS[i]-Vector2.RIGHT*ROCK_HALF
-				draw_set_transform((a+b)*0.5,a.angle_to_point(b))
+				draw_set_transform(world.position+(a+b)*0.5,a.angle_to_point(b))
 				draw_texture_rect_region(textures.stones,Rect2(-66,-9,132,58),Rect2(0,136,320,85))
-				draw_set_transform(Vector2.ZERO)
+				draw_set_transform(world.position)
 		for i in 3: _reef_rock(i)
 		if stage==S.FIND:
 			for i in 4:

@@ -22,11 +22,10 @@ func _item(key: String,at: Vector2,w: float,angle := 0.0) -> void:
 
 func _animal(key: String,x: float,y: float,still := false) -> void:
 	var frame := 0 if still else int(elapsed*(6 if key.ends_with("hold") else 10))%6
-	var top := 37
+	var top := 10 if key.ends_with("run") else 37
 	var foot := 237
 	if key=="zaizai_run": foot = 222
 	if key=="maple_run":
-		top = 53
 		foot = 201
 	if key=="maple_tap":
 		foot = 243
@@ -51,6 +50,11 @@ func _boat(pos: Vector2) -> void:
 		draw_arc(pos+Vector2(0,17),32,0.18,2.98,24,Color("#f4ffecad"),2,true)
 	_item("bark_boat",pos,83,0.04*sin(3*elapsed) if stage!=S.GATE else 0.0)
 
+func _footbridges() -> void:
+	for span: Vector2 in FOOTBRIDGES.get(room,[]):
+		var deck := Rect2(span.x,PATH_Y-13,span.y-span.x,52)
+		draw_texture_rect_region(textures.service_lift,deck,CROP.service_lift)
+
 func _garden() -> void:
 	var wet := stage>=S.LAUNCH
 	if wet:
@@ -65,21 +69,22 @@ func _garden() -> void:
 				draw_circle(Vector2(104+4*sin(i*2),393+fmod(elapsed*154+i*22,82)),3,Color("#d4fffaaf"))
 		if stage==S.CHASE:
 			var x := minf(1710,700+travel*194)
-			_animal("zaizai_run",x-58,416)
-			_animal("maple_run",minf(1720,955+travel*202),365-absf(sin(travel*3))*45)
+			_animal("zaizai_run",x-58,PATH_Y)
+			_animal("maple_run",minf(1720,955+travel*202),PATH_Y)
 			_boat(Vector2(x,457))
 		else:
 			var dx := nudge*17
-			_animal("zaizai_hold" if nudge==0 else "zaizai_run",648+dx,437)
-			if stage==S.LAUNCH: _item("maple_idle",Vector2(978,367),110)
+			_animal("zaizai_hold" if nudge==0 else "zaizai_run",648+dx,PATH_Y)
+			if stage==S.LAUNCH: _item("maple_idle",Vector2(978,PATH_Y-42),110)
 			_boat(Vector2(700+dx,458))
 	elif room=="garden_dock":
+		_footbridges()
 		var x := minf(1020,92+travel*186)
-		_animal("zaizai_run" if travel<5 else "zaizai_hold",x-45,416)
+		_animal("zaizai_run" if travel<5 else "zaizai_hold",x-45,PATH_Y)
 		if travel<5:
-			_animal("maple_run",x+90,364)
+			_animal("maple_run",x+90,PATH_Y)
 			if x>690: draw_rect(Rect2(x-100,283,110,94),Color("#b1ebdf16"))
-		else: _item("maple_idle",Vector2(1230,366),106)
+		else: _item("maple_idle",Vector2(1230,PATH_Y-41),106)
 		_boat(Vector2(x,450))
 	else: _fork(wet)
 
@@ -88,7 +93,8 @@ func _fork(wet: bool) -> void:
 		for bank in [[416,529,588,530],[1072,1012,1063,1194]]:
 			draw_colored_polygon(PackedVector2Array([Vector2(bank[0],469),Vector2(bank[1],377),
 				Vector2(bank[2],377),Vector2(bank[3],469)]),Color("#439caa76"))
-	else:
+	_footbridges()
+	if not wet:
 		_item("sluice",Vector2(563,306),68)
 		_animal("maple_tap",413,414)
 		_item("knock_pipe",Vector2(459,366),16)
@@ -105,11 +111,11 @@ func _fork(wet: bool) -> void:
 	if not inner or x<600 or x>965: _boat(boat)
 	if inner and x>960 and x<1120:
 		draw_texture_rect_region(textures.bridge_front,Rect2(701,139,491,232),Rect2(669,130,449,211))
-	_animal("zaizai_run" if departed else "zaizai_hold",x-78,417)
-	if departed: _animal("maple_run",x+110,305-absf(sin(travel*3))*45)
-	else: _item("maple_idle",Vector2(740,296),98)
 	for bx in [578,800,1022]:
-		_item("float_box",Vector2(bx,373),134)
+		draw_texture_rect_region(textures.float_box,Rect2(bx-67,339,134,PATH_Y-339),CROP.float_box)
+	_animal("zaizai_run" if departed else "zaizai_hold",x-78,PATH_Y)
+	if departed: _animal("maple_run",x+110,PATH_Y)
+	else: _item("maple_idle",Vector2(740,301),98)
 
 func _cistern() -> void:
 	_item("exit_grate",Vector2(509+cover*166,90),186)

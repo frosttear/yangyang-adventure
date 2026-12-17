@@ -35,6 +35,12 @@ var departed := false
 var inner := false
 var anchor := Vector2.ZERO
 
+const PATH_Y := 418
+const FOOTBRIDGES := {
+	"garden_fork":[Vector2(372,607),Vector2(986,1260)],
+	"garden_dock":[Vector2(815,1152)]
+}
+
 func _build() -> void:
 	map_label = ""
 	add_child(stream)
@@ -42,12 +48,12 @@ func _build() -> void:
 	match stage:
 		S.GATE,S.LAUNCH,S.CHASE:
 			room = "garden_gate"
-			cat.position = Vector2(735 if stage==S.CHASE else 222,418)
+			cat.position = Vector2(735 if stage==S.CHASE else 222,PATH_Y)
 			if stage==S.LAUNCH: _say("仔仔「这回我数到三，咱们一起追。」\n羊羊「上次你刚数到二就跑了，我和枫叶还没到岸边呢。」")
 			if stage==S.GATE: _say("仔仔「你听，桥那边又响了两下。」\n羊羊「我去瞧瞧。你先替我看好小船！」")
 		S.LEAF,S.COVER,S.OPEN,S.FORK:
 			room = "garden_fork"
-			cat.position = Vector2(946 if stage in [S.COVER,S.OPEN] else 130,418)
+			cat.position = Vector2(946 if stage in [S.COVER,S.OPEN] else 130,PATH_Y)
 			if stage==S.OPEN: cover = 1
 			if stage==S.FORK:
 				inner = flags&1
@@ -57,12 +63,12 @@ func _build() -> void:
 			elif stage==S.LEAF and flags: _talk_maple()
 		S.DOCK:
 			room = "garden_dock"
-			cat.position = Vector2(115,418)
+			cat.position = Vector2(115,PATH_Y)
 			travel = flags/10.0
 		S.BOXES,S.HOME: _pool()
 		_: _machine()
 	if room in ["garden_gate","garden_fork","garden_dock"]:
-		_solid(0,418,WIDTH,130)
+		_solid(0,PATH_Y,WIDTH,130)
 	if stage>=S.ECHO: _flow()
 	_refresh()
 

@@ -247,7 +247,7 @@ func _draw() -> void:
 		_word("撑开雨篷，替小鼠的窗挡雨" if trial else ("回流时开闸，每轮结束关闸" if hook==2 else "让树根保持干燥，别让床下进水"),854,141,398,24)
 		_word("用三瓢水按顺序拉紧三根篷绳" if trial else "每轮左右缸各一瓢，花圃两瓢",854,175,398,23,LIGHT)
 	draw_line(Vector2(870,189),Vector2(1236,189),Color("#466362"),2)
-	draw_multiline_string(FONT,Vector2(874,221),message,HORIZONTAL_ALIGNMENT_LEFT,360,23,-1,CREAM)
+	draw_multiline_string(FONT,Vector2(874,221),message,HORIZONTAL_ALIGNMENT_LEFT,360,21,-1,CREAM,TextServer.BREAK_MANDATORY|TextServer.BREAK_GRAPHEME_BOUND)
 	var paths := R.route(setting,count)
 	var gate := R.sluice(paths)
 	var current := R.facing(setting,count)
