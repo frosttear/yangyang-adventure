@@ -26,7 +26,7 @@
 
 ### 近期改动与维护记录
 
-- 第八关捉迷藏在后台只保留左侧红幕入口。前厅桌上的模型分开显示实际观察和模拟视线。羊羊试躲时选屋后同时显示三个孔的遮挡状态，挪动布景可实时检查。回归覆盖后台无效热点和试躲计数。
+- 第八关四章均已扩充，12 组本地回归通过，Web 导出成功。找小鼠时后台只保留左侧红幕入口。前厅桌上的模型分开显示实际观察和模拟视线。羊羊试躲时选屋后同时显示三个孔的遮挡状态，挪动布景可实时检查。回归覆盖后台无效热点和试躲计数。
 
 - 主菜单「场景回顾」由 `game/ui/scene_gallery.gd` 管理，只加载已解锁的结局图。第六关另载码头合影，其他关各载一张。八关均复用剧情镜头。收藏进度由 `game/core/memories.gd` 单独写入 `user://endings.unlock`，按线性主线记录最高通关关数。旧档按所在关和结局阶段补齐，第一关仅点灯还不能确认已看结局，需吃点心查看结局图或进入第二关。新周目保留收藏。用独立目录运行 `references/gallery.gd` 检查旧档、重看和主存档隔离。
 
@@ -155,11 +155,11 @@ Web 加载页随机轮播八关场景，每轮每关一次，跨轮避免连续�
 
 ## 第八部分《初雪，轮到我躲了》
 
-[第二十九至三十二章](docs/levels/FIRST_SNOW.md)已接入第七关结局、章节重玩和日志。雪院辨痕、后台调车、窥孔找小鼠、挪景片藏羊羊。Assets_lv8 的 27 张[配套素材](docs/levels/FIRST_SNOW_ART.md)在 `assets/first_snow/`，随第七关结局预加载。第三关通关时另存愿望编号到 `user://winter-letter`，旧档缺失时展示爪印。重玩不改信，新周目清空。
+[第二十九至三十二章](docs/levels/FIRST_SNOW.md)已接入第七关结局、章节重玩和日志。雪院辨痕后比对车辙，调车前修复道岔，找小鼠时辨别镜像，藏羊羊时还要绕过响铃弹板。最后从相机、爪印、信封和猫毛找到躲起来的伙伴。Assets_lv8 的 27 张[配套素材](docs/levels/FIRST_SNOW_ART.md)在 `assets/first_snow/`，随第七关结局预加载。第三关通关时另存愿望编号到 `user://winter-letter`，旧档缺失时展示爪印。重玩不改信，新周目清空。
 
-- `game/levels/first_snow/first_snow.gd` 管理剧情、日志与谜题界面，`game/levels/first_snow/first_snow_walk.gd` 管理四个横版场景。`game/levels/first_snow/first_snow_state.gd` 集中定义素材清单、调车搜索、视线与手柄联动。
+- `game/levels/first_snow/first_snow.gd` 管理剧情、日志与谜题界面，`game/levels/first_snow/first_snow_walk.gd` 管理四个横版场景。`game/levels/first_snow/first_snow_state.gd` 集中定义素材清单、调车搜索、视线与手柄联动。同目录的 first_snow_boards.gd 负责四个新增谜题。
 - `game/core/chapter_save.gd` 中第八关编号为 12。四章入口依次为 `INTRO`、`SORT`、`WINGS`、`HIDE`，另存结局 `END`。保留枚举顺序。确认新周目后，归还围巾并成功写入序章存档时清除旧信。
-- `references/first_snow/story.gd` 覆盖跨关、四章恢复与重玩、旧信、调车撤销与 11 步通关、九条视线和全部手柄组合。
+- `references/first_snow/story.gd` 覆盖跨关、四章恢复与重玩、旧信、调车撤销与 11 步通关、九条视线和全部手柄组合，也覆盖选错车辙、试车、收镜、踩铃撤步和聚会前的寻人流程。
 
 ## 接下来
 

@@ -13,6 +13,15 @@ const MARKS := ["兔脚印","小爪印","车辙"]
 const NOTES := ["小爪印踩塌了长脚印的边。","车辙压断了爪印，缺口里勾着红线。","轮纹完整，兔脚印一路朝驿站去。"]
 const HANDLE_TOP := 225
 const HANDLE_STEP := 80
+const Boards := preload("res://game/levels/first_snow/first_snow_boards.gd")
+const TRACES := [
+	"仔仔的爪印！每隔几步就掉一粒饼干屑。",
+	"水獭的相机还在滴答响，镜头正对着戏台。",
+	"兔子的邮戳还没干。信封上写着「等羊羊来拆」。",
+	"这撮软毛是枫叶的。箱子后头还有一串脚印，往前厅去了。"]
+var boards := Boards.new(self)
+var reflection := true
+var clues := []
 var walk: Walk
 var stage := S.INTRO
 var loaded_end := false
@@ -56,6 +65,8 @@ func _enter(at: int,x := -1.0) -> void:
 		walk = null
 	if x>=0: return_x = x
 	var from_peek := stage==S.PEEK
+	if at==S.MODEL and reflection and 0 in holes and 2 in holes:
+		at = S.MIRROR
 	stage = at
 	elapsed = 0
 	page = 0
@@ -77,7 +88,8 @@ func _enter(at: int,x := -1.0) -> void:
 				["羊羊「十八，十九……」雪地里沙沙响，接着是车轮咯噔一声。","一声小小的喷嚏。羊羊「二十！我来啦！」"]]
 		S.SORT:
 			lines = [["羊羊「兔子，刚才那辆车上是不是有个会打喷嚏的包袱？」","兔子「难怪我说要把它搬下来，它一个劲儿往里缩！」"],
-				["兔子「哎呀，车全挤在主轨上了。你能帮我调个头吗？」","羊羊「墙上有四个浅印子。以前就照这样挂的吧？」"],
+				["兔子「昨晚换了枕木，转盘还没对齐。你看，车都开不进岔道了。」","羊羊「我试试。等三条轨道都通了，这几辆车要往哪儿开？」"],
+				["兔子「先开进两边的岔道，再按挂布景的顺序退回来。」","羊羊「墙上有四个浅印子。以前就照这样挂的吧？」"],
 				["兔子「嗯。靠墙那头挂月亮，岔口这头留给屋顶。」","幕布后传来细细的笑声。"]]
 		S.CALL:
 			lines = [["四幅布景顺着吊绳升了起来。","小鼠「羊羊，你数到几啦？」"],
@@ -85,19 +97,33 @@ func _enter(at: int,x := -1.0) -> void:
 				["羊羊「我换个孔看的时候，你可不许换屋！」","小鼠「我不动。哎呀，围巾穗子还在门外呢……」"]]
 		S.FOUND:
 			lines = [["羊羊「叩，叩，叩。在家吗？」","小鼠「不在！……哎，我怎么答应了。」"],
-				["羊羊「围巾上怎么少了根红线？」","小鼠「下车时挂住了。我都坐到台后了，围巾还在站台上！」"],
-				["羊羊「换我躲。你帮我看看尾巴露出来没有？」","小鼠「我会把三个孔都看一遍。你可以挪布景挡住我哦！」"]]
+				["羊羊「围巾上怎么少了根红线？」","小鼠「上车时挂住了。我都坐到台后了，围巾还在站台上！」"],
+				["羊羊「换我躲。你帮我看看尾巴露出来没有？」","小鼠「才不帮你呢！三个孔我可都要看。」"],
+				["羊羊「那我先挪挪布景……咦，地板底下怎么叮叮响？」","小鼠「弹板下面挂着铃铛。你走到哪儿，我听得一清二楚！」"]]
 		S.FINALE:
 			lines = [["小鼠把三个孔看了两遍，背过身去。","小鼠「奇怪，明明没人，怎么听见有人肚子叫？」"],
-				["羊羊「……你又没说还得捂肚子。」","小鼠「快出来吧！仔仔把点心都端来了。」"],
-				["羊羊陪兔子送完最后一程，把工坊的节日卡递给小鼠。","小鼠「这次门我没关。你瞧，拿木头顶着呢。」"],
+				["羊羊「……你又没说还得捂肚子。」","小鼠「仔仔把点心端到前厅了，咱们去讨一块吧！」"]]
+		S.EMPTY:
+			lines = [["羊羊「仔仔？我好像闻到黄油饼干了……」","前厅里静悄悄的。羊羊一回头，连小鼠都不见了。"],
+				["红幕后头传来一声喷嚏。紧接着，好几个人一块儿嘘了一声。","羊羊「好呀。这回你们全都躲起来啦？」"]]
+		S.PARTY:
+			lines = [["羊羊「找到了！仔仔，你一路走一路掉饼干屑！」","仔仔「啊？我就尝了一小口……你们怎么都笑了？」"],
+				["枫叶「这块给你留的。快看上面！」","饼干上印着一只小爪子，跟去年信封上的一模一样。"],
+				["兔子「信是去年收的。饼干可都是今天才烤的哦。」","小鼠「我都陪你玩了两轮了，总算等到它出炉啦！」"],
+				["兔子「还差最后一家。羊羊，陪我送到小鼠手上吧？」" if wish==1 else "兔子「这封信，就请羊羊替我送给小鼠吧。」","羊羊拆开信封，把画着工坊小门的节日卡递给小鼠。"],
+				["羊羊「这回不用在门外吹冷风啦。」","小鼠「这次门我没关。你瞧，拿木头顶着呢。」"],
 				["水獭按下快门，赶在最后一声滴答前挤进了大家中间。",
 				["羊羊「明年还站这儿，给我留个位子！」","羊羊「兔子，下次送信还叫我啊。」","羊羊「就知道回家有点心吃！」","羊羊把爪子按到旧印子上，大了整整一圈。"][wish]]]
-		S.YARD,S.DEPOT,S.WINGS,S.HALL:
+		S.YARD,S.DEPOT,S.WINGS,S.HALL,S.SEARCH,S.BACKSTAGE:
 			walk = Walk.new()
 			add_child(walk)
 			walk.start_x = return_x
-			walk.setup(stage,art.textures,prints.size() if stage==S.YARD else holes.size())
+			var progress := prints.size() if stage==S.YARD else holes.size()
+			if stage==S.DEPOT: progress = int(boards.repaired)
+			if stage in [S.SEARCH,S.BACKSTAGE]:
+				for id in clues: walk.found |= 1<<id
+				progress = clues.size()
+			walk.setup(stage,art.textures,progress)
 			walk.reached.connect(_visit)
 			walk.journal_requested.connect(journal.toggle)
 			walk.controls.activated.connect(journal.set_strip_visible.bind(true))
@@ -114,10 +140,10 @@ func _visit(i: int) -> void:
 			if view<3 and not prints.has(view): prints.append(view)
 			_enter(S.TRACKS)
 		S.DEPOT:
-			if i==0: _enter(S.RAIL)
+			if i==0: _enter(S.RAIL if boards.repaired else S.POINTS)
 			else: walk._say("红幕被景车压住了。")
 		S.WINGS:
-			_enter(S.HALL,200)
+			_enter(S.HALL,1460)
 		S.HALL:
 			if i==0:
 				_enter(S.WINGS,200)
@@ -128,6 +154,22 @@ func _visit(i: int) -> void:
 				if not holes.has(view): holes.append(view)
 				_enter(S.PEEK)
 
+		S.SEARCH,S.BACKSTAGE:
+			if i==0:
+				if stage==S.SEARCH: _enter(S.BACKSTAGE,190)
+				else: _enter(S.SEARCH,1460)
+			elif i==3:
+				if clues.size()==4: _enter(S.PARTY)
+				else: walk._say("幕里有人小声说：「等等，还有东西没拿齐！」")
+			else:
+				var id := i-1 if stage==S.SEARCH else i+1
+				if id not in clues:
+					clues.append(id)
+					walk.found |= 1<<id
+					walk.update_search(clues.size())
+					_play(CLICK)
+				walk._say(TRACES[id])
+
 func _refresh() -> void:
 	for child in buttons.get_children():
 		child.hide()
@@ -135,6 +177,9 @@ func _refresh() -> void:
 	_layout_journal(stage!=S.END,walk)
 	queue_redraw()
 	if walk: return
+	if stage in Boards.BOARDS:
+		boards.controls()
+		return
 	if lines:
 		_button("继续",Rect2(1020,439,230,82),_turn,true)
 		return
@@ -159,7 +204,7 @@ func _refresh() -> void:
 			_button("重来",Rect2(1035,357,208,63),_restart)
 			_back("回调车场",S.DEPOT)
 		S.PEEK:
-			_button("查看模型",Rect2(820,350,423,68),_enter.bind(S.MODEL),true)
+			_button("对照两处红穗" if reflection and 0 in holes and 2 in holes else "查看模型",Rect2(820,350,423,68),_enter.bind(S.MODEL),true)
 			_back("回前厅",S.HALL)
 		S.MODEL,S.HIDE:
 			for i in 3:
@@ -196,7 +241,9 @@ func _turn() -> void:
 		S.SORT: _enter(S.DEPOT,185)
 		S.CALL: _enter(S.WINGS,1360)
 		S.FOUND: _enter(S.HIDE)
-		S.FINALE: _enter(S.END)
+		S.FINALE: _enter(S.EMPTY)
+		S.EMPTY: _enter(S.SEARCH,420)
+		S.PARTY: _enter(S.END)
 
 func _inspect(i: int) -> void:
 	view = i
@@ -220,7 +267,7 @@ func _mark(i: int) -> void:
 	_refresh()
 
 func _route(notched: bool) -> void:
-	if notched: _enter(S.SORT)
+	if notched: _enter(S.FORKS)
 	else:
 		message = "轮纹是完整的。这辆车回了驿站。"
 		_play(LATCH)
@@ -264,7 +311,8 @@ func _line(i: int) -> void:
 func _choose(i: int) -> void:
 	house = i
 	if stage==S.MODEL:
-		if holes.size()<2: message = "再去前厅换个角度看看吧。"
+		if reflection: message = "先看左右两孔，比一比月牙。"
+		elif holes.size()<3: message = "再去前厅换个角度看看吧。"
 		elif i==G.MOUSE:
 			house = -1
 			_enter(S.FOUND)
@@ -274,7 +322,7 @@ func _choose(i: int) -> void:
 		selected = -1
 		message = ""
 		if _covered()==3:
-			_enter(S.FINALE)
+			_enter(S.QUIET)
 			return
 	_refresh()
 
@@ -306,7 +354,7 @@ func _shift(i: int,d: int) -> void:
 	_refresh()
 
 func _seen(i: int) -> bool:
-	return G.visible_from(i,G.MOUSE,G.FIXED)
+	return (i==0 and reflection) or G.visible_from(i,G.MOUSE,G.FIXED)
 
 func _record() -> String:
 	var result := ""
@@ -320,22 +368,42 @@ func _fill_journal() -> void:
 	var goal := "去年寄出的信，今天送到了。小鼠想再玩一次捉迷藏。这回它会躲在哪儿？"
 	var clue := "在雪院找三处交叉的痕迹。|后留下的痕迹会压住先前的。|仔细看红线旁那道车辙的缺口。"
 	for i in prints: goal += NOTES[i]
-	if stage in [S.SORT,S.DEPOT,S.RAIL,S.CALL]:
+	if stage in [S.SORT,S.DEPOT,S.RAIL,S.CALL,S.POINTS]:
 		goal = "布景压住了红幕。照墙上的轮廓，把四辆车排回主轨。"
 		clue = "最靠岔口的车最后回主轨。|月亮要先回到空的主轨，得给它留一条出路。"
 		var move := G.next_move(tracks)
 		if move.x>=0: clue += "|这一步可以从%s调一辆到%s。" % [TRACK_NAMES[move.x],TRACK_NAMES[move.y]]
-	elif stage in [S.WINGS,S.HALL,S.PEEK,S.MODEL,S.FOUND]:
-		goal = "小鼠不会换屋，红围巾露在门外。穿过左边红幕，从前厅看至少两个孔，再到右边桌上的模型敲门。"+_record()
+	elif stage in [S.WINGS,S.HALL,S.PEEK,S.MODEL,S.FOUND,S.MIRROR]:
+		goal = "小鼠不会换屋，红围巾露在门外。穿过左边红幕，从前厅看三个孔，再到右边桌上的模型敲门。"+_record()
 		clue = "在模型上点一个孔，沿线看哪些门被挡住。|没看见红穗，也能排除一间屋。|把每个孔的记录合起来。还剩两间屋时，去看最后一个孔。"
 	elif stage>=S.HIDE:
 		goal = "这次换小鼠数数。挪动布景，让同一间屋从三个孔都看不到。"
 		clue = "先点一间屋。金线还能通到门口，碰到布景的线就断了。|试试松果屋。三条线穿过中轨的位置刚好隔一格。|先把后两片右移，再让前两片靠拢。过低梁前收短吊臂。"
+	if stage==S.FORKS:
+		goal = "岔轨旁还有几道旧车辙。小鼠坐车走了，围巾却让车轮勾住了。"
+		clue = "找一找红线具体挂在哪里。|上了车，雪地里就不会再有小爪印。"
+	elif stage==S.POINTS or (stage==S.DEPOT and not boards.repaired):
+		goal = "转盘错了位。让接车台通往三条轨道，每块转盘都要接上。"
+		clue = "先看四角，轨道不能伸到墙外。|左上角只能朝右和朝下。右边三块都要朝外。"
+	elif stage==S.MIRROR:
+		goal = "同一条围巾竟然在两个孔里出现了。哪边是倒影？"
+		clue = "镜子会把左右颠倒。|前厅的月牙开口朝右。"
+	elif stage==S.QUIET:
+		goal = "布景挡住了小鼠的视线，可地板下还挂着铃铛。悄悄跳到松果屋。"
+		clue = "有时候得绕远路。|"+G.quiet_hint(boards.path.back())
+	elif stage in [S.EMPTY,S.SEARCH,S.BACKSTAGE,S.PARTY]:
+		goal = "前厅和后台突然安静下来，连小鼠都藏好了。"
+		for id in clues: goal += TRACES[id]
+		clue = "右边的红幕通往后台。|两个房间各有两处痕迹。"
+		if clues.size()==4:
+			goal = "四个伙伴都来过了。去前厅的戏台揭晓吧！"
+			clue = "相机对着前厅正中的戏台。"
 	_record_tasks([
-		[[S.INTRO,S.YARD,S.TRACKS],"初雪里的约定","兔脚印上有小爪印，车轮又盖住了小爪印。那根红线带我们找到了开进工坊的景车。"],
-		[[S.SORT,S.DEPOT,S.RAIL,S.CALL],"压住红幕的车","布景升起来了。小鼠还惦记我有没有数到二十，我倒是连调了几次车都记住了。"],
-		[[S.WINGS,S.HALL,S.PEEK,S.MODEL,S.FOUND],"露馅的红围巾","右孔里闪过一小截红穗。我敲了敲纽扣屋，小鼠在里面大声说自己不在。"],
-		[[S.HIDE,S.FINALE],"藏好尾巴","尾巴没露出来，肚子却叫了。幸好仔仔带来了点心。"]
+		[[S.INTRO,S.YARD,S.TRACKS,S.FORKS],"初雪里的约定","兔脚印上有小爪印，车轮又盖住了小爪印。那根红线带我们找到了开进工坊的景车。"],
+		[[S.SORT,S.DEPOT,S.RAIL,S.CALL,S.POINTS],"压住红幕的车","布景升起来了。小鼠还惦记我有没有数到二十，我倒是连调了几次车都记住了。"],
+		[[S.WINGS,S.HALL,S.PEEK,S.MODEL,S.FOUND,S.MIRROR],"露馅的红围巾","右孔里闪过一小截红穗。我敲了敲纽扣屋，小鼠在里面大声说自己不在。"],
+		[[S.HIDE,S.QUIET,S.FINALE],"藏好尾巴","尾巴没露出来，肚子却叫了。小鼠说，仔仔带了点心来。"],
+		[[S.EMPTY,S.SEARCH,S.BACKSTAGE,S.PARTY],"这次谁来找","原来大家一直在等那盘爪印饼干出炉。"]
 	],stage,goal,clue)
 
 func _process(delta: float) -> void:
@@ -344,7 +412,7 @@ func _process(delta: float) -> void:
 		slide = minf(slide+delta*5,1)
 		bump = maxf(bump-delta,0)
 		queue_redraw()
-	if (stage==S.INTRO and page>=4) or stage==S.PEEK: queue_redraw()
+	if (stage==S.INTRO and page>=4) or stage in [S.PEEK,S.MIRROR]: queue_redraw()
 
 func _pic(key: String,r: Rect2) -> void:
 	draw_texture_rect(art.textures[key],r,false)
@@ -357,6 +425,9 @@ func _draw() -> void:
 		_label(loading,Vector2(0,270),1280,30,PAPER)
 		return
 	if walk or not art: return
+	if stage in Boards.BOARDS:
+		boards.draw()
+		return
 	if stage==S.END: return
 	if lines:
 		_draw_scene()
@@ -417,8 +488,11 @@ func _draw_scene() -> void:
 			if page>=4: key = "snow_courtyard"
 		S.SORT: key = "snow_sorting"
 		S.CALL,S.FOUND: key = "snow_wings"
-		S.FINALE: key = "snow_theatre"
-	if key=="first_letter":
+		S.FINALE,S.EMPTY: key = "snow_theatre"
+		S.PARTY: key = "first_snow_end"
+	if key=="first_snow_end":
+		_pic(key,Rect2(0,-94,1280,720))
+	elif key=="first_letter":
 		_pic(key,Rect2(153,0,974,548))
 	else: _pic(key,Rect2(-364 if stage==S.INTRO else -182,0,1644,548))
 	if stage==S.INTRO and page>=4:
@@ -476,12 +550,18 @@ func _tile(letter: String,x: int,y: int) -> void:
 	var w := 92 if key=="bridge" else 116
 	_pic(key,Rect2(x+43-w/2,y+41-w/2,w,w))
 
+func _red_view(r: Rect2,flipped: bool) -> void:
+	draw_set_transform(r.get_center(),0,Vector2(-1 if flipped else 1,1)*r.size.x/300)
+	_pic("moon",Rect2(-66,-140,132,132))
+	_frame("mouse_peek",Rect2(-112,-85,224,224),1+int(elapsed*2)%2)
+	_pic("red_thread",Rect2(-28,37,109,56))
+	draw_set_transform(Vector2.ZERO)
+
 func _draw_peek() -> void:
 	_panel(Rect2(0,0,790,548),Color("#211c1b"))
 	draw_circle(Vector2(395,274),214,Color("#543831"))
 	if _seen(view):
-		_frame("mouse_peek",Rect2(249,99,289,289),1+int(elapsed*2)%2)
-		_pic("red_thread",Rect2(356,277,136,68))
+		_red_view(Rect2(196,75,398,398),view==0)
 	else:
 		var blocker := G.FIXED.find(2*view+1+G.MOUSE)
 		_pic(G.SCENES[blocker],Rect2(153,27,488,488))
@@ -499,9 +579,10 @@ func _observations() -> void:
 	var clue := "还没从这个孔看过，回前厅看看吧。"
 	if selected in holes:
 		clue = "看到红穗，小鼠就在能看见的屋里。" if _seen(selected) else "没看到红穗，能看见的屋就排除了。"
+	if reflection: clue = "左右两孔的月牙，开口朝哪边？"
 	_label(clue,Vector2(811,343),440,22)
 	if not message:
-		_label("至少看两个孔才能敲门" if holes.size()<2 else "想好后，点上方的小屋敲门",Vector2(811,398),440,23,TEAL)
+		_label("看完三个孔再敲门" if holes.size()<3 else "想好后，点上方的小屋敲门",Vector2(811,398),440,23,TEAL)
 
 func _sight(hole: int,room: int,p: Array) -> void:
 	var start := Vector2(54+344*hole,422)

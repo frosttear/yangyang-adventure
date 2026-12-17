@@ -1,6 +1,6 @@
 extends RefCounted
 
-enum Stage { INTRO, YARD, TRACKS, SORT, DEPOT, RAIL, CALL, WINGS, HALL, PEEK, MODEL, FOUND, HIDE, FINALE, END }
+enum Stage { INTRO, YARD, TRACKS, SORT, DEPOT, RAIL, CALL, WINGS, HALL, PEEK, MODEL, FOUND, HIDE, FINALE, END, FORKS, POINTS, MIRROR, QUIET, EMPTY, SEARCH, BACKSTAGE, PARTY }
 const S := Stage
 const STARTS := [S.INTRO,S.SORT,S.WINGS,S.HIDE]
 const TITLES := ["第二十九章 · 脚印到这儿就没了","第三十章 · 后台调车场","第三十一章 · 你看得见我吗","第三十二章 · 这回我来数"]
@@ -43,6 +43,10 @@ const FIXED := [2,3,5]
 const MOUSE := 2
 
 static func chapter(stage: int) -> int:
+	match stage:
+		S.FORKS: return 0
+		S.POINTS: return 1
+		S.MIRROR: return 2
 	return STARTS.bsearch(stage,false)-1
 
 static func transfer(tracks: Array,i: int,j: int) -> Array:
@@ -84,3 +88,51 @@ static func blocked(v: Vector3i,index: int,delta: int) -> String:
 # On the middle rail a sightline crosses halfway from 4*hole to 2+2*house.
 static func visible_from(hole: int,house: int,positions: Array) -> bool:
 	return not positions.has(2*hole+1+house)
+
+# Bits clockwise from north. Entry is west of cell 4. All three east
+# exits must be connected, so an isolated closed loop cannot pass.
+const INITIAL_RAILS := [12,3,12,7,11,10,5,13,9,7,3,6]
+const EXITS := [3,7,11]
+const DELTAS := [-4,1,4,-1]
+const FLOOR := [1,0,4,2,2,2, 1,0,3,0,0,2, 1,1,2,1,1,2, 3,2,1,0,1,1, 1,1,0,1,3,0]
+const START_PAD := 27
+const GOAL_PAD := 2
+
+static func turn(mask: int) -> int:
+	return ((mask<<1)&15)|(mask>>3)
+
+static func connected(rails: Array) -> Array:
+	var live := []
+	if rails[4]&8: live.append(4)
+	for cell in live:
+		for d in 4:
+			if not (rails[cell] & (1<<d)): continue
+			if (d==1 and cell%4==3) or (d==3 and cell%4==0): continue
+			var other: int = cell+DELTAS[d]
+			if other<0 or other>=12 or other in live: continue
+			if rails[other] & (1<<((d+2)%4)): live.append(other)
+	return live
+
+static func exits_open(rails: Array,live: Array) -> int:
+	var count := 0
+	for cell in EXITS:
+		if cell in live and rails[cell]&2: count += 1
+	return count
+
+static func can_jump(a: int,b: int) -> bool:
+	if a==GOAL_PAD or not FLOOR[a]: return false
+	return (a/6==b/6 and absi(a-b)==FLOOR[a]) or (a%6==b%6 and absi(a-b)==6*FLOOR[a])
+
+static func quiet_hint(at: int) -> String:
+	var queue := [[at,at]]
+	var visited := [at]
+	for step in queue:
+		if step[0]==GOAL_PAD:
+			var delta: int = step[1]-at
+			var direction := "上" if delta<=-6 else "下" if delta>=6 else "左" if delta<0 else "右"
+			return "这里可以往%s跳 %d 格。" % [direction,FLOOR[at]]
+		for tile in FLOOR.size():
+			if tile not in visited and FLOOR[tile] and can_jump(step[0],tile):
+				queue.append([tile,tile if step[0]==at else step[1]])
+				visited.append(tile)
+	return "这边没有安静的路了。退回前一个岔口吧。"

@@ -3,6 +3,7 @@ extends "res://game/core/walk_scene.gd"
 const G := preload("res://game/levels/first_snow/first_snow_state.gd")
 const S := G.Stage
 var start_x := 170.0
+var found := 0
 var room: String
 var spots: Array
 
@@ -18,7 +19,7 @@ func _build() -> void:
 			spots = [[194,"问兔子"],[485,"拨开浮雪"],[826,"检查车辙"],[1150,"看看回程的脚印"],[1460,"辨认岔轨"]]
 		S.DEPOT:
 			room = "snow_sorting"
-			objective = "让景车对上墙上的挂位"
+			objective = "让景车对上墙上的挂位" if flags else "在接车台检查道岔"
 			spots = [[814,"操作接车台"],[1450,"看红幕"]]
 		S.WINGS:
 			room = "snow_wings"
@@ -26,8 +27,23 @@ func _build() -> void:
 			spots = [[155,"穿过红幕去前厅"]]
 		S.HALL:
 			room = "snow_theatre"
-			objective = ("从小孔找红围巾" if flags<2 else "右边桌上有戏台模型")+"　已看 %d / 3" % flags
-			spots = [[190,"回到后台"],[674,"看左孔"],[847,"看中孔"],[1019,"看右孔"],[1280,"看戏台模型"]]
+			objective = ("从小孔找红围巾" if flags<3 else "右边桌上有戏台模型")+"　已看 %d / 3" % flags
+			spots = [[1460,"回到后台"],[674,"看左孔"],[847,"看中孔"],[1019,"看右孔"],[1280,"看戏台模型"]]
+
+		S.SEARCH:
+			room = "snow_theatre"
+			spots = [[1460,"穿过红幕去后台"],[605,"看看爪印"],[1250,"查看相机"],[847,"探头看戏台"]]
+			update_search(flags)
+		S.BACKSTAGE:
+			room = "snow_wings"
+			spots = [[190,"回到前厅"],[410,"捡起信封"],[1350,"看看箱子边"]]
+			update_search(flags)
+
+func update_search(count: int) -> void:
+	objective = "找伙伴的痕迹　%d / 4" % count
+	if count==4:
+		objective = "去前厅正中的戏台找大家"
+		if stage==S.SEARCH: spots[3][1] = "拉开红幕"
 
 func _near() -> int:
 	var best := -1
@@ -66,3 +82,33 @@ func _paint_bank() -> void:
 		for i in 4:
 			draw_texture_rect(textures[G.SCENES["ABCD".find(G.TARGET[i])]],Rect2(699+i*68,201,77,77),false)
 		draw_texture_rect(textures.scenery_cart,Rect2(766,328,108,108),false)
+	if stage==S.HALL:
+		draw_texture_rect(textures.moon,Rect2(795,169,104,104),false)
+	if stage==S.SEARCH:
+		for i in 3:
+			var paw := Vector2(555+44*i,417+14*(i%2))
+			draw_circle(paw,10,INK)
+			for j in 3: draw_circle(paw+Vector2(11*(j-1),-12-5*(j%2)),5,INK)
+		draw_rect(Rect2(1214,285,72,49),INK)
+		draw_rect(Rect2(1229,277,23,9),INK)
+		draw_rect(Rect2(1216,292,68,6),Color("#c99554"))
+		draw_circle(Vector2(1247,311),20,Color("#dcb87a"))
+		draw_circle(Vector2(1247,311),16,Color("#213942"))
+		draw_circle(Vector2(1241,305),5,Color("#a3d1df"))
+		_glint(0,Vector2(605,374))
+		_glint(1,Vector2(1250,254))
+	if stage==S.BACKSTAGE:
+		draw_rect(Rect2(366,386,88,49),INK)
+		draw_rect(Rect2(369,389,82,43),Color("#fff0cd"))
+		draw_polyline(PackedVector2Array([Vector2(369,389),Vector2(410,414),Vector2(451,389)]),INK,2)
+		draw_circle(Vector2(410,414),9,Color("#b94128"))
+		for i in 6:
+			draw_arc(Vector2(1344+i*4,370),35+i*2,1.4,2.6,14,Color("#f4e5cc"),4,true)
+		_glint(2,Vector2(410,364))
+		_glint(3,Vector2(1350,348))
+
+func _glint(id: int,p: Vector2) -> void:
+	if found & (1<<id): return
+	draw_circle(p,13,INK)
+	draw_line(p-Vector2(8,0),p+Vector2(8,0),Color("#ffe191"),4)
+	draw_line(p-Vector2(0,8),p+Vector2(0,8),Color("#ffe191"),4)
