@@ -26,6 +26,9 @@ func run() -> void:
 	assert(G.unlocked()==6)
 	Save.save_checkpoint(Save.Checkpoint.RAIN,Vector2i(Save.Rain.Stage.SHED,0))
 	assert(G.unlocked()==7)
+	for i in 4:
+		Save.save_checkpoint(Save.Checkpoint.FIRST_SNOW,Vector2i(Save.FirstSnow.STARTS[i],0))
+		assert(G.unlocked()==[7,9,9,11][i])
 	var before := FileAccess.get_file_as_bytes(Save.SAVE_PATH)
 	var arcade := Arcade.new()
 	root.add_child(arcade)
@@ -126,6 +129,45 @@ func run() -> void:
 		arcade.rig.buttons.back().pressed.emit()
 		assert(not arcade.playing and not arcade.rig)
 		await process_frame
+	for kind in range(G.Kind.POINTS,G.Kind.QUIET+1):
+		arcade._gallery()
+		arcade._choose_kind(kind)
+		while arcade.winter_art.pending: await process_frame
+		for rank in 3:
+			arcade._difficulty(rank)
+			arcade._new_round()
+			for repeat in 4:
+				var w := arcade.winter
+				w._random_round()
+				assert(not w.won)
+				match kind:
+					G.Kind.POINTS:
+						w.boards.test_rails()
+						assert(not w.won)
+						for tile in 12:
+							for turn in 3:
+								if w.boards.rails[tile]!=w.solved_rails[tile]: w.boards.rotate_tile(tile)
+						w.boards.test_rails()
+					G.Kind.RAIL:
+						for move in [4,8,11][rank]:
+							assert(not w.won)
+							var step := Save.FirstSnow.next_move(w.tracks)
+							w._rail(step.x)
+							w._rail(step.y)
+					G.Kind.HIDE:
+						w._choose(1+w.screen_offset)
+						for step in [[1,1],[0,1],[2,-1],[1,1],[2,1]].slice([3,2,0][rank]):
+							w._shift(step[0],step[1])
+						assert(w._covered()==3)
+						w._choose(w.house)
+					G.Kind.QUIET:
+						assert(w.route.size()-1>=[3,5,8][rank])
+						assert(w.route.size()-1<=[4,7,30][rank])
+						for pad in w.route.slice(1): w.boards.jump(pad)
+				assert(arcade._won())
+				await process_frame
+			arcade._gallery()
+			await process_frame
 	assert(FileAccess.get_file_as_bytes(Save.SAVE_PATH)==before)
 	arcade.queue_free()
 	await process_frame

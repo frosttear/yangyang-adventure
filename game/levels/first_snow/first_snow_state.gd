@@ -78,11 +78,15 @@ static func screens(v: Vector3i) -> Array:
 static func blocked(v: Vector3i,index: int,delta: int) -> String:
 	var dest := v
 	dest[index] += delta
-	if dest[index]<0 or dest[index]>[2,2,1][index]: return "手柄已经推到头了。"
+	if dest[index]<0:
+		return ["屋顶和树已经分到最远了。","树和桥已经移到最左边了。","吊臂已经缩到最短了。"][index]
+	if dest[index]>[2,2,1][index]:
+		return ["屋顶和树不能再靠近了。","树和桥已经移到最右边了。","吊臂已经伸到最长了。"][index]
 	if index==1 and v.z==1 and maxi(dest.y,v.y)==2:
-		return "伸出的吊臂撞到了低梁。"
+		return "吊臂被低梁挡住了，过不去。"
 	var p := screens(dest)
-	if p[0]>=p[1] or p[1]>=p[2]: return "两块景片挤在一起了。"
+	if p[0]>=p[1]: return "屋顶和树会撞在一起。"
+	if p[1]>=p[2]: return "树和桥会撞在一起。"
 	return ""
 
 # On the middle rail a sightline crosses halfway from 4*hole to 2+2*house.
@@ -119,9 +123,9 @@ static func exits_open(rails: Array,live: Array) -> int:
 		if cell in live and rails[cell]&2: count += 1
 	return count
 
-static func can_jump(a: int,b: int) -> bool:
-	if a==GOAL_PAD or not FLOOR[a]: return false
-	return (a/6==b/6 and absi(a-b)==FLOOR[a]) or (a%6==b%6 and absi(a-b)==6*FLOOR[a])
+static func can_jump(a: int,b: int,tiles: Array=FLOOR) -> bool:
+	if a==GOAL_PAD or not tiles[a]: return false
+	return (a/6==b/6 and absi(a-b)==tiles[a]) or (a%6==b%6 and absi(a-b)==6*tiles[a])
 
 static func quiet_hint(at: int) -> String:
 	var queue := [[at,at]]

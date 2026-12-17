@@ -12,7 +12,9 @@ const EVIDENCE := [
 	"车轮有缺口。车辙旁是红色的漆屑，没有丝线。"]
 const BOARDS := [S.FORKS,S.POINTS,S.MIRROR,S.QUIET]
 var bell := preload("res://game/levels/garden/garden_sound.gd").sample(false,940.0)
-var rails := G.INITIAL_RAILS.duplicate()
+var tiles := G.FLOOR
+var start_rails := G.INITIAL_RAILS
+var rails := start_rails.duplicate()
 var repaired := false
 var path := [G.START_PAD]
 var inspected := []
@@ -83,7 +85,7 @@ func test_rails() -> void:
 		book._enter(S.RAIL)
 
 func reset_rails() -> void:
-	rails = G.INITIAL_RAILS.duplicate()
+	rails = start_rails.duplicate()
 	book.message = ""
 	book.queue_redraw()
 
@@ -101,9 +103,9 @@ func _pad_rect(i: int) -> Rect2:
 	return Rect2(95+i%6*101,31+i/6*98,96,92)
 
 func jump(i: int) -> void:
-	if not G.can_jump(path.back(),i):
+	if not G.can_jump(path.back(),i,tiles):
 		feedback("木板只能沿直线弹出指定格数。")
-	elif not G.FLOOR[i]:
+	elif not tiles[i]:
 		book.message = "叮！铃响了，羊羊缩回了爪子。"
 		book._play(bell)
 		book.queue_redraw()
@@ -154,9 +156,9 @@ func draw() -> void:
 				book._pic("peephole",Rect2(24+194*i,42,354,354))
 		S.QUIET:
 			title = "别惊动铃铛"
-			lines = ["小鼠「我闭上眼也听得见哦！」","弹板上有几个点，就得跳几格。","从羊羊所在的绿色弹板出发。","只能横着或竖着跳，点落脚处。","能跳过铃铛，不能落在上面。","","到松果屋去　·　这次跳 %d 格"%G.FLOOR[path.back()]]
+			lines = ["小鼠「我闭上眼也听得见哦！」","弹板上有几个点，就得跳几格。","从羊羊所在的绿色弹板出发。","只能横着或竖着跳，点落脚处。","能跳过铃铛，不能落在上面。","","到松果屋去　·　这次跳 %d 格"%tiles[path.back()]]
 			_draw_floor()
-	book._label(title,Vector2(813,56),284,26,book.TEAL)
+	book._label(title,Vector2(813,56),210,26,book.TEAL)
 	for i in lines.size(): book._label(lines[i],Vector2(810,109+32*i),440,22,book.INK)
 	if book.message:
 		var y := 236 if book.stage==S.POINTS else 329 if book.stage==S.QUIET else 306
@@ -201,8 +203,8 @@ func _draw_floor() -> void:
 		var center := tile.get_center()
 		book._panel(tile,book.TEAL if i==path.back() else Color("#be955e") if i in path else book.PAPER,9)
 		if i==G.GOAL_PAD: book._pic("cone",tile)
-		elif not G.FLOOR[i]: book._pic("bell",tile)
+		elif not tiles[i]: book._pic("bell",tile)
 		else:
 			if i==path.back(): book._pic("yangyang_hide",Rect2(center.x-45,center.y-46,90,68))
-			for j in G.FLOOR[i]:
-				book.draw_circle(center+Vector2((j-(G.FLOOR[i]-1)*0.5)*23,24 if i==path.back() else 0),8,book.GOLD if i==path.back() else book.INK)
+			for j in tiles[i]:
+				book.draw_circle(center+Vector2((j-(tiles[i]-1)*0.5)*23,24 if i==path.back() else 0),8,book.GOLD if i==path.back() else book.INK)

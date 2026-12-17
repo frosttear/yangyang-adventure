@@ -36,12 +36,12 @@ func _build() -> void:
 			update_search(flags)
 		S.BACKSTAGE:
 			room = "snow_wings"
-			spots = [[190,"回到前厅"],[410,"捡起信封"],[1350,"看看箱子边"]]
+			spots = [[190,"回到前厅"],[410,"捡起信封"],[1350,"看看箱子边"],[852,"看看小红花"]]
 			update_search(flags)
 
 func update_search(count: int) -> void:
-	objective = "找伙伴的痕迹　%d / 4" % count
-	if count==4:
+	objective = "找伙伴的痕迹　%d / 5" % count
+	if count==5:
 		objective = "去前厅正中的戏台找大家"
 		if stage==S.SEARCH: spots[3][1] = "拉开红幕"
 
@@ -104,6 +104,15 @@ func _paint_bank() -> void:
 		draw_circle(Vector2(410,414),9,Color("#b94128"))
 		for i in 6:
 			draw_arc(Vector2(1344+i*4,370),35+i*2,1.4,2.6,14,Color("#f4e5cc"),4,true)
+		# A crooked petal, like the fourth flower on the bamboo rail.
+		var flower := Vector2(852,364)
+		draw_line(flower,flower+Vector2(-6,38),Color("#466440"),5,true)
+		for i in 5:
+			var petal := Vector2(0,-14).rotated(i*TAU/5)
+			if i==1: petal += Vector2(9,7)
+			draw_circle(flower+petal,11,Color("#c33f38"),true,-1,true)
+		draw_circle(flower,8,Color("#ffc766"))
+		_glint(4,Vector2(852,314))
 		_glint(2,Vector2(410,364))
 		_glint(3,Vector2(1350,348))
 

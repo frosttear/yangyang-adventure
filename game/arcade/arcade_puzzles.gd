@@ -3,13 +3,15 @@ extends RefCounted
 const Save := preload("res://game/core/chapter_save.gd")
 const Snow := preload("res://game/levels/snow/snow_puzzles.gd")
 const Mill := preload("res://game/levels/windmill/windmill_puzzles.gd")
-enum Kind { BOX, PHOTO, SIGN, ICE, PRESS, HANOI, RAIN }
+enum Kind { BOX, PHOTO, SIGN, ICE, PRESS, HANOI, RAIN, POINTS, RAIL, HIDE, QUIET }
 const STEPS := [-1,-8,8,1]
 const ICE_DEPTH := [3,6,10]
 
 static func unlocked() -> int:
 	var cp := Save.load_checkpoint()
-	if cp > Save.Checkpoint.RAIN: return 7
+	if cp == Save.Checkpoint.FIRST_SNOW:
+		var chapter := Save.FirstSnow.chapter(Save.load_detail(cp).x)
+		return 11 if chapter>=3 else 9 if chapter>=1 else 7
 	if cp == Save.Checkpoint.RAIN:
 		return 7 if Save.Rain.chapter(Save.load_detail(cp).x)>=2 else 6
 	if cp == Save.Checkpoint.GARDEN: return 6

@@ -20,8 +20,8 @@ const DEMOS := [{
 var testing := false
 var demo_index := 0
 var demo: Control
-const NAMES := ["仓库推箱子","三猫合照","木纹路牌","冰面雪橇","旧压印机","汉诺塔","铜斗分水"]
-const LOCKS := ["第二章交信后","第五章拼图时","第九章修路牌时","第十章冰场上","第十二章压印时","第二十一章","第二十七章"]
+const NAMES := ["仓库推箱子","三猫合照","木纹路牌","冰面雪橇","旧压印机","汉诺塔","铜斗分水","工坊道岔","景车调度","戏台捉迷藏","无声弹板"]
+const LOCKS := ["第二章交信后","第五章拼图时","第九章修路牌时","第十章冰场上","第十二章压印时","第二十一章","第二十七章","第三十章","第三十章","第三十二章","第三十二章"]
 const LEVELS := ["轻松","进阶","挑战"]
 const RULES := [
 	"用方向键移动羊羊，把每只木箱推到圆环上。箱子只能推，不能拉。",
@@ -30,7 +30,14 @@ const RULES := [
 	"让两辆雪橇停在对应的圆印上。雪堆、岸边和另一辆车都能让它停下。",
 	"每根手柄带动两个字轮。让试印纸和寄存票完全相同。",
 	"把套板都移到右架。先点起点，再点落点。每次只移顶板，大板不能压小板。",
-	"拨动铜斗安排水路。水每经过一只斗，它就会翻向另一边。放水后可泄水复原。"]
+	"拨动铜斗安排水路。水每经过一只斗，它就会翻向另一边。放水后可泄水复原。",
+	"点木块转动轨道。把接车台接到三条轨道上，每块都要接通。",
+	"把景车按图排回主轨。每次只能移走靠近岔口的一辆。",
+	"选一间屋，挪动布景挡住三个孔的视线，再点这间屋躲好。",
+	"按脚下的点数横跳或竖跳，避开铃铛，跳到松果屋。"]
+const Winter := preload("res://game/arcade/arcade_winter.gd")
+var winter: Winter
+var winter_art := Art.new("first_snow",Winter.ASSETS)
 const Rig := preload("res://game/levels/rain/rain_rig.gd")
 const RainStage := Rig.S
 var rain_art := Art.new("rain",["rain_shed","rain_cast","rain_props"])
@@ -63,6 +70,7 @@ func _ready() -> void:
 	art = Art.new("windmill",["old"])
 	art.updated.connect(_refresh)
 	rain_art.updated.connect(_refresh)
+	winter_art.updated.connect(_refresh)
 	_refresh()
 
 func _input(event: InputEvent) -> void:
@@ -104,6 +112,11 @@ func _close_demo() -> void:
 	_refresh()
 
 func _gallery() -> void:
+	if winter:
+		winter.hide()
+		winter.queue_free()
+		winter = null
+		buttons.show()
 	_clear_rig()
 	playing = false
 	preview = false
@@ -113,6 +126,7 @@ func _choose_kind(i: int) -> void:
 	kind = i
 	if kind==K.PHOTO and art.textures.is_empty(): art.start(self)
 	if kind==K.RAIN: rain_art.start(self)
+	if kind>=K.POINTS: winter_art.start(self)
 	_refresh()
 
 func _difficulty(i: int) -> void:
@@ -121,6 +135,19 @@ func _difficulty(i: int) -> void:
 
 func _new_round() -> void:
 	if kind>=available: return
+	if kind>=K.POINTS:
+		if winter_art.textures.size()!=winter_art.names.size():
+			winter_art.start(self)
+			_refresh()
+			return
+		playing = true
+		buttons.hide()
+		winter = Winter.new()
+		add_child(winter)
+		winter.closed.connect(_gallery)
+		winter.setup(winter_art,kind-K.POINTS,level)
+		queue_redraw()
+		return
 	if kind==K.PHOTO and art.textures.is_empty():
 		art.start(self)
 		_refresh()
@@ -175,6 +202,7 @@ func _restart() -> void:
 	_refresh()
 
 func _won() -> bool:
+	if winter: return winter.won
 	if kind==K.RAIN: return rig!=null and rig._done()
 	if kind==K.HANOI: return game.state.count(2)==game.state.size()
 	if kind==K.PHOTO: return mill.state==range(mill.state.size())
@@ -235,10 +263,10 @@ func _refresh() -> void:
 			return
 		for i in NAMES.size():
 			var text: String = NAMES[i] if i<available else NAMES[i]+"\n"+LOCKS[i]+"解锁"
-			_button(text,Rect2(50+(i%2)*272,114+(i/2)*98,260,86),_choose_kind.bind(i),i==kind and available>0)
+			_button(text,Rect2(35+(i%3)*188,114+(i/3)*98,180,86),_choose_kind.bind(i),i==kind and available>0)
 			var tab := buttons.get_child(-1) as Button
 			tab.disabled = i>=available
-			if tab.disabled: tab.add_theme_font_size_override("font_size",20)
+			if tab.disabled: tab.add_theme_font_size_override("font_size",18)
 			tab.add_theme_color_override("font_disabled_color",Color("#dacdbb"))
 		if available:
 			_row(LEVELS,_difficulty,317,level)
@@ -246,10 +274,12 @@ func _refresh() -> void:
 			if kind==K.PHOTO and art.textures.is_empty(): label = "加载中" if art.pending else "重新加载合照"
 			if kind==K.RAIN and rain_art.textures.size()!=rain_art.names.size():
 				label = "加载中" if rain_art.pending else "重新加载分水棚"
+			if kind>=K.POINTS and winter_art.textures.size()!=winter_art.names.size():
+				label = "加载中" if winter_art.pending else "重新加载戏台"
 			_button(label,Rect2(868,408,364,70),_new_round,true)
-			if (kind==K.PHOTO and art.pending) or (kind==K.RAIN and rain_art.pending): buttons.get_child(-1).disabled = true
+			if (kind==K.PHOTO and art.pending) or (kind==K.RAIN and rain_art.pending) or (kind>=K.POINTS and winter_art.pending): buttons.get_child(-1).disabled = true
 		return
-	if kind==K.RAIN: return
+	if kind>=K.RAIN: return
 	_button("回合集",Rect2(1094,30,142,58),_gallery)
 	if _won():
 		_row(["再来一题"],_again,360,0)
@@ -299,7 +329,7 @@ func _draw() -> void:
 		elif available:
 			_text(NAMES[kind],646,174,520,34)
 			_text(RULES[kind],646,225,548,23)
-			var detail: String = [["双箱 · 至少 6 推","三箱 · 至少 13 推","四箱 · 至少 21 推"],["12 块","20 块","30 块"],["只需交换","两片反向","四片反向"],["最少 3 步","最少 6 步","最少 10 步"],["2 至 4 次","5 至 7 次","8 至 10 次"],["三层 · 至少 5 步","四层 · 至少 11 步","五层 · 至少 22 步"],["撑雨篷","控回流","两轮连闯"]][kind][level]
+			var detail: String = [["双箱 · 至少 6 推","三箱 · 至少 13 推","四箱 · 至少 21 推"],["12 块","20 块","30 块"],["只需交换","两片反向","四片反向"],["最少 3 步","最少 6 步","最少 10 步"],["2 至 4 次","5 至 7 次","8 至 10 次"],["三层 · 至少 5 步","四层 · 至少 11 步","五层 · 至少 22 步"],["撑雨篷","控回流","两轮连闯"],["转乱 3 块","转乱 6 块","转乱 9 块"],["最少 4 步","最少 8 步","最少 11 步"],["最少 2 步","最少 3 步","最少 5 步"],["最少 3 至 4 跳","最少 5 至 7 跳","至少 8 跳"]][kind][level]
 			_label(detail,Vector2(622,355),235,23,TEAL)
 			_label("随机初始斗向" if kind==K.RAIN else "每局随机出题",Vector2(622,451),235,22,TEAL)
 		else:
@@ -307,7 +337,7 @@ func _draw() -> void:
 			_text("把信交给蓝窗里的小熊，就能解锁第一个小游戏。之后遇到的新玩法也会收进这里。",650,266,525,25)
 		if not testing: _label("独立游玩，不影响剧情存档",Vector2(65,535),500,21,PAPER)
 		return
-	if kind==K.RAIN: return
+	if kind>=K.RAIN: return
 	_panel(Rect2(22,16,810,516),Color("#193b45f5"))
 	_panel(Rect2(844,16,416,516),PAPER)
 	match kind:

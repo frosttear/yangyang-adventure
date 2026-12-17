@@ -18,7 +18,8 @@ const TRACES := [
 	"仔仔的爪印！每隔几步就掉一粒饼干屑。",
 	"水獭的相机架好了，镜头正对着戏台。",
 	"兔子的邮戳还没干。信封上写着「等羊羊来拆」。",
-	"这撮软毛是枫叶的。箱子后头还有一串脚印，往前厅去了。"]
+	"这撮软毛是枫叶的。箱子后头还有一串脚印，往前厅去了。",
+	"歪了一瓣的小红花，颜料还没干。小狐狸也来了！"]
 var boards := Boards.new(self)
 var reflection := true
 var clues := []
@@ -41,8 +42,16 @@ var holes := []
 var levers := Vector3i(0,0,1)
 var house := -1
 var previous := G.screens(levers)
-var slide := 1.0
+var rig_start := levers
+var screen_offset := 0
 var bump := 0.0
+var warning_time := 0.0
+var slide := 1.0
+
+func _screens() -> Array:
+	var result := G.screens(levers)
+	for i in 3: result[i] += screen_offset
+	return result
 
 func _init() -> void:
 	level_name = "第八关"
@@ -113,7 +122,8 @@ func _enter(at: int,x := -1.0) -> void:
 				["兔子「信是去年收的。饼干可都是今天才烤的哦。」","小鼠「我都快藏不住了，厨房里还喊再等一会儿！」"],
 				["兔子「还差最后一家。羊羊，陪我送到小鼠手上吧？」" if wish==1 else "兔子「这封信，就请羊羊替我送给小鼠吧。」","羊羊拆开信封，把画着工坊小门的节日卡递给小鼠。"],
 				["羊羊「这回不用在门外吹冷风啦。」","小鼠「这次门我没关。你瞧，拿木头顶着呢。」"],
-				["仔仔「小狐狸，往我这儿挤挤。你看，给你留了个空！」","小狐狸「我站后头就行。哎哎，仔仔，你坐着我尾巴啦！」"],
+				["仔仔「小狐狸，往我这儿挤挤。你看，给你留了个空！」","小狐狸「你怎么认出我的？我连尾巴都藏好了！」"],
+				["羊羊「后台那朵花，是你画的吧？」","小狐狸「又画歪了？……仔仔，你别笑！」"],
 				["水獭按下快门，赶在最后一声滴答前挤进了大家中间。",
 				["羊羊「明年还站这儿，给我留个位子！」","羊羊「兔子，下次送信还叫我啊。」","羊羊「就知道回家有点心吃！」","羊羊把爪子按到旧印子上，大了整整一圈。"][wish]]]
 		S.YARD,S.DEPOT,S.WINGS,S.HALL,S.SEARCH,S.BACKSTAGE:
@@ -161,8 +171,8 @@ func _visit(i: int) -> void:
 			if i==0:
 				if stage==S.SEARCH: _enter(S.BACKSTAGE,190)
 				else: _enter(S.SEARCH,1460)
-			elif i==3:
-				if clues.size()==4: _enter(S.PARTY)
+			elif stage==S.SEARCH and i==3:
+				if clues.size()==TRACES.size(): _enter(S.PARTY)
 				else: walk._say("幕里有人小声说：「等等，还有东西没拿齐！」")
 			else:
 				var id := i-1 if stage==S.SEARCH else i+1
@@ -336,26 +346,28 @@ func _choose(i: int) -> void:
 func _covered() -> int:
 	if house<0: return 0
 	var count := 0
-	var positions := G.screens(levers)
+	var positions := _screens()
 	for hole in 3:
 		if not G.visible_from(hole,house,positions): count += 1
 	return count
 
 func _reset_rig() -> void:
-	previous = G.screens(levers)
+	previous = _screens()
 	slide = 0
-	levers = Vector3i(0,0,1)
+	levers = rig_start
 	house = -1
 	_line(-1)
 
 func _shift(i: int,d: int) -> void:
 	message = G.blocked(levers,i,d)
 	if message=="":
-		previous = G.screens(levers)
+		previous = _screens()
 		slide = 0
+		bump = 0
 		levers[i] += d
 		_play(SLIDE)
 	else:
+		warning_time = 2.6
 		bump = 0.32
 		_play(LATCH)
 	_refresh()
@@ -407,9 +419,9 @@ func _fill_journal() -> void:
 	elif stage in [S.EMPTY,S.SEARCH,S.BACKSTAGE,S.PARTY]:
 		goal = "前厅和后台突然安静下来，连小鼠都藏好了。"
 		for id in clues: goal += TRACES[id]
-		clue = "右边的红幕通往后台。|两个房间各有两处痕迹。"
-		if clues.size()==4:
-			goal = "四个伙伴都来过了。去前厅的戏台揭晓吧！"
+		clue = "右边的红幕通往后台。|前厅有两处，后台有三处。|留意后台中间的红花。"
+		if clues.size()==TRACES.size():
+			goal = "五个伙伴都来过了。去前厅的戏台揭晓吧！"
 			clue = "相机对着前厅正中的戏台。"
 	_record_tasks([
 		[[S.INTRO,S.YARD,S.TRACKS,S.FORKS],"初雪里的约定","兔脚印上有小爪印，车轮又盖住了小爪印。那根红线带我们找到了开进工坊的景车。"],
@@ -421,6 +433,11 @@ func _fill_journal() -> void:
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	if stage==S.HIDE and warning_time>0:
+		warning_time -= delta
+		if warning_time<=0:
+			message = ""
+			queue_redraw()
 	if stage==S.HIDE and (slide<1 or bump>0):
 		slide = minf(slide+delta*5,1)
 		bump = maxf(bump-delta,0)
@@ -461,7 +478,7 @@ func _draw() -> void:
 			_label("  ·  ".join(names),Vector2(812,247),436,23,TEAL)
 		S.RAIL:
 			title = "后台调车场"
-			text = "照上方的挂位排回主轨。\n先点来源轨，再点目标轨。每次只能调走最右边的一辆。\n\n已调车 %d 次" % history.size()
+			text = "照上方的挂位排回主轨。\n先点来源轨，再点目标轨。\n每次只能调走最右边的一辆。\n\n已调车 %d 次" % history.size()
 			_draw_rail()
 		S.PEEK:
 			title = SIDES[view]+"孔"
@@ -484,8 +501,12 @@ func _draw() -> void:
 					if _covered()==3: status = "再点"+G.NAMES[house]+"躲好"
 				# Keep the right half free for the chapter save notice.
 				_panel(Rect2(815,162,239,51),TEAL)
-				_label(message if message else status,Vector2(818,195),233,20,PAPER)
-	_label(title,Vector2(814,57),280,27,TEAL)
+				_label(status,Vector2(818,195),233,20,PAPER)
+				if message:
+					text = ""
+					_panel(Rect2(808,78,444,78),Color("#85462a"))
+					_label(message,Vector2(810,125),440,21,PAPER)
+	_label(title,Vector2(814,57),210,27,TEAL)
 	var rows := text.split("\n")
 	for row in rows.size():
 		_label(rows[row],Vector2(816,111+row*34),430,22)
@@ -617,7 +638,7 @@ func _status(x: int,y: int,clear: bool) -> void:
 
 func _draw_model() -> void:
 	_pic("snow_stage_model",Rect2(0,0,790,548))
-	var p := G.FIXED if stage==S.MODEL else G.screens(levers)
+	var p := G.FIXED if stage==S.MODEL else _screens()
 	for i in 3:
 		var x: int = 54+86*HOUSE_X[i]
 		_pic(G.HOUSES[i],Rect2(x-49,13,98,98))
@@ -638,11 +659,11 @@ func _draw_model() -> void:
 	if stage==S.HIDE:
 		for i in 3:
 			var y := HANDLE_TOP+43+HANDLE_STEP*i
-			_label(["前两片","后两片","吊臂"][i],Vector2(945,y-11),171,21,TEAL)
+			_label(["屋顶和树","树和桥","吊臂"][i],Vector2(945,y-11),171,21,TEAL)
 			for j in (2 if i==2 else 3):
 				draw_circle(Vector2(1001+j*30,y+9),8,TEAL if levers[i]==j else Color("#c2ad88"))
 		var arm_x := 54+86*lerpf(previous[2],p[2],slide)
-		var beam := 527
+		var beam := 527+86*screen_offset
 		var jam := bump>0 and message.contains("低梁")
 		if jam: arm_x += signf(beam-arm_x)*sin(bump*PI/0.32)*24
 		_pic("brass_handle",Rect2(arm_x-16,202 if levers.z else 225,32,62 if levers.z else 39))
