@@ -17,6 +17,7 @@ var setting := 0
 var count := 0
 var hook := 0
 var trial := true
+var arcade_next := ""
 var board: Texture2D
 var cast: Texture2D
 var props: Texture2D
@@ -97,6 +98,7 @@ func _refresh() -> void:
 		var next_button := buttons[11]
 		next_button.disabled = false
 		next_button.text = "看看窗下" if trial else "跟着雨滴走"
+		if not arcade_next.is_empty(): next_button.text = arcade_next
 		next_button.position.y = 350
 		next_button.size.y = 76
 		for mode in ["normal","hover","pressed"]:
@@ -112,6 +114,7 @@ func _refresh() -> void:
 	buttons[10].disabled = pouring
 	buttons[11].disabled = pouring
 	buttons[11].text = "回到猫道" if trial else "去看树根"
+	if not arcade_next.is_empty(): buttons[11].text = "换题"
 	queue_redraw()
 
 func _report() -> void:

@@ -3,12 +3,15 @@ extends RefCounted
 const Save := preload("res://chapter_save.gd")
 const Snow := preload("res://snow_puzzles.gd")
 const Mill := preload("res://windmill_puzzles.gd")
-enum Kind { BOX, PHOTO, SIGN, ICE, PRESS }
+enum Kind { BOX, PHOTO, SIGN, ICE, PRESS, HANOI, RAIN }
 const STEPS := [-1,-8,8,1]
 const ICE_DEPTH := [3,6,10]
 
 static func unlocked() -> int:
 	var cp := Save.load_checkpoint()
+	if cp == Save.Checkpoint.RAIN:
+		return 7 if Save.Rain.chapter(Save.load_detail(cp).x)>=2 else 6
+	if cp == Save.Checkpoint.GARDEN: return 6
 	if cp > Save.Checkpoint.SNOW: return 5
 	if cp == Save.Checkpoint.SNOW:
 		var s := Save.load_detail(cp).x
@@ -80,3 +83,21 @@ static func crates(game: Mill, level: int, index: int, flip: int) -> int:
 				".": game.goals.append(cell)
 		game.board.append(row)
 	return puzzle[1]
+
+# Move the smaller disks to the spare peg before moving the largest misplaced
+# one. The resulting full stack then takes 2^i - 1 moves to reach the target.
+static func hanoi_distance(disks: Array, target: int) -> int:
+	var steps := 0
+	for i in range(disks.size()-1,-1,-1):
+		if disks[i]!=target:
+			steps += 1<<i
+			target = 3-target-disks[i]
+	return steps
+
+static func hanoi(level: int, previous: Array) -> Array:
+	var disks := []
+	while true:
+		disks.clear()
+		for i in level+3: disks.append(randi_range(0,2))
+		if disks!=previous and hanoi_distance(disks,2)>=[5,11,22][level]: break
+	return disks

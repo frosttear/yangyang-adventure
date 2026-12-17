@@ -20,6 +20,12 @@ func run() -> void:
 	for i in 3:
 		Save.save_checkpoint(Save.Checkpoint.SNOW,Vector2i([G.Snow.Stage.SIGN,G.Snow.Stage.FIRST,G.Snow.Stage.PRESS][i],0))
 		assert(G.unlocked()==3+i)
+	Save.save_checkpoint(Save.Checkpoint.GARDEN,Vector2i(Save.Garden.Stage.INTRO,0))
+	assert(G.unlocked()==6)
+	Save.save_checkpoint(Save.Checkpoint.RAIN,Vector2i(Save.Rain.Stage.REVEAL,0))
+	assert(G.unlocked()==6)
+	Save.save_checkpoint(Save.Checkpoint.RAIN,Vector2i(Save.Rain.Stage.SHED,0))
+	assert(G.unlocked()==7)
 	var before := FileAccess.get_file_as_bytes(Save.SAVE_PATH)
 	var arcade := Arcade.new()
 	root.add_child(arcade)
@@ -86,6 +92,40 @@ func run() -> void:
 				assert(arcade._won())
 			arcade._restart()
 			assert(not arcade._won() and arcade.initial==start)
+		arcade._gallery()
+		arcade._choose_kind(G.Kind.HANOI)
+		arcade._new_round()
+		await process_frame
+		var disks := arcade.initial.duplicate()
+		assert(disks.size()==level+3)
+		var distance := G.hanoi_distance(disks,2)
+		assert(distance>=[5,11,22][level])
+		arcade._move_disk(disks[0])
+		arcade._move_disk((disks[0]+1)%3)
+		arcade._tools(0)
+		assert(arcade.game.state==disks and arcade.game.history.is_empty())
+		solve_tower(arcade,disks.size()-1,2)
+		assert(arcade._won() and arcade.game.history.size()==distance)
+		arcade._new_round()
+		assert(arcade.initial!=disks)
+		arcade._gallery()
+		arcade._choose_kind(G.Kind.RAIN)
+		arcade._new_round()
+		await process_frame
+		assert(arcade.rig.trial==(level!=1))
+		var setting := arcade.rig.setting
+		arcade.rig.buttons[11].pressed.emit()
+		assert(arcade.rig.setting!=setting)
+		solve_rig(arcade)
+		arcade.rig.buttons[11].pressed.emit()
+		if level==2:
+			assert(not arcade.rig.trial)
+			solve_rig(arcade)
+			arcade.rig.buttons[11].pressed.emit()
+		assert(arcade.rig.trial==(level!=1) and arcade.rig.count==0)
+		arcade.rig.buttons.back().pressed.emit()
+		assert(not arcade.playing and not arcade.rig)
+		await process_frame
 	assert(FileAccess.get_file_as_bytes(Save.SAVE_PATH)==before)
 	arcade.queue_free()
 	await process_frame
@@ -94,3 +134,22 @@ func run() -> void:
 	await process_frame
 	print("ARCADE PASS")
 	quit()
+
+func solve_tower(arcade: Arcade, disk: int, target: int) -> void:
+	if disk<0: return
+	var source: int = arcade.game.state[disk]
+	if source!=target:
+		solve_tower(arcade,disk-1,3-source-target)
+		arcade._move_disk(source)
+		arcade._move_disk(target)
+	solve_tower(arcade,disk-1,target)
+
+func solve_rig(arcade: Arcade) -> void:
+	var rig := arcade.rig
+	var answer := 4 if rig.trial else 2
+	assert(rig.setting!=answer and (rig.trial or rig.setting!=7))
+	for i in 3:
+		if (rig.setting^answer)&(1<<i): rig.buttons[i].pressed.emit()
+	rig.buttons[8].pressed.emit()
+	for i in (3 if rig.trial else 8): rig._process(1.2)
+	assert(arcade._won())
