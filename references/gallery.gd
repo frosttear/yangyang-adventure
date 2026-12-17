@@ -20,6 +20,7 @@ func click(text: String):
 
 func shot(key: String):
 	if DisplayServer.get_name()=="headless": return
+	if key.begins_with("credits"): await create_timer(0.55).timeout
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("/tmp/gallery-"+key+".png")
 
@@ -57,6 +58,28 @@ func run():
 		camera = gallery.viewer.get_node("EndingCamera")
 		assert(not camera.finished)
 		camera.finish()
+		if i==7:
+			await click("演出表与致谢")
+			var credits = gallery.get_node("ClosingAlbum")
+			assert(credits.page==0 and not credits.paused)
+			await shot("credits0")
+			await click("暂停")
+			credits._process(8)
+			assert(credits.page==0)
+			await click("继续")
+			credits._process(8)
+			assert(credits.page==1)
+			await shot("credits1")
+			await click("下一页")
+			assert(credits.paused and credits.page==2)
+			await shot("credits2")
+			await click("上一页")
+			await click("跳至结尾")
+			assert(credits.page==3)
+			await shot("credits3")
+			await click("从头播放")
+			assert(credits.page==0 and not credits.paused)
+			await click("跳至结尾")
 		await click("返回回顾")
 		assert(gallery.cards[i].has_focus())
 	await click("返回主菜单")

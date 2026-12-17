@@ -150,9 +150,18 @@ func _select(i: int) -> void:
 	viewer.set_anchors_and_offsets_preset(PRESET_CENTER,PRESET_MODE_KEEP_SIZE)
 	var back := _button(viewer,"返回回顾",Rect2(25,461,170,66),_back)
 	_button(viewer,"再看一次",Rect2(1085,461,170,66),_select.bind(i))
+	if i+1==Camera.Level.WINTER:
+		_button(viewer,"演出表与致谢",Rect2(521,461,238,66),_credits)
 	Camera.mount(viewer,pictures[i],i+1,back,false,dock)
 
+func _credits() -> void:
+	preload("res://game/ui/closing_album.gd").show_album(viewer,pictures[current],"返回回顾",_back)
+
 func _back() -> void:
+	var credits := get_node_or_null("ClosingAlbum")
+	if credits:
+		credits.hide()
+		credits.queue_free()
 	viewer.hide()
 	viewer.queue_free()
 	viewer = null
@@ -161,6 +170,7 @@ func _back() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"): return
+	if has_node("ClosingAlbum"): return
 	get_viewport().set_input_as_handled()
 	if viewer: _back()
 	else: closed.emit()

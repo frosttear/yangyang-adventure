@@ -226,8 +226,12 @@ func _refresh() -> void:
 			ClearScreen.stamp(buttons,"第八关 cleared")
 			_button("回到标题",Rect2(30,454,190,62),_title,true)
 			var back := buttons.get_child(-1) as Button
-			ClearScreen.caption(buttons,"未完待续",Vector2(1098,466),28)
-			EndingCamera.mount(buttons,art.textures.first_snow_end,EndingCamera.Level.WINTER,back,loaded_end)
+			_button("演出表与致谢",Rect2(1016,454,236,62),_credits,true)
+			var camera := EndingCamera.mount(buttons,art.textures.first_snow_end,EndingCamera.Level.WINTER,back,loaded_end)
+			if not loaded_end: camera.settled.connect(_credits,CONNECT_ONE_SHOT)
+
+func _credits() -> void:
+	preload("res://game/ui/closing_album.gd").show_album(buttons,art.textures.first_snow_end,"回到标题",_title)
 
 func _back(title: String,to: int) -> void:
 	_button(title,Rect2(820,448,423,69),_enter.bind(to))

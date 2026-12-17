@@ -13,7 +13,7 @@
 
 主菜单右下角显示版本号和构建提交短哈希。版本号在 `project.godot` 的 `config/version` 维护，当前为 v0.8.0。Pages 和 EdgeOne 在导出前生成 `build-commit.txt`，本地导出见 README。
 
-主线已接通 **8 关，序章及第 1～32 章**。第八关随 [`0cea26b`](https://github.com/frosttear/yangyang-adventure/commit/0cea26b) 推送到 `main`。第七关结局点「进入下一关」可继续，第八关合照后可回标题。线上版本请核对 [Pages 部署记录](https://github.com/frosttear/yangyang-adventure/actions/workflows/pages.yml)。
+主线已接通 **8 关，序章及第 1～32 章**。第八关随 [`0cea26b`](https://github.com/frosttear/yangyang-adventure/commit/0cea26b) 推送到 `main`。第七关结局点「进入下一关」可继续，第八关合照后自动播放演出表与致谢，停在「感谢游玩」。线上版本请核对 [Pages 部署记录](https://github.com/frosttear/yangyang-adventure/actions/workflows/pages.yml)。
 
 | 关卡 | 章节 | 玩法与交接资料 |
 |---|---|---|
@@ -27,6 +27,8 @@
 | 初雪，轮到我躲了 | 29～32 | [雪痕、调车与戏台捉迷藏](docs/levels/FIRST_SNOW.md) |
 
 ### 近期改动与维护记录
+
+- 片尾相册见 `game/ui/closing_album.gd`，通关存档与场景回顾均可重看。两张羊羊实拍转为 WebP 并移除元数据，连同枫叶探头立绘随主包载入。枫叶按书架与纸箱原照更新了阁楼探头、对话头像和花园待机、敲击、奔跑素材。
 
 - 第四关结尾由门绳移到小鼠谢幕，保留前厅相机找茬。第七关雨夜回家后切到次日画花，场景回顾同步使用清晨插画。
 
