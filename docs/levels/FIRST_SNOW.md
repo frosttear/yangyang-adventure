@@ -4,14 +4,14 @@
 
 ## 当前版本与设计稿的区别
 
-以下以 `0cea26b` 为准。后文保留分镜和对白草案，实际台词见 [game/levels/first_snow/first_snow.gd](../../game/levels/first_snow/first_snow.gd)，谜题规则见 [game/levels/first_snow/first_snow_state.gd](../../game/levels/first_snow/first_snow_state.gd)。
+后文保留分镜和对白草案，实际台词见 [game/levels/first_snow/first_snow.gd](../../game/levels/first_snow/first_snow.gd)，谜题规则见 [game/levels/first_snow/first_snow_state.gd](../../game/levels/first_snow/first_snow_state.gd)。
 
 | 章节 | 当前可玩流程 |
 |---|---|
 | 29 | 在雪院调查三处雪痕。拓印在调查近景里回看，日志记录文字。集齐后即可排序，错序会清空排列，选错岔轨可以直接改选。 |
 | 30 | 到调车场中央操作接车台。主轨左侧靠墙，右侧是岔口。可撤销、重来或回场景。离开面板保留布局，重新读档从章首开始。 |
-| 31 | 从后台左侧红幕进入前厅。看过至少两个不同的孔即可在模型上敲门。观察结果以文字保留，点模型下方的孔可查看视线。 |
-| 32 | 手柄控制景片，点小屋试躲。露出尾巴时会标出能看见羊羊的孔，保留当前档位。成功后进入送信和合照尾声。 |
+| 31 | 后台只保留左侧红幕入口，小屋用作地标。前厅看过至少两个不同的孔后，去右边桌上的模型敲门。下方点孔推演视线，右侧单独列出实地观察。 |
+| 32 | 点小屋试躲，三条视线同时显示。挪动布景时实时更新遮挡数，全部挡住后点同一间屋躲好。成功后进入送信和合照尾声。 |
 
 ## 开场与约定
 

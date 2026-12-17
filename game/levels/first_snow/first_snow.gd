@@ -29,9 +29,7 @@ var tracks := ["ABCD","",""]
 var history := []
 var selected := -1
 var holes := []
-var origin := S.HALL
 var levers := Vector3i(0,0,1)
-var exposed := -1
 var house := -1
 var previous := G.screens(levers)
 var slide := 1.0
@@ -57,6 +55,7 @@ func _enter(at: int,x := -1.0) -> void:
 		walk.queue_free()
 		walk = null
 	if x>=0: return_x = x
+	var from_peek := stage==S.PEEK
 	stage = at
 	elapsed = 0
 	page = 0
@@ -64,6 +63,9 @@ func _enter(at: int,x := -1.0) -> void:
 	selected = -1
 	lines = []
 	match stage:
+		S.MODEL:
+			selected = view if from_peek else (holes.back() if holes else 0)
+			house = -1
 		S.INTRO:
 			lines = [
 				["花架上多了一朵歪歪的小花。第一场雪落下来，刚好填满了那一瓣。","羊羊刚走到雪坡驿站，绿门就开了。"],
@@ -79,11 +81,12 @@ func _enter(at: int,x := -1.0) -> void:
 				["兔子「嗯。靠墙那头挂月亮，岔口这头留给屋顶。」","幕布后传来细细的笑声。"]]
 		S.CALL:
 			lines = [["四幅布景顺着吊绳升了起来。","小鼠「羊羊，你数到几啦？」"],
-				["羊羊「二十。还多数了十一下。」" if history.size()==11 else "羊羊「后来光顾着数车了！」","小鼠「我在台上这三间小屋里。只许从前厅的小孔看哦。」"]]
+				["羊羊「二十。还多数了十一下。」" if history.size()==11 else "羊羊「后来光顾着数车了！」","小鼠「我在这三间小屋里。只许从前厅的小孔看哦。」"],
+				["羊羊「我换个孔看的时候，你可不许换屋！」","小鼠「我不动。哎呀，围巾穗子还在门外呢……」"]]
 		S.FOUND:
 			lines = [["羊羊「叩，叩，叩。在家吗？」","小鼠「不在！……哎，我怎么答应了。」"],
 				["羊羊「围巾上怎么少了根红线？」","小鼠「下车时挂住了。我都坐到台后了，围巾还在站台上！」"],
-				["羊羊「换我躲。你帮我看看尾巴露出来没有？」","小鼠「好呀。景片我推回去了，手柄留给你。我要数啦！」"]]
+				["羊羊「换我躲。你帮我看看尾巴露出来没有？」","小鼠「我会把三个孔都看一遍。你可以挪布景挡住我哦！」"]]
 		S.FINALE:
 			lines = [["小鼠把三个孔看了两遍，背过身去。","小鼠「奇怪，明明没人，怎么听见有人肚子叫？」"],
 				["羊羊「……你又没说还得捂肚子。」","小鼠「快出来吧！仔仔把点心都端来了。」"],
@@ -113,13 +116,13 @@ func _visit(i: int) -> void:
 		S.DEPOT:
 			if i==0: _enter(S.RAIL)
 			else: walk._say("红幕被景车压住了。")
-		S.WINGS,S.HALL:
+		S.WINGS:
+			_enter(S.HALL,200)
+		S.HALL:
 			if i==0:
-				_enter(S.HALL if stage==S.WINGS else S.WINGS,200)
+				_enter(S.WINGS,200)
 			elif i==4:
-				origin = stage
 				_enter(S.MODEL)
-			elif stage==S.WINGS: walk._say("门槛上刻着%s。帘子里静悄悄的。" % G.NAMES[i-1].left(-1))
 			else:
 				view = i-1
 				if not holes.has(view): holes.append(view)
@@ -157,7 +160,6 @@ func _refresh() -> void:
 			_back("回调车场",S.DEPOT)
 		S.PEEK:
 			_button("查看模型",Rect2(820,350,423,68),_enter.bind(S.MODEL),true)
-			origin = S.HALL
 			_back("回前厅",S.HALL)
 		S.MODEL,S.HIDE:
 			for i in 3:
@@ -166,7 +168,7 @@ func _refresh() -> void:
 				_button(G.NAMES[i],Rect2(145+172*i,110,163,59),_choose.bind(i),house==i)
 				_button(SIDES[i]+"孔",Rect2(5+344*i,467,99,63),_line.bind(i),selected==i)
 			if stage==S.MODEL:
-				_back("离开模型",origin)
+				_back("回前厅",S.HALL)
 			else:
 				for i in 3:
 					_button("左移" if i==1 else "分开" if i==0 else "收短",Rect2(812,HANDLE_TOP+HANDLE_STEP*i,130,69),_shift.bind(i,-1))
@@ -255,8 +257,7 @@ func _restart() -> void:
 	_undo()
 
 func _line(i: int) -> void:
-	selected = i if selected!=i else -1
-	exposed = -1
+	selected = -1 if stage==S.HIDE and selected==i else i
 	message = ""
 	_refresh()
 
@@ -268,25 +269,29 @@ func _choose(i: int) -> void:
 			house = -1
 			_enter(S.FOUND)
 			return
-		else: message = "小鼠「你敲的是隔壁呀！」"
+		else: message = "这间屋没动静。再看看红穗的记录。"
 	else:
-		for hole in 3:
-			if G.visible_from(hole,i,G.screens(levers)):
-				selected = hole
-				exposed = hole
-				message = "小鼠「从%s孔看得见尾巴尖！」" % SIDES[hole]
-				_refresh()
-				return
-		_enter(S.FINALE)
-		return
+		selected = -1
+		message = ""
+		if _covered()==3:
+			_enter(S.FINALE)
+			return
 	_refresh()
+
+func _covered() -> int:
+	if house<0: return 0
+	var count := 0
+	var positions := G.screens(levers)
+	for hole in 3:
+		if not G.visible_from(hole,house,positions): count += 1
+	return count
 
 func _reset_rig() -> void:
 	previous = G.screens(levers)
 	slide = 0
 	levers = Vector3i(0,0,1)
-	_line(-1)
 	house = -1
+	_line(-1)
 
 func _shift(i: int,d: int) -> void:
 	message = G.blocked(levers,i,d)
@@ -294,7 +299,6 @@ func _shift(i: int,d: int) -> void:
 		previous = G.screens(levers)
 		slide = 0
 		levers[i] += d
-		exposed = -1
 		_play(SLIDE)
 	else:
 		bump = 0.32
@@ -322,11 +326,11 @@ func _fill_journal() -> void:
 		var move := G.next_move(tracks)
 		if move.x>=0: clue += "|这一步可以从%s调一辆到%s。" % [TRACK_NAMES[move.x],TRACK_NAMES[move.y]]
 	elif stage in [S.WINGS,S.HALL,S.PEEK,S.MODEL,S.FOUND]:
-		goal = "三间小屋只住了一位客人。穿过红幕，从不同的孔看舞台，再去右边的模型敲门。"+_record()
-		clue = "在模型上点一个孔，沿线看哪些门被挡住。|没看见红穗，也能排除一间屋。|中孔看不见，右孔却能看见。哪间屋符合？"
+		goal = "小鼠不会换屋，红围巾露在门外。穿过左边红幕，从前厅看至少两个孔，再到右边桌上的模型敲门。"+_record()
+		clue = "在模型上点一个孔，沿线看哪些门被挡住。|没看见红穗，也能排除一间屋。|把每个孔的记录合起来。还剩两间屋时，去看最后一个孔。"
 	elif stage>=S.HIDE:
 		goal = "这次换小鼠数数。挪动布景，让同一间屋从三个孔都看不到。"
-		clue = "点模型下方的孔试拉视线。|试试松果屋。三条线穿过中轨的位置刚好隔一格。|先把后两片右移，再让前两片靠拢。过低梁前收短吊臂。"
+		clue = "先点一间屋。金线还能通到门口，碰到布景的线就断了。|试试松果屋。三条线穿过中轨的位置刚好隔一格。|先把后两片右移，再让前两片靠拢。过低梁前收短吊臂。"
 	_record_tasks([
 		[[S.INTRO,S.YARD,S.TRACKS],"初雪里的约定","兔脚印上有小爪印，车轮又盖住了小爪印。那根红线带我们找到了开进工坊的景车。"],
 		[[S.SORT,S.DEPOT,S.RAIL,S.CALL],"压住红幕的车","布景升起来了。小鼠还惦记我有没有数到二十，我倒是连调了几次车都记住了。"],
@@ -379,17 +383,30 @@ func _draw() -> void:
 			title = SIDES[view]+"孔"
 			_draw_peek()
 			text = ["小鼠「听得见吗？」","小鼠「刚才是你在挠门吗？」","小鼠「阿嚏！……这声不算。」"][view]
-			text += "\n\n"+_record()
+			text += "\n\n"+("看到了！红围巾露在门外。" if _seen(view) else "只看见布景，没看到红围巾。")
+			text += "\n小鼠一直躲在同一间屋。\n\n"+_record()
 		S.MODEL,S.HIDE:
-			title = "戏台模型" if stage==S.MODEL else "这回我来数"
 			_draw_model()
-			text = "点孔看视线，点小屋敲门。\n金线能通过，黑点表示挡住了。\n\n"+_record() if stage==S.MODEL else "让三个孔都看不见同一间屋。\n点孔看视线，点小屋试躲。"
+			if stage==S.MODEL:
+				title = "小鼠在哪间屋？"
+				text = "下面是前厅的孔，上面是三间屋。\n点孔看视线，金线直通门口。"
+				_observations()
+			else:
+				title = "轮到羊羊躲"
+				text = "点一间屋，看看哪些孔能看见你。\n挪动布景，挡住同一间屋的三条线。"
+				var status := "先点上方的小屋试躲"
+				if house>=0:
+					status = "%s　挡住 %d / 3" % [G.NAMES[house],_covered()]
+					if _covered()==3: status = "再点"+G.NAMES[house]+"躲好"
+				# Keep the right half free for the chapter save notice.
+				_panel(Rect2(815,162,239,51),TEAL)
+				_label(message if message else status,Vector2(818,195),233,20,PAPER)
 	_label(title,Vector2(814,57),280,27,TEAL)
 	var rows := text.split("\n")
 	for row in rows.size():
 		_label(rows[row],Vector2(816,111+row*34),430,22)
-	if message!="":
-		var y := 190 if stage==S.HIDE else 197 if stage==S.TRACKS else 312
+	if message!="" and stage!=S.HIDE:
+		var y := 197 if stage==S.TRACKS else 394 if stage==S.MODEL else 312
 		_panel(Rect2(805,y-28,452,48),TEAL)
 		_label(message,Vector2(809,y+4),444,21,PAPER)
 
@@ -470,6 +487,37 @@ func _draw_peek() -> void:
 		_pic(G.SCENES[blocker],Rect2(153,27,488,488))
 	_pic("peephole",Rect2(95,-26,600,600))
 
+func _observations() -> void:
+	_label("前厅看到的红围巾",Vector2(815,202),430,23,TEAL)
+	for i in 3:
+		var x := 815+145*i
+		var active := selected==i
+		_panel(Rect2(x,217,138,80),TEAL if active else Color("#ecd6ad"),10)
+		var result := "还没看" if not holes.has(i) else "看到了" if _seen(i) else "没看到"
+		_label(SIDES[i]+"孔",Vector2(x,248),138,21,PAPER if active else INK)
+		_label(result,Vector2(x,282),138,23,PAPER if active else INK)
+	var clue := "还没从这个孔看过，回前厅看看吧。"
+	if selected in holes:
+		clue = "看到红穗，小鼠就在能看见的屋里。" if _seen(selected) else "没看到红穗，能看见的屋就排除了。"
+	_label(clue,Vector2(811,343),440,22)
+	if not message:
+		_label("至少看两个孔才能敲门" if holes.size()<2 else "想好后，点上方的小屋敲门",Vector2(811,398),440,23,TEAL)
+
+func _sight(hole: int,room: int,p: Array) -> void:
+	var start := Vector2(54+344*hole,422)
+	var end := Vector2(226+172*room,166)
+	var clear := G.visible_from(hole,room,p)
+	var stop := end if clear else start.lerp(end,0.5)
+	var dim := stage==S.HIDE and selected>=0 and selected!=hole
+	var alpha := 0.35 if dim else 1.0
+	draw_line(start,stop,Color(INK,alpha),9,true)
+	if clear: draw_line(start,stop,Color(GOLD,alpha),5,true)
+	else: draw_dashed_line(start,stop,Color(PAPER,alpha),3,9,true,true)
+
+func _status(x: int,y: int,clear: bool) -> void:
+	_panel(Rect2(x-52,y-27,104,38),Color("#80451e") if clear else TEAL,9)
+	_label("看得见" if clear else "挡住了",Vector2(x-52,y),104,21,PAPER)
+
 func _draw_model() -> void:
 	_pic("snow_stage_model",Rect2(0,0,790,548))
 	var p := G.FIXED if stage==S.MODEL else G.screens(levers)
@@ -477,19 +525,19 @@ func _draw_model() -> void:
 		var x: int = 54+86*HOUSE_X[i]
 		_pic(G.HOUSES[i],Rect2(x-49,13,98,98))
 		_pic("peephole",Rect2(12+344*i,380,84,84))
-		if selected>=0:
-			var start := Vector2(54+344*selected,422)
-			var end := Vector2(x,166)
-			if G.visible_from(selected,i,p): draw_line(start,end,Color("#fff1a3"),6,true)
-			else: draw_line(start,start.lerp(end,0.5),INK,4,true)
+		if stage==S.HIDE and house>=0: _sight(i,house,p)
+		elif selected>=0: _sight(selected,i,p)
 	draw_line(Vector2(55,294),Vector2(743,294),INK,5)
 	for j in 9: draw_circle(Vector2(54+j*86,294),7,PAPER)
 	for i in 3:
 		var x := 54.0+86*lerpf(previous[i],p[i],slide) if stage==S.HIDE else float(54+p[i]*86)
 		_panel(Rect2(x-36,257,72,74),TEAL,6)
 		_pic(G.SCENES[i],Rect2(x-45,249,90,90))
-		if selected>=0 and p[i] in [1+2*selected,2+2*selected,3+2*selected]:
-			draw_circle(Vector2(x,324),8,Color.BLACK)
+	for i in 3:
+		if stage==S.HIDE and house>=0:
+			_status(79+316*i,366,G.visible_from(i,house,p))
+		elif selected>=0:
+			_status(226+172*i,202,G.visible_from(selected,i,p))
 	if stage==S.HIDE:
 		for i in 3:
 			var y := HANDLE_TOP+43+HANDLE_STEP*i
@@ -502,5 +550,5 @@ func _draw_model() -> void:
 		if jam: arm_x += signf(beam-arm_x)*sin(bump*PI/0.32)*24
 		_pic("brass_handle",Rect2(arm_x-16,202 if levers.z else 225,32,62 if levers.z else 39))
 		_panel(Rect2(beam-15,181,30,42),Color("#bc402e") if jam else INK,4)
-		if exposed>=0:
-			_pic("yangyang_hide",Rect2(129+172*house,152,193,144))
+		if house>=0:
+			_pic("yangyang_hide",Rect2(150+172*house,154,145,109))

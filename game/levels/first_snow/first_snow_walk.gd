@@ -22,11 +22,11 @@ func _build() -> void:
 			spots = [[814,"操作接车台"],[1450,"看红幕"]]
 		S.WINGS:
 			room = "snow_wings"
-			objective = "小鼠藏在哪间屋？"
-			spots = [[155,"穿过红幕去前厅"],[500,"查看铃铛屋"],[852,"查看松果屋"],[1190,"查看纽扣屋"],[1490,"看戏台模型"]]
+			objective = "穿过左边的红幕，去前厅找小鼠"
+			spots = [[155,"穿过红幕去前厅"]]
 		S.HALL:
 			room = "snow_theatre"
-			objective = "透过三个孔找小鼠　已看 %d / 3" % flags
+			objective = ("从小孔找红围巾" if flags<2 else "右边桌上有戏台模型")+"　已看 %d / 3" % flags
 			spots = [[190,"回到后台"],[674,"看左孔"],[847,"看中孔"],[1019,"看右孔"],[1280,"看戏台模型"]]
 
 func _near() -> int:
@@ -50,14 +50,16 @@ func interact() -> void:
 func _paint_bank() -> void:
 	draw_texture_rect(textures[room],Rect2(0,0,WIDTH,548),false)
 	for i in 3:
-		var x: int = spots[i+1][0] if stage!=S.DEPOT else 0
 		match stage:
 			S.YARD:
+				var x: int = spots[i+1][0]
 				draw_texture_rect(textures[G.PRINTS[i]],Rect2(x-66,369,132,87),false)
 				if i==1: draw_texture_rect(textures.red_thread,Rect2(x-33,383,66,36),false)
 			S.WINGS:
+				var x: int = [500,852,1190][i]
 				draw_texture_rect(textures[G.HOUSES[i]],Rect2(x-40,126,80,80),false)
 			S.HALL:
+				var x: int = spots[i+1][0]
 				draw_circle(Vector2(x,388),28,INK)
 				draw_texture_rect(textures.peephole,Rect2(x-38,350,76,76),false)
 	if stage==S.DEPOT:
