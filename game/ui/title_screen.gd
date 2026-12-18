@@ -185,7 +185,7 @@ func _show_chapters() -> void:
 		button.reparent(page, false)
 		button.position.x = 456 if not portrait else 18
 		button.size = Vector2(620,70) if not portrait else Vector2(644,58)
-		button.add_theme_font_size_override("font_size",26 if not portrait else 22)
+		button.add_theme_font_size_override("font_size",26 if not portrait else 27)
 		button.pressed.connect(_start_game.bind(entry.checkpoint, true, entry.detail))
 		button.hide()
 		entries.append(button)
@@ -195,7 +195,7 @@ func _show_chapters() -> void:
 		tab.reparent(page, false)
 		tab.position.x = 0 if not portrait else 10+(level%2)*330
 		tab.size = Vector2(408,47) if not portrait else Vector2(320,46)
-		tab.add_theme_font_size_override("font_size",26 if not portrait else 19)
+		tab.add_theme_font_size_override("font_size",26 if not portrait else 24)
 		tab.toggle_mode = true
 		tab.button_group = tabs
 		tab.add_theme_stylebox_override("pressed", _button_style(Color("#ffbf69")))
@@ -212,7 +212,7 @@ func _show_chapters() -> void:
 	var note := Label.new()
 	note.text = "重玩不会覆盖存档。可在任务日志中退出。"
 	note.add_theme_font_override("font", FONT)
-	note.add_theme_font_size_override("font_size",23 if not portrait else 18)
+	note.add_theme_font_size_override("font_size",23 if not portrait else 22)
 	note.position = Vector2(456,445) if not portrait else Vector2(14,620)
 	if portrait: note.size = Vector2(652,48)
 	page.add_child(note)
