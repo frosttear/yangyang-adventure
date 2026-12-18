@@ -7,6 +7,9 @@ const ENDS := [Save.Wind.END,Save.Snow.END,Save.Workshop.Stage.END,Save.Tide.Sta
 
 # The adventure is linear. Keep the highest cleared level across new games.
 static func remember(count: int) -> int:
+	if Save.trial:
+		Save.trial.ends = maxi(count,Save.trial.ends)
+		return Save.trial.ends
 	var old := 0
 	var file := FileAccess.open(PATH,FileAccess.READ)
 	if file and file.get_length()==1:

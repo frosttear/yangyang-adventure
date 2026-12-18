@@ -467,6 +467,8 @@ func _place_save_notice(bottom_margin: float) -> void:
 func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO, moves := PackedByteArray()) -> bool:
 	if replaying:
 		return false
+	if ChapterSave.trial:
+		return ChapterSave.save_checkpoint(progress,detail,moves)
 	if save_notice_tween and save_notice_tween.is_running():
 		save_notice_tween.kill()
 	save_notice.modulate.a = 1.0

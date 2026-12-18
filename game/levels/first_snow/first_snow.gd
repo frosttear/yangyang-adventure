@@ -64,10 +64,7 @@ func _init() -> void:
 	journal.optional_clues = true
 
 func _resume(detail: Vector2i) -> void:
-	var file := FileAccess.open(Save.LETTER,FileAccess.READ)
-	if file and file.get_length()==1:
-		var id := file.get_8()
-		if id<WISHES.size(): wish = id
+	wish = Save.wish()
 	loaded_end = detail.x==S.END
 	_enter(detail.x)
 

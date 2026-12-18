@@ -12,38 +12,56 @@ const SAVE_PATH := "user://chapter.save"
 const FORMAT_VERSION := 1
 
 
+# A trial lives only until the next visit to the title screen.
+static var trial := {}
+
+static func bytes() -> PackedByteArray:
+	if trial: return trial.raw
+	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
+	if not file or file.get_length()>46: return PackedByteArray()
+	return file.get_buffer(file.get_length())
+
+static func wish() -> int:
+	if trial: return trial.wish
+	var file := FileAccess.open(LETTER,FileAccess.READ)
+	if file and file.get_length()==1:
+		var id := file.get_8()
+		if id<3: return id
+	return -1
+
 static func load_checkpoint() -> Checkpoint:
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if file == null or file.get_length() < 2 or file.get_8() != FORMAT_VERSION:
-		return Checkpoint.NONE
-	var checkpoint := file.get_8()
+	return validate(bytes())
+
+static func validate(raw: PackedByteArray) -> Checkpoint:
+	if raw.size()<2 or raw[0]!=FORMAT_VERSION: return Checkpoint.NONE
+	var checkpoint := raw[1]
 	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.FIRST_SNOW:
 		return Checkpoint.NONE
 	if checkpoint == Checkpoint.FIRST_SNOW:
-		if file.get_length()!=4: return Checkpoint.NONE
-		var at := file.get_8()
+		if raw.size()!=4: return Checkpoint.NONE
+		var at := raw[2]
 		if not FirstSnow.STARTS.has(at) and at!=FirstSnow.Stage.END: return Checkpoint.NONE
-		return checkpoint if file.get_8()==0 else Checkpoint.NONE
+		return checkpoint if raw[3]==0 else Checkpoint.NONE
 	if checkpoint == Checkpoint.RAIN:
-		if file.get_length()!=4 or not Rain.valid(file.get_8(),file.get_8()): return Checkpoint.NONE
+		if raw.size()!=4 or not Rain.valid(raw[2],raw[3]): return Checkpoint.NONE
 		return Checkpoint.RAIN
 	if checkpoint == Checkpoint.GARDEN:
-		if file.get_length()!=4 or not Garden.valid(file.get_8(),file.get_8()): return Checkpoint.NONE
+		if raw.size()!=4 or not Garden.valid(raw[2],raw[3]): return Checkpoint.NONE
 		return Checkpoint.GARDEN
 	if checkpoint == Checkpoint.TIDE:
-		var length := file.get_length()
+		var length := raw.size()
 		if length<4 or length>46 or length%2: return Checkpoint.NONE
-		var stage := file.get_8()
-		if stage==Tide.Stage.FIT and file.get_8()>=24: return Checkpoint.NONE
+		var stage := raw[2]
+		if stage==Tide.Stage.FIT and raw[3]>=24: return Checkpoint.NONE
 		if stage>Tide.Stage.TRAIL or (length>4 and stage not in Tide.WINDOWS): return Checkpoint.NONE
 		return Checkpoint.TIDE
 	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP]:
 		var last: int = preload("res://game/levels/windmill/windmill_puzzles.gd").Stage.GROUP if checkpoint == Checkpoint.WINDMILL else preload("res://game/levels/snow/snow_puzzles.gd").Stage.END
 		if checkpoint == Checkpoint.WORKSHOP:
 			last = Workshop.Stage.END
-		if file.get_length() != 4 or file.get_8() > last:
+		if raw.size() != 4 or raw[2] > last:
 			return Checkpoint.NONE
-	elif file.get_length() != 2:
+	elif raw.size() != 2:
 		return Checkpoint.NONE
 	return checkpoint as Checkpoint
 
@@ -53,32 +71,28 @@ static func load_windmill() -> Vector2i:
 
 
 static func load_detail(expected: Checkpoint) -> Vector2i:
-	if load_checkpoint() != expected:
-		return Vector2i.ZERO
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	file.seek(2)
-	return Vector2i(file.get_8(), file.get_8())
-
+	var raw := bytes()
+	if raw.size()<4 or validate(raw)!=expected: return Vector2i.ZERO
+	return Vector2i(raw[2],raw[3])
 
 static func load_moves() -> PackedByteArray:
-	if load_checkpoint()!=Checkpoint.TIDE: return PackedByteArray()
-	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
-	file.seek(4)
-	return file.get_buffer(file.get_length()-4) if file.get_length()>4 else PackedByteArray()
-
+	var raw := bytes()
+	return raw.slice(4) if validate(raw)==Checkpoint.TIDE else PackedByteArray()
 
 static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO, moves := PackedByteArray()) -> bool:
+	var raw := PackedByteArray([FORMAT_VERSION,checkpoint])
+	if checkpoint>=Checkpoint.WINDMILL: raw.append_array(PackedByteArray([detail.x,detail.y]))
+	if checkpoint==Checkpoint.TIDE: raw.append_array(moves)
+	if trial:
+		trial.raw = raw
+		if checkpoint==Checkpoint.SNOW and detail.x==Snow.END: trial.wish = detail.y
+		return true
 	var temporary_path := SAVE_PATH + ".tmp"
 	var file := FileAccess.open(temporary_path, FileAccess.WRITE)
 	if file == null:
 		push_warning("Could not open the chapter save.")
 		return false
-	file.store_8(FORMAT_VERSION)
-	file.store_8(checkpoint)
-	if checkpoint in [Checkpoint.WINDMILL, Checkpoint.SNOW, Checkpoint.WORKSHOP, Checkpoint.TIDE, Checkpoint.GARDEN, Checkpoint.RAIN, Checkpoint.FIRST_SNOW]:
-		file.store_8(detail.x)
-		file.store_8(detail.y)
-	if checkpoint==Checkpoint.TIDE and not moves.is_empty(): file.store_buffer(moves)
+	file.store_buffer(raw)
 	file.flush()
 	var error := file.get_error()
 	file.close()
@@ -125,7 +139,10 @@ static func book_chapter(level: Checkpoint, stage: int) -> int:
 
 
 static func replay_chapters() -> Array[Dictionary]:
-	var checkpoint := load_checkpoint()
+	return chapters_for(bytes())
+
+static func chapters_for(raw: PackedByteArray) -> Array[Dictionary]:
+	var checkpoint := validate(raw)
 	if checkpoint == Checkpoint.NONE:
 		return []
 	var entries: Array[Dictionary] = []
@@ -143,7 +160,7 @@ static func replay_chapters() -> Array[Dictionary]:
 	var starts := []
 	for level in BOOK_STARTS:
 		if level==checkpoint:
-			latest = 5 + starts.size() + book_chapter(checkpoint,load_detail(checkpoint).x)
+			latest = 5 + starts.size() + book_chapter(checkpoint,raw[2])
 		starts.append_array(BOOK_STARTS[level])
 	for i in range(latest + 1):
 		var level := i if i < 5 else (Checkpoint.WINDMILL if i < 9 else Checkpoint.SNOW)
