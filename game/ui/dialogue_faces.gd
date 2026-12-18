@@ -3,6 +3,7 @@ extends RefCounted
 const FONT := preload("res://assets/ui/town-ui.otf")
 const MOUSE := preload("res://assets/market/mouse_4.png")
 const BASE := {
+	"Gakki":[preload("res://assets/shared/gakki.png"),Rect2(0,0,192,192)],
 	"羊羊":[preload("res://assets/characters/idle_0.png"),Rect2(123,37,97,97)],
 	"仔仔":[preload("res://assets/characters/point_0.png"),Rect2(111,10,112,112)],
 	"枫叶":[preload("res://assets/market/maple_4.png"),Rect2(54,17,142,142)],
@@ -15,8 +16,6 @@ const BASE := {
 const SHEETS := {
 	"cast":{"喝喝":Rect2(120,15,235,235),"黑黑":Rect2(512,72,236,236),"兮兮":Rect2(962,35,218,218),"水獭":Rect2(1455,18,224,224)},
 	"friends":{"喝喝":Rect2(146,0,366,366),"黑黑":Rect2(665,154,412,412),"兮兮":Rect2(68,617,400,400),"小老鼠":Rect2(668,642,483,483)},
-	"first_snow_end":{"小狐狸":Rect2(871,185,141,141)},
-	"rain_cast":{"小狐狸":Rect2(273,25,222,222)},
 	"otter_walk":{"水獭":Rect2(57,116,155,155)},
 	"brother":{"哥哥":Rect2(0,0,192,192)},
 	"sister":{"妹妹":Rect2(0,0,192,192)}

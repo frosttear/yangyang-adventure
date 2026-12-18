@@ -21,7 +21,9 @@ var arcade_next := ""
 var board: Texture2D
 var cast: Texture2D
 var props: Texture2D
-var fox_at := 115.0
+var stride := 0.0
+var facing := 1.0
+var gakki_at := 115.0
 var last_beat := -1
 var message := ""
 var buttons: Array[Button] = []
@@ -46,7 +48,7 @@ func setup(at: int,data: int,textures: Dictionary) -> void:
 	props = textures.rain_props
 	if count:
 		pointer = R.route(setting,count)[-1]
-		fox_at = WELLS[pointer].x-39
+		gakki_at = WELLS[pointer].x-39
 	add_child(audio)
 	audio.volume_db = -10
 	for i in 3:
@@ -56,7 +58,7 @@ func setup(at: int,data: int,textures: Dictionary) -> void:
 	_button("放一瓢",Rect2(863,307,175,58),_start.bind(false))
 	_button("连续放水",Rect2(1048,307,194,58),_start.bind(true))
 	_button("泄水复原",Rect2(863,375,175,58),_drain)
-	_button("问狐狸",Rect2(1048,375,194,58),_help)
+	_button("问 Gakki",Rect2(1048,375,194,58),_help)
 	_button("回到猫道" if trial else "去看树根",Rect2(863,438,379,50),_exit)
 	_report()
 
@@ -119,7 +121,7 @@ func _refresh() -> void:
 
 func _report() -> void:
 	if _done():
-		message = "小狐狸「嘘，窗底下又响了。是小鼠在叫咱们吗？」" if trial else "两轮都接住了。树根底下一滴也没漏！"
+		message = "Gakki「嘘，窗底下又响了。是小鼠在叫咱们吗？」" if trial else "两轮都接住了。树根底下一滴也没漏！"
 	elif _failed():
 		if trial:
 			message = ["顶绳被外沿缠住了。","篷脚还够不到地钩。","水流进了树根。","篷布还压着外沿。"][R.route(setting,count)[-1]]
@@ -184,7 +186,8 @@ func _drain() -> void:
 	count = 0
 	show_part = -1
 	pointer = -1
-	fox_at = 115
+	gakki_at = 115
+	facing = 1.0
 	_report()
 
 func _start(auto: bool) -> void:
@@ -193,7 +196,7 @@ func _start(auto: bool) -> void:
 	automatic = auto
 	phase = 0
 	show_part = -1
-	message = "小狐狸「我在下面看着！」" if trial and count==0 else "留意刚才接到水的铜斗。"
+	message = "Gakki「我在下面看着！」" if trial and count==0 else "留意刚才接到水的铜斗。"
 	if not trial: message = "四瓢后缸底排水，闸没关就会倒灌。" if hook==2 else "看看回流这一瓢落到了哪里。"
 	_refresh()
 
@@ -216,7 +219,13 @@ func _process(delta: float) -> void:
 	if beat!=last_beat:
 		last_beat = beat
 		if beat: _play(beat-1)
-	fox_at = move_toward(fox_at,WELLS[R.route(setting,count+1)[-1]].x-39,delta*520)
+	var target: float = WELLS[R.route(setting,count+1)[-1]].x-39
+	if gakki_at != target:
+		facing = signf(target-gakki_at)
+		stride += delta
+	else:
+		stride = 0
+	gakki_at = move_toward(gakki_at,target,delta*520)
 	if phase>=1.18:
 		count += 1
 		pointer = R.route(setting,count)[-1]
@@ -339,9 +348,13 @@ func _draw() -> void:
 			draw_line(Vector2(14,y),Vector2(47,y),Color("#ce9363"),6)
 		for x in [13,48]: draw_line(Vector2(x,310),Vector2(x,478),Color("#92613f"),6)
 		var jump := 48*sin(clampf(phase,0,1)*PI) if pouring and count==0 else 0.0
-		var src := Rect2(1028,534,498,455) if pointer>=0 or pouring else Rect2(6,14,487,449)
-		var x := lerpf(fox_at,62,clampf(jump/48,0,1))
-		draw_texture_rect_region(cast,Rect2(x-46,412-jump,84,76),src)
+		var frame := 4 if pointer>=0 or pouring else 18
+		if pouring and stride>0: frame = 12+int(stride*12)%6
+		var src := R.gakki_frame(frame)
+		var x := lerpf(gakki_at,62,clampf(jump/48,0,1))
+		draw_set_transform(Vector2(x,488-jump),0,Vector2(facing,1))
+		draw_texture_rect_region(cast,Rect2(-42,-84,84,84),src)
+		draw_set_transform(Vector2.ZERO)
 	if pointer>=0:
 		var at: Vector2 = WELLS[pointer]
 		draw_arc(at+Vector2(0,40),61,0,TAU,48,GOLD,3,true)

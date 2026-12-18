@@ -3,8 +3,6 @@ extends "res://game/core/walk_scene.gd"
 const R := preload("res://game/levels/rain/rain_state.gd")
 const S := R.Stage
 const Sound := preload("res://game/levels/garden/garden_sound.gd")
-const FOX := [Rect2(6,14,487,449),Rect2(500,46,519,386),Rect2(1026,36,508,393),
-	Rect2(6,524,479,477),Rect2(492,516,524,475),Rect2(1028,534,498,455)]
 const GOLD := Color("#ffd481")
 const BLUE := Color("#88dce3")
 const MOUSE := preload("res://assets/market/mouse_4.png")
@@ -18,7 +16,7 @@ var snag := 0.0
 var high_step: StaticBody2D
 var clue := -10.0
 var last_tick := -1
-var fox_departure := -1.0
+var gakki_departure := -1.0
 var seen_root := false
 var tug := false
 
@@ -59,9 +57,9 @@ func _build() -> void:
 			ladder_progress = 1
 		if stage==S.ROOTS and flags>>3==0:
 			cat.position = Vector2(750,473)
-			_say("小狐狸「看，树根那儿一直滴水。先把水引开，再回分水棚试试吧。」")
+			_say("Gakki「看，树根那儿一直滴水。先把水引开，再回分水棚试试吧。」")
 		if stage==S.ROOTS and flags>>3==3: cat.position = Vector2(1095,473)
-		if stage==S.COIL: _say("羊羊「这卷绳比洞口还宽呢。」\n小狐狸「我侧身试试，你往旁边让让。」")
+		if stage==S.COIL: _say("羊羊「这卷绳比洞口还宽呢。」\nGakki「我侧身试试，你往旁边让让。」")
 	_refresh()
 
 func _make_step() -> void:
@@ -112,7 +110,7 @@ func _action() -> String:
 			if y<257 and stage==S.TIED:
 				if _near(466,51): return "系个结"
 				if _near(340,74): return "递出线头"
-			elif y<257 and _near(390,126): return ["帮忙送绳卷","拨松标签","","让狐狸带线"][stage-S.COIL]
+			elif y<257 and _near(390,126): return ["帮忙送绳卷","拨松标签","","让 Gakki 带线"][stage-S.COIL]
 			if y<257 and _near(1180,112): return "查看对岸的空环"
 			if y>451 and _near(742,110): return "沿树根试着拉绳"
 		S.WINCH:
@@ -147,7 +145,7 @@ func interact() -> void:
 			_say("哒，哒。雨点落进铜斗，另一串脚印却往树屋去了。")
 		"翻看叶背":
 			_advance(S.TRAIL,flags|2)
-			_say("羊羊「叶背上有白毛……看，那截白尾巴往树屋去了！」")
+			_say("羊羊「叶背上有黑毛……看，那条卷尾巴往树屋去了！」")
 		"听窗边的敲击": _next(S.REVEAL)
 		"查看对岸的空环": _say("羊羊「树杈顶上有条缝，能看见槽底。」")
 		"沿树根试着拉绳":
@@ -156,26 +154,26 @@ func interact() -> void:
 		"帮忙送绳卷":
 			await _travel(1.8)
 			_advance(S.TAG)
-			_say("小狐狸「别拉，我能退出来。」\n羊羊「没拉呀。你看，那小标签倒过去了。」")
+			_say("Gakki「别拉，我能退出来。」\n羊羊「没拉呀。你看，那小标签倒过去了。」")
 		"拨松标签":
 			cat.touch_swat_requested = true
 			_advance(S.TIED)
 			_say("绳卷底下还绕着一截很长的细线。")
-		"递出线头": _say("小狐狸「我都拽到头了。你那边动没动？」\n羊羊「没动。整根线都让你抽走了。」")
+		"递出线头": _say("Gakki「我都拽到头了。你那边动没动？」\n羊羊「没动。整根线都让你抽走了。」")
 		"系个结":
 			cat.touch_swat_requested = true
 			_advance(S.CROSS)
-			_say("小狐狸「这回我咬住。你那头……」\n羊羊「拿着呢。」")
-		"让狐狸带线":
+			_say("Gakki「这回我咬住。你那头……」\n羊羊「拿着呢。」")
+		"让 Gakki 带线":
 			await _travel(3.0)
 			_make_step()
 			_advance(S.WINCH)
-			_say("小狐狸「唔！唔！」\n羊羊「看见啦。先别说话，当心线掉了。」")
+			_say("Gakki「唔！唔！」\n羊羊「看见啦。先别说话，当心线掉了。」")
 		"看看槽底","看野花旁的滴水":
 			seen_root = true
 			if stage==S.ROOTS:
 				_refresh()
-				_say("羊羊「这水是从右边那片宽叶底下流过来的！」" if flags>>3==0 else "小狐狸「回分水棚试试？我留在这儿看水往哪儿流。」")
+				_say("羊羊「这水是从右边那片宽叶底下流过来的！」" if flags>>3==0 else "Gakki「回分水棚试试？我留在这儿看水往哪儿流。」")
 				return
 			_say("树槽底是连着的。水珠从另一头滚出来，滴进花丛。")
 		"转动卷轴":
@@ -207,9 +205,9 @@ func interact() -> void:
 			await _travel(1.15)
 			_hook(3)
 			if stage==S.ROOTS:
-				_say("小狐狸「拉拉看！系哪边，叶尖就朝哪边。」\n羊羊「得找个接得住水的地方。那口小缸……还有旁边的花圃。」")
+				_say("Gakki「拉拉看！系哪边，叶尖就朝哪边。」\n羊羊「得找个接得住水的地方。那口小缸……还有旁边的花圃。」")
 			else:
-				_say("小狐狸衔住了另一头。\n羊羊「这头我拿着。你可咬稳了啊。」")
+				_say("Gakki 衔住了另一头。\n羊羊「这头我拿着。你可咬稳了啊。」")
 		"解开旧钉","解开木桩":
 			_hook(3)
 			_say("线头回到爪心，可以换个挂点。")
@@ -229,7 +227,7 @@ func interact() -> void:
 func _hook(value: int) -> void:
 	_advance(stage,(flags&7)|(value<<3))
 	if stage==S.ROOTS and value in [1,2]:
-		_say("小狐狸「系牢了！我在这儿看着，你上折梯回分水棚放水试试。」")
+		_say("Gakki「系牢了！我在这儿看着，你上折梯回分水棚放水试试。」")
 
 func _travel(seconds: float) -> void:
 	locked = true
@@ -248,8 +246,8 @@ func _process(delta: float) -> void:
 			objective = "花圃有两条沟，靠木桩那条还干着"
 		else: objective = "把线系在折梯两侧的挂点之一"
 	if stage==S.LANE:
-		if fox_departure<0 and flags==0 and cat.position.x>=740:
-			fox_departure = elapsed
+		if gakki_departure<0 and flags==0 and cat.position.x>=740:
+			gakki_departure = elapsed
 		var beat := int(elapsed/0.75)
 		if beat!=last_tick:
 			last_tick = beat
@@ -257,7 +255,7 @@ func _process(delta: float) -> void:
 			elif beat%8==6: _tap(preload("res://assets/audio/lantern-click.wav"))
 		if flags&1 and elapsed-clue>1.6 and cat.position.x>1235:
 			_advance(S.TRAIL,flags)
-			_say("雨歇了一瞬。白尾尖朝右边的窗户去了。")
+			_say("雨歇了一瞬。卷尾巴朝右边的窗户去了。")
 	if tug and (countdown<=0 or not _near(742,145)): tug = false
 
 func _plank(a: Vector2,b: Vector2,w := 12.0) -> void:
@@ -265,10 +263,10 @@ func _plank(a: Vector2,b: Vector2,w := 12.0) -> void:
 	draw_line(a,b,Color("#966039"),w,true)
 	draw_line(a-Vector2(0,w*0.32),b-Vector2(0,w*0.32),Color("#d5a469"),2,true)
 
-func _fox(frame: int,x: float,y: float,left := false) -> void:
-	var src: Rect2 = FOX[frame]
+func _gakki(frame: int,x: float,y: float,left := false) -> void:
+	var src: Rect2 = R.gakki_frame(frame)
 	draw_set_transform(world.position+Vector2(x,y),0,Vector2(-1 if left else 1,1))
-	var size := src.size*0.244
+	var size := Vector2(126,126)
 	draw_texture_rect_region(textures.rain_cast,Rect2(Vector2(-size.x/2,-size.y),size),src)
 	draw_set_transform(world.position)
 
@@ -294,12 +292,12 @@ func _paint_bank() -> void:
 func _lane() -> void:
 	_prop(R.BEAM,Rect2(648,149,544,66))
 	var t := fmod(elapsed,6)
-	# Only the rain and the leaves repeat. The fox crosses once on approach.
-	var run := elapsed-fox_departure
-	if stage==S.LANE and fox_departure>=0 and run<2.3:
-		var fox_x := 1054+run*172
-		_prop(R.POLES,Rect2(fox_x+29,123,82,29))
-		draw_texture_rect_region(textures.rain_cast,Rect2(fox_x-52,124+14*sin(run*6),51,44),Rect2(11,51,218,188))
+	# Only the rain and the leaves repeat. Gakki crosses once on approach.
+	var run := elapsed-gakki_departure
+	if stage==S.LANE and gakki_departure>=0 and run<2.3:
+		var gakki_x := 1054+run*172
+		_prop(R.POLES,Rect2(gakki_x+29,123,82,29))
+		draw_texture_rect_region(textures.rain_cast,Rect2(gakki_x-52,124+14*sin(run*6),51,44),R.gakki_frame(5))
 	for i in 5:
 		var p := Vector2(846+i*57,140+sin(i*3.0+t*2)*4)
 		draw_circle(p,8,Color("#d6e78a"))
@@ -326,7 +324,7 @@ func _tree() -> void:
 		draw_arc(p,13,0,TAU,24,GOLD,5,true)
 	if stage<=S.CROSS and not moving:
 		var dx := sin(PI*journey)*83 if stage==S.COIL and locked else 0.0
-		_fox(3 if stage==S.COIL else 4,388+dx,247+dx*0.69)
+		_gakki(1 if stage==S.COIL else 2 if stage in [S.TIED,S.CROSS] else 0,388+dx,247+dx*0.69)
 		if stage==S.COIL and locked:
 			draw_rect(Rect2(480+640*journey,272,24,14),CREAM)
 		if stage==S.TAG: draw_rect(Rect2(440,224,26,16),CREAM)
@@ -336,18 +334,18 @@ func _tree() -> void:
 		draw_polyline(PackedVector2Array([a,Vector2(562,268),cat.position-Vector2(0,22)]),GOLD,4,true)
 		draw_circle(a,9,Color.TOMATO)
 	if stage==S.TIED or stage==S.CROSS:
-		draw_line(a,Vector2(421,194),CREAM,2)
+		draw_line(a,Vector2(448,181),CREAM,2)
 	if moving:
 		var pos := Vector2(498,292).lerp(Vector2(1132,318),minf(1,journey*1.33))
 		pos.y -= 89*clampf((journey-0.75)*4,0,1)
-		_fox(1+int(elapsed*8)%2,pos.x,pos.y)
-		var mouth := pos+Vector2(48,-51)
+		_gakki(6+int(elapsed*12)%6,pos.x,pos.y)
+		var mouth := pos+Vector2(52,-65)
 		var bend := Vector2(800,298)
 		if pos.x>800: draw_polyline(PackedVector2Array([a,bend,mouth]),CREAM,3,true)
 		else: draw_line(a,mouth,CREAM,3,true)
 	elif stage>=S.WINCH:
 		if stage==S.WINCH:
-			_fox(4,1450,247,true)
+			_gakki(3,1450,247,true)
 			var high := Vector2(1250,148)
 			_plank(Vector2(1250,182),Vector2(1250,138),8)
 			draw_arc(high,16,0,PI*1.55,24,GOLD,5,true)
@@ -356,6 +354,7 @@ func _tree() -> void:
 			var line := PackedVector2Array([a,Vector2(510,313).lerp(Vector2(510,217),t),
 				Vector2(807,292).lerp(Vector2(807,217),t),Vector2(1104,313).lerp(Vector2(1104,217),t),
 				b,high.lerp(b,maxf(0,(pulling-0.4)/0.6))])
+			draw_line(line[-1],Vector2(1390,184),CREAM,3,true)
 			draw_polyline(line,CREAM,3,true)
 			draw_circle(a.lerp(line[1],snag),7,Color("#ff5f4c"))
 			draw_line(a,a.lerp(b,maxf(0,(pulling-0.4)/0.6)),Color("#daa460"),7)
@@ -365,7 +364,7 @@ func _tree() -> void:
 		for i in 4:
 			if i*56<237*ladder_progress: _plank(Vector2(1360,246+i*56),Vector2(1456,246+i*56),7)
 	if stage>=S.SHED:
-		_fox(4 if hook==0 else 5,960+journey*35 if locked and hook==0 and _near(1040,120) else 960,473)
+		_gakki(0 if hook==0 else 2,960+journey*35 if locked and hook==0 and _near(1040,120) else 960,473)
 		if stage==S.ROOTS:
 			_prop(R.AWNING,Rect2(184,358,156,117))
 		_prop(R.BUCKET,Rect2(1184,415,46,58))
