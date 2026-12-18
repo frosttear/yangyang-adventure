@@ -44,6 +44,8 @@
 
 ### 近期改动与维护记录
 
+- 主菜单进入时重置共享视口的横向偏移，避免从集市退出重玩时菜单移出屏幕。第一关互动提示跟随羊羊，避开底部操作条。
+
 - 第一关拨开门栓时小熊移到车旁，二楼同时关闭对话。主菜单、存档、日志、回顾与绘本按钮共用 game/ui/button_style.gd。竖屏菜单底部给版本号留出空间，网页按实际逻辑宽度计算画布比例。
 
 - 标题页竖屏改为单列菜单。存档管理、场景回顾、章节选择和片尾演出会按逻辑窗口缩放居中；场景回顾竖屏改为两列卡片，结局镜头与演出表使用竖向排版，旋转设备时重新布局。窄屏下存档管理文字同步放大。界面回归在 390×844 与 844×390 浏览器视口完成。
@@ -180,7 +182,7 @@ Web 加载页随机轮播八关场景，每轮每关一次，跨轮避免连续�
 
 第十三至十六章在弹弹工坊展开。第十五章需要根据运动方向选出绞盘联动的两处，再根据排练记录推理完整路线。连线存档沿用旧前缀编号 0–5，其余尝试由 Workshop.trace_paths() 编码，勿重排。两轮找茬提供密室线索，最后一次由玩家亲手制造差异。详见[剧情、机关解法与验收条件](docs/levels/WORKSHOP.md)。第三关结局预载 assets/workshop 下的 12 张 WebP。原始房间和车图保存在 references/workshop。第四关追加存档编号 8，阶段编号见 game/levels/workshop/workshop_state.gd，勿重排。旧版按阶段复用最后一个字节保存找茬标记、线索和纸偶排列、穿线孔、连线路程或投影设置。第四关完整通关和章节重玩已通过本地回归，Chromium 横屏验证了第三关结局预载与找茬触屏存档。
 
-- game/levels/workshop/workshop.gd 负责剧情、纸偶试演和投影，game/levels/workshop/workshop_walk.gd 负责横版探索，game/levels/workshop/workshop_photo.gd 负责两轮找茬、描图和最后的门影。找茬可并排或单图切换，手记可看当前阶段的标记照并离场。
+- game/levels/workshop/workshop.gd 负责剧情、纸偶试演和投影，game/levels/workshop/workshop_walk.gd 负责横版探索，game/levels/workshop/workshop_photo.gd 负责两轮找茬、描图和最后的门影。找茬可并排或单图切换，探索时通过任务日志的「照片与线索」查看标记照、已发现的线索和离场入口。
 - 第四关回归用 `XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s references/workshop/regression.gd`。覆盖第三关结局入口、存档恢复、两轮找茬、跳箱取线索、试演重排、穿线、乘车、找门影、通关及章节列表。
 
 ## 第八部分《初雪，轮到我躲了》

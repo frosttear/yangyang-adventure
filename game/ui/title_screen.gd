@@ -17,6 +17,8 @@ var chapter_level := -1
 
 
 func _ready() -> void:
+	# The scrolling market and the title share the root viewport.
+	get_viewport().canvas_transform = Transform2D.IDENTITY
 	ChapterSave.trial = {}
 	get_window().size_changed.connect(_layout_touch_title, CONNECT_DEFERRED)
 	get_window().size_changed.connect(_resize_popup, CONNECT_DEFERRED)

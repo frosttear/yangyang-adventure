@@ -38,6 +38,7 @@ var hud_layer: CanvasLayer
 var met_dog := false
 var objective: Label
 var hint: Label
+var objective_panel: PanelContainer
 var hint_panel: PanelContainer
 var controls_panel: PanelContainer
 var save_notice: PanelContainer
@@ -338,6 +339,28 @@ func _update_hud() -> void:
 			prompt = "E  " + prompt
 	hint.text = prompt
 	hint_panel.visible = not prompt.is_empty()
+	if not prompt.is_empty():
+		_place_hint()
+
+
+func _place_hint() -> void:
+	var feet := cat.get_global_transform_with_canvas().origin
+	hint_panel.reset_size()
+	var extent := hint_panel.size
+	var left := clampf(feet.x - extent.x * 0.5, 12, 1268 - extent.x)
+	var below := TouchControls.SCENE_HEIGHT - extent.y - 10
+	if not touch_controls.visible:
+		below = controls_panel.position.y - extent.y - 8
+	var top := feet.y - 86 - extent.y
+	for y in [top, feet.y + 14, below]:
+		if y < 8 or y > below: continue
+		var area := Rect2(Vector2(left, y), extent).grow(5)
+		if area.intersects(objective_panel.get_rect()): continue
+		if dialogue_panel.visible and area.intersects(dialogue_panel.get_rect()): continue
+		if journal.open_button.visible and area.intersects(journal.open_button.get_rect()): continue
+		hint_panel.position = area.position + Vector2(5, 5)
+		return
+	hint_panel.position = Vector2(left, below)
 
 
 func _say(speaker: Speaker, line: String, item: Texture2D = null) -> void:
@@ -355,9 +378,9 @@ func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud_layer = hud
 	add_child(hud)
-	var panel := _panel(hud, Vector2(18, 15), Color("#fff4dd"))
+	objective_panel = _panel(hud, Vector2(18, 15), Color("#fff4dd"))
 	var column := VBoxContainer.new()
-	panel.add_child(column)
+	objective_panel.add_child(column)
 	location_label = Label.new()
 	location_label.add_theme_font_size_override("font_size", 24)
 	location_label.add_theme_color_override("font_color", INK)
@@ -686,7 +709,7 @@ func _close_opening() -> void:
 
 func _enable_touch_controls() -> void:
 	TouchControls.fit_game(get_window(), hud_layer.visible)
-	hint_panel.position = Vector2(394, TouchControls.SCENE_HEIGHT + 30)
+	hint.add_theme_font_size_override("font_size", 22)
 	_place_save_notice(TouchControls.STRIP_HEIGHT + 8)
 	controls_panel.hide()
 	touch_controls.show()

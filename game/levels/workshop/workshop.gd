@@ -14,6 +14,7 @@ var bits := 0
 var walk: Walk
 var selected := -1
 var feedback := ""
+var evidence_button: Button
 var notes := false
 var large := false
 var after := true
@@ -27,7 +28,7 @@ const GUIDES := {
 	S.FLASH:"先看轮廓，再比较那些在原地转动的东西。",
 	S.BLADE:"从风车往下看，留意戏台脚边。",
 	S.AXLE:"检查前厅右侧的高架，看看轴头的形状。",
-	S.CLUES:"前厅的钟和戏台、道具间的镜灯都值得检查。手记会记下发现。",
+	S.CLUES:"前厅的钟和戏台、道具间的镜灯都值得检查。日志里可以翻看照片和线索。",
 	S.CAST:"分清哪些线索来自镜子，哪些是直接看到或听到的。",
 	S.STRING:"看看长桌抽屉上留下的孔。",
 	S.ROLL:"排练照在白幕右侧的工作台上。",
@@ -46,7 +47,22 @@ func _init() -> void:
 	level_name = "第四关"
 
 func _resume(detail: Vector2i) -> void:
+	evidence_button = journal._action("照片与线索", _open_evidence)
+	journal.header.add_child(evidence_button)
+	journal.header.move_child(evidence_button, journal.header.get_child_count()-2)
 	_enter(detail.x,detail.y)
+
+
+func _open_evidence() -> void:
+	journal.toggle()
+	_notes()
+
+
+func _close_evidence() -> void:
+	var return_to_journal := closeup < 0
+	_notes()
+	if return_to_journal: journal.toggle()
+
 
 func _enter(at: int, data := 0, room := -1, x := -1) -> void:
 	if walk:
@@ -73,7 +89,6 @@ func _enter(at: int, data := 0, room := -1, x := -1) -> void:
 		walk.used.connect(_use)
 		walk.journal_requested.connect(journal.toggle)
 		walk.controls.activated.connect(journal.set_strip_visible.bind(true))
-		walk.map_requested.connect(_notes)
 		if stage==S.CLUES and bits&7==7: walk.objective = "线索齐了。到道具间的长桌试演。"
 		if stage==S.CAMERA: walk._say("羊羊按下第四个爪印，门在身后咔哒一声锁上了。")
 		if stage==S.BLADE: walk._say("喝喝「谁多按了一回？我数出五个爪印了！」\n兮兮「你看最底下那个，比咱们的都小。」")
@@ -121,6 +136,7 @@ func _notes() -> void:
 
 func _fill_journal() -> void:
 	journal.opening_story = "寄完信，羊羊在驿站隔壁遇到了三只猫。弹弹工坊的逃跑屋开门了，大家约好一起进去玩。"
+	evidence_button.visible = walk != null
 	if walk: walk.controls.reset_input()
 	journal.tasks.clear()
 	for i in W.chapter(stage)+1:
@@ -137,7 +153,7 @@ func _fill_journal() -> void:
 func _input(event: InputEvent) -> void:
 	if loading or journal.overlay.visible: return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
-		if notes: _notes()
+		if notes: _close_evidence()
 		elif stage==S.CAST: _enter(S.CLUES,bits,1,735)
 		else: return
 		get_viewport().set_input_as_handled()
@@ -149,7 +165,7 @@ func _refresh() -> void:
 	_layout_journal(not notes and stage!=S.END,walk)
 	queue_redraw()
 	if notes:
-		_button("收起手记",Rect2(874,395,315,58),_notes,true)
+		_button("返回日志" if closeup<0 else "收起特写",Rect2(874,395,315,58),_close_evidence,true)
 		if not journal.replaying:
 			_button("拉红绳离场",Rect2(874,464,315,56),_title)
 		if closeup==2:
@@ -424,7 +440,7 @@ func _draw() -> void:
 		_text("在同一位置切换两张照片。点出变化，原图和新图都会留下标记。",850,294,370)
 		return
 	_panel(Rect2(842,16,420,516),PAPER)
-	_text("工坊手记" if notes else "弹弹工坊",867,57,236,22,TEAL)
+	_text("照片与线索" if notes and closeup<0 else "弹弹工坊",867,57,236,22,TEAL)
 	if notes:
 		if closeup>=0:
 			_detail(closeup)
@@ -444,7 +460,7 @@ func _draw() -> void:
 				_text(CLUES[2-closeup],867,133,350)
 				_text("兮兮「我抬的是左爪。镜子里呢？」" if closeup==0 else "传送带向右转动，先响一声，过一会儿又响一声。",867,252,350,22,TEAL)
 			return
-		_text(walk.objective,867,111,363)
+		_text("排练照上的标记" if stage>S.FLASH else "工坊里的排练照",867,111,363)
 		if stage==S.CLUES: _text(_clues(),867,200,360,20,TEAL)
 		elif stage>=S.PROJECT: _text("纸带上的印记\n麦穗 · 杯 · 线轴 · 方块 · 奶酪",867,239,360,21,TEAL)
 		return

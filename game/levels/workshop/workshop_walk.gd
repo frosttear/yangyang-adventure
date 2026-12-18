@@ -12,7 +12,7 @@ signal used(action: String)
 func _build() -> void:
 	heading = W.TITLES[W.chapter(stage)]
 	objective = W.GOALS[stage]
-	map_label = "工坊手记"
+	map_label = ""
 	_solid(0,490,WIDTH,60)
 	cat.position = Vector2(spawn*K,490)
 	# Floor between the posts in the hall, prop room and projection room.
