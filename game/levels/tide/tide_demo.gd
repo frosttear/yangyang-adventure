@@ -444,8 +444,6 @@ func _refresh() -> void:
 	if busy:
 		for child in buttons.get_children():
 			if child.text=="回合集": continue
-			child.add_theme_stylebox_override("disabled",child.get_theme_stylebox("normal"))
-			child.add_theme_color_override("font_disabled_color",child.get_theme_color("font_color"))
 			child.disabled = true
 		if waiting:
 			_button("下一波",Rect2(720,448,490,62),_next_wave,true)

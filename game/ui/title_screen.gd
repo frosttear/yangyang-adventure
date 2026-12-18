@@ -132,7 +132,7 @@ func _confirm_start(resume: Button) -> void:
 	var confirm := _menu_button("确认重新开始", 208)
 	confirm.reparent(card, false)
 	confirm.position.x = 425
-	confirm.add_theme_stylebox_override("normal", _button_style(Color("#f4bd91")))
+	confirm.add_theme_stylebox_override("normal", _button_style(Color("#93452e")))
 	confirm.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
 	responsive_popup = card
 	_fit_popup(card)
@@ -208,7 +208,7 @@ func _show_chapters() -> void:
 		tab.size = Vector2(408,47) if not portrait else Vector2(320,46)
 		tab.toggle_mode = true
 		tab.button_group = tabs
-		tab.add_theme_stylebox_override("pressed", _button_style(Color("#ffbf69")))
+		tab.add_theme_stylebox_override("pressed", _button_style(Color("#176357")))
 		tab.add_theme_stylebox_override("hover_pressed", tab.get_theme_stylebox("pressed"))
 		tab.toggled.connect(func(active: bool) -> void:
 			if active:

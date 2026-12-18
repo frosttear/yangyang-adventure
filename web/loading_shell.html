@@ -18,15 +18,16 @@
 		}
 		body { font: 16px system-ui, sans-serif; }
 		#safe-frame {
-			position: fixed; display: grid; place-items: center;
+			position: fixed; overflow: hidden;
 			inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
 				env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 		}
+		#screen { position: absolute; inset: 0; display: grid; place-items: center; }
 		#stage { width: 100%; height: 100%; overflow: hidden; overflow: clip; }
 		#canvas {
 			display: block; width: 100%; height: 100%; outline: none; touch-action: none;
 		}
-		#status { position: fixed; inset: 0; display: grid; place-items: end center; }
+		#status { position: absolute; inset: 0; display: grid; place-items: end center; }
 		@keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
 		.story-scene {
 			inset: 0;
@@ -48,7 +49,7 @@
 	$GODOT_HEAD_INCLUDE
 </head>
 <body>
-	<div id="safe-frame"><div id="stage"><canvas id="canvas">此浏览器无法显示游戏画面。</canvas></div></div>
+	<div id="safe-frame"><div id="screen"><div id="stage"><canvas id="canvas">此浏览器无法显示游戏画面。</canvas></div>
 	<div id="status">
 		<div id="status-panel">
 			<div id="status-line">
@@ -60,7 +61,24 @@
 			<noscript>请启用 JavaScript 后刷新页面。</noscript>
 		</div>
 	</div>
+	</div></div>
 	<script>
+		const safeFrame = document.querySelector('#safe-frame');
+		const gameScreen = document.querySelector('#screen');
+		const installed = matchMedia('(display-mode: standalone)');
+		let sideways = false;
+		function orientGame() {
+			const w = safeFrame.clientWidth, h = safeFrame.clientHeight;
+			sideways = (installed.matches || navigator.standalone === true)
+				&& navigator.maxTouchPoints > 0 && w < h;
+			gameScreen.style.width = (sideways ? h : w) + 'px';
+			gameScreen.style.height = (sideways ? w : h) + 'px';
+			gameScreen.style.transformOrigin = 'top left';
+			gameScreen.style.transform = sideways ? 'translateX(' + w + 'px) rotate(90deg)' : '';
+		}
+		orientGame();
+		new ResizeObserver(orientGame).observe(safeFrame);
+		installed.addEventListener('change', orientGame);
 		// Begin before the engine script arrives. Reuse the chapter art cache.
 		const stopStorySlides = (() => {
 			const scenes = ['loading.webp', 'windmill/river.webp', 'snow/slope.webp',
@@ -140,9 +158,34 @@
 
 			// Measure the safe rectangle, including when Safari moves the cutout on rotation.
 			// Godot polls the canvas dimensions in manual resize mode.
-			const frame = document.querySelector('#safe-frame');
+			const frame = gameScreen;
 			const canvas = document.querySelector('#canvas');
 			const stage = document.querySelector('#stage');
+			// Godot normalizes client coordinates against the transformed canvas rect.
+			// Invert the quarter turn in normalized space, including the clipped strip.
+			function remapInput(event) {
+				if (!sideways) return;
+				const r = canvas.getBoundingClientRect();
+				if (!r.width || !r.height) return;
+				const position = point => ({
+					clientX: r.left + (point.clientY - r.top) * r.width / r.height,
+					clientY: r.top + (r.right - point.clientX) * r.height / r.width,
+				});
+				if (event.changedTouches) {
+					const points = Array.from(event.changedTouches, t => ({
+						identifier: t.identifier, ...position(t)
+					}));
+					Object.defineProperty(event, 'changedTouches', {value: points});
+				} else {
+					const mapped = position(event);
+					mapped.movementX = event.movementY * r.width / r.height;
+					mapped.movementY = -event.movementX * r.height / r.width;
+					for (const [key,value] of Object.entries(mapped))
+						Object.defineProperty(event, key, {value});
+				}
+			}
+			for (const type of ['touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','mousemove'])
+				window.addEventListener(type, remapInput, {capture:true, passive:true});
 			let sceneAspect = 0, stretch = 1, walking = false;
 			canvas.fitScene = (aspect, scale, controls) => {
 				walking = controls;
@@ -156,6 +199,7 @@
 				stage.style.height = (fill ? h : Math.min(h, w / aspect)) + 'px';
 			};
 			function fitCanvas() {
+				orientGame();
 				if (sceneAspect) canvas.fitScene(sceneAspect, stretch, walking);
 				const ratio = window.devicePixelRatio || 1;
 				const width = Math.max(1, Math.round(frame.clientWidth * ratio));

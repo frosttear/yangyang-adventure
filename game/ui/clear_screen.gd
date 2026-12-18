@@ -22,8 +22,8 @@ static func stamp(parent: Control, title: String) -> void:
 	var plaque := StyleBoxFlat.new()
 	plaque.bg_color = Color("#184d47f5")
 	plaque.border_color = Color("#edbd77")
-	plaque.set_border_width_all(2)
-	plaque.set_corner_radius_all(14)
+	plaque.border_width_left = 5
+	plaque.set_corner_radius_all(3)
 	plaque.content_margin_left = 19
 	plaque.content_margin_right = 19
 	plaque.content_margin_top = 7
@@ -32,15 +32,7 @@ static func stamp(parent: Control, title: String) -> void:
 	label.add_theme_stylebox_override("normal", plaque)
 
 static func primary(button: Button) -> void:
-	for state in ["normal", "hover", "focus", "pressed"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#ffde91") if state != "normal" else CREAM
-		style.border_color = Color("#bf7935")
-		style.set_border_width_all(3)
-		style.set_corner_radius_all(16)
-		button.add_theme_stylebox_override(state, style)
-		button.add_theme_color_override("font_" + state + "_color", INK)
-	button.add_theme_color_override("font_color", INK)
+	preload("res://game/ui/button_style.gd").apply(button, true)
 	button.add_theme_font_size_override("font_size", 26)
 	button.custom_minimum_size = Vector2(215, 62)
 

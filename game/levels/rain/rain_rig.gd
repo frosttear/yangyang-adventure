@@ -70,15 +70,7 @@ func _button(label: String,r: Rect2,callback: Callable,clear := false) -> void:
 	b.add_theme_font_override("font",FONT)
 	b.add_theme_font_size_override("font_size",24)
 	b.focus_mode = FOCUS_NONE
-	for mode in ["normal","hover","pressed","disabled"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color.TRANSPARENT if clear else Color("#266260" if mode=="normal" else "#3a7774")
-		if mode=="disabled" and not clear: style.bg_color = Color("#687370")
-		style.set_corner_radius_all(12)
-		if mode=="hover" or mode=="pressed":
-			style.set_border_width_all(2)
-			style.border_color = GOLD
-		b.add_theme_stylebox_override(mode,style)
+	preload("res://game/ui/button_style.gd").apply(b, true, clear)
 	b.pressed.connect(callback)
 	buttons.append(b)
 	add_child(b)
@@ -103,9 +95,6 @@ func _refresh() -> void:
 		if not arcade_next.is_empty(): next_button.text = arcade_next
 		next_button.position.y = 350
 		next_button.size.y = 76
-		for mode in ["normal","hover","pressed"]:
-			next_button.get_theme_stylebox(mode).bg_color = GOLD if mode=="normal" else CREAM
-			next_button.add_theme_color_override("font_color" if mode=="normal" else "font_"+mode+"_color",DARK)
 		queue_redraw()
 		return
 	for i in 3: buttons[i].disabled = pouring

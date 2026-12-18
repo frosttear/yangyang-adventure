@@ -398,7 +398,14 @@ func _build_hud() -> void:
 	controls_panel.add_child(controls)
 
 	hint_panel = _panel(hud, Vector2(1050, 497), Color("#fff4dd"))
+	var ribbon := StyleBoxFlat.new()
+	ribbon.bg_color = Color("#fff4dded")
+	ribbon.set_content_margin_all(9)
+	ribbon.border_color = Color("#b47836")
+	ribbon.border_width_left = 5
+	hint_panel.add_theme_stylebox_override("panel", ribbon)
 	hint = Label.new()
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_font_size_override("font_size", 17)
 	hint.add_theme_color_override("font_color", INK)
 	hint_panel.add_child(hint)
@@ -693,6 +700,7 @@ func _story_button(label: String, action: Callable) -> Button:
 	proceed.theme = hud_theme
 	proceed.custom_minimum_size = Vector2(170, 55)
 	proceed.add_theme_font_size_override("font_size", 21)
+	preload("res://game/ui/button_style.gd").apply(proceed, true)
 	proceed.pressed.connect(action)
 	return proceed
 
