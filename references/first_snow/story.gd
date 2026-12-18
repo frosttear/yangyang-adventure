@@ -27,7 +27,7 @@ func restore():
 
 func button(label):
 	for b in story.find_children("*","Button",true,false):
-		if b.visible and b.text==label:
+		if b.visible and b.text.get_slice("\n",0)==label:
 			b.pressed.emit()
 			await frames()
 			return
@@ -180,8 +180,21 @@ func run():
 	await tap(1031,477)
 	assert(story.levers==Vector3i(0,0,1) and story.house==-1)
 	await tap(398,62)
-	for name in ["右移","靠拢","右移","收短","右移","伸长"]: await button(name)
+	await button("靠拢")
+	assert(story._screens()==[1,3,4] and story.blocked_screens==[0,1])
+	var positions := [[1,4,5],[2,3,5],[2,3,5],[2,3,4],[2,4,5],[2,4,6]]
+	var moves := ["右移","靠拢","右移","收短","右移","伸长"]
+	for step in moves.size():
+		await button(moves[step])
+		assert(story._screens()==positions[step])
+		if step==2: assert(story.message.contains("低梁"))
 	assert(story._covered()==3 and story.stage==S.HIDE)
+	for undo in ["收短","左移","伸长","分开","左移"]:
+		await button(undo)
+	assert(story._screens()==[1,3,4])
+	for step in [0,1,3,4,5]:
+		await button(moves[step])
+		assert(story._screens()==positions[step])
 	await button("松果屋")
 	assert(story.stage==S.QUIET)
 	var saves := []

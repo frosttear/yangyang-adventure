@@ -6,6 +6,8 @@
 
 后文保留分镜和对白草案，实际台词见 [game/levels/first_snow/first_snow.gd](../../game/levels/first_snow/first_snow.gd)，谜题规则见 [game/levels/first_snow/first_snow_state.gd](../../game/levels/first_snow/first_snow_state.gd)。
 
+捉迷藏每按一次，箭头所指的布景各走一格。屋顶和树相向或背向移动，树和桥同向移动，伸缩吊臂只移动桥。移动时金边标记联动布景，受阻时闪红并说明原因。
+
 | 章节 | 当前可玩流程 |
 |---|---|
 | 29 | 调查三处雪痕，按覆盖关系排序。辨认去程岔轨后，比较四道车辙的缺口、红线与爪印。可以返回拓印核查。 |

@@ -11,6 +11,11 @@ const HOUSE_X := [2,4,6]
 const SIDES := ["左","中","右"]
 const MARKS := ["兔脚印","小爪印","车辙"]
 const NOTES := ["小爪印踩塌了长脚印的边。","车辙压断了爪印，缺口里勾着红线。","轮纹完整，兔脚印一路朝驿站去。"]
+const HANDLE_LABELS := [
+	["分开\n←屋顶　树→","靠拢\n屋顶→　←树"],
+	["左移\n←树　←桥","右移\n树→　桥→"],
+	["收短\n←桥","伸长\n桥→"],
+]
 const HANDLE_TOP := 225
 const HANDLE_STEP := 80
 const Boards := preload("res://game/levels/first_snow/first_snow_boards.gd")
@@ -44,6 +49,7 @@ var house := -1
 var previous := G.screens(levers)
 var rig_start := levers
 var screen_offset := 0
+var blocked_screens := []
 var bump := 0.0
 var warning_time := 0.0
 var slide := 1.0
@@ -229,8 +235,10 @@ func _refresh() -> void:
 				_back("回前厅",S.HALL)
 			else:
 				for i in 3:
-					_button("左移" if i==1 else "分开" if i==0 else "收短",Rect2(812,HANDLE_TOP+HANDLE_STEP*i,130,69),_shift.bind(i,-1))
-					_button("右移" if i==1 else "靠拢" if i==0 else "伸长",Rect2(1120,HANDLE_TOP+HANDLE_STEP*i,130,69),_shift.bind(i,1))
+					for side in 2:
+						var area := Rect2(810+296*side,HANDLE_TOP+HANDLE_STEP*i,146,69)
+						_button(HANDLE_LABELS[i][side],area,_shift.bind(i,2*side-1))
+						buttons.get_child(-1).add_theme_font_size_override("font_size",21)
 				_button("复位",Rect2(951,462,160,70),_reset_rig)
 		S.END:
 			ClearScreen.stamp(buttons,"第八关 cleared")
@@ -352,6 +360,7 @@ func _covered() -> int:
 	return count
 
 func _reset_rig() -> void:
+	bump = 0
 	previous = _screens()
 	slide = 0
 	levers = rig_start
@@ -368,7 +377,19 @@ func _shift(i: int,d: int) -> void:
 		_play(SLIDE)
 	else:
 		warning_time = 2.6
-		bump = 0.32
+		bump = 0.6
+		# Highlight both sides of a collision, even the stationary scenery.
+		var attempted := levers
+		attempted[i] += d
+		var dest := G.screens(attempted)
+		var current := G.screens(levers)
+		blocked_screens.clear()
+		for j in 3:
+			if dest[j]!=current[j]: blocked_screens.append(j)
+		for j in 2:
+			if dest[j]>=dest[j+1]:
+				blocked_screens = [j,j+1]
+				break
 		_play(LATCH)
 	_refresh()
 
@@ -439,7 +460,7 @@ func _process(delta: float) -> void:
 			message = ""
 			queue_redraw()
 	if stage==S.HIDE and (slide<1 or bump>0):
-		slide = minf(slide+delta*5,1)
+		slide = minf(slide+delta*3.2,1)
 		bump = maxf(bump-delta,0)
 		queue_redraw()
 	if (stage==S.INTRO and page>=4) or stage in [S.PEEK,S.MIRROR]: queue_redraw()
@@ -494,7 +515,7 @@ func _draw() -> void:
 				_observations()
 			else:
 				title = "轮到羊羊躲"
-				text = "点一间屋，看看哪些孔能看见你。\n挪动布景，挡住同一间屋的三条线。"
+				text = "选一间屋，挡住三个孔看向它的金线。\n每按一次，箭头旁的布景各走一格。"
 				var status := "先点上方的小屋试躲"
 				if house>=0:
 					status = "%s　挡住 %d / 3" % [G.NAMES[house],_covered()]
@@ -646,9 +667,21 @@ func _draw_model() -> void:
 		if stage==S.HIDE and house>=0: _sight(i,house,p)
 		elif selected>=0: _sight(selected,i,p)
 	draw_line(Vector2(55,294),Vector2(743,294),INK,5)
-	for j in 9: draw_circle(Vector2(54+j*86,294),7,PAPER)
+	var progress := smoothstep(0.0,1.0,slide)
+	var flash := bump>0 and fmod(bump,0.3)>0.1
+	for j in 9:
+		var tick := Vector2(54+j*86,294)
+		if stage==S.HIDE:
+			draw_line(tick-Vector2(0,15),tick+Vector2(0,15),INK,9)
+			draw_line(tick-Vector2(0,13),tick+Vector2(0,13),PAPER,4)
+		draw_circle(tick,7,PAPER)
 	for i in 3:
-		var x := 54.0+86*lerpf(previous[i],p[i],slide) if stage==S.HIDE else float(54+p[i]*86)
+		var x := 54.0+86*lerpf(previous[i],p[i],progress) if stage==S.HIDE else float(54+p[i]*86)
+		if stage==S.HIDE:
+			if flash and i in blocked_screens:
+				_panel(Rect2(x-42,251,84,86),Color("#db4926"),9)
+			elif slide<1 and previous[i]!=p[i]:
+				_panel(Rect2(x-42,251,84,86),GOLD,9)
 		_panel(Rect2(x-36,257,72,74),TEAL,6)
 		_pic(G.SCENES[i],Rect2(x-45,249,90,90))
 	for i in 3:
@@ -659,14 +692,14 @@ func _draw_model() -> void:
 	if stage==S.HIDE:
 		for i in 3:
 			var y := HANDLE_TOP+43+HANDLE_STEP*i
-			_label(["屋顶和树","树和桥","吊臂"][i],Vector2(945,y-11),171,21,TEAL)
+			_label(["屋顶和树","树和桥","桥的吊臂"][i],Vector2(956,y-11),150,21,TEAL)
 			for j in (2 if i==2 else 3):
-				draw_circle(Vector2(1001+j*30,y+9),8,TEAL if levers[i]==j else Color("#c2ad88"))
-		var arm_x := 54+86*lerpf(previous[2],p[2],slide)
+				draw_circle(Vector2(1031+(j-1)*30+(15 if i==2 else 0),y+9),8,TEAL if levers[i]==j else Color("#c2ad88"))
+		var arm_x := 54+86*lerpf(previous[2],p[2],progress)
 		var beam := 527+86*screen_offset
 		var jam := bump>0 and message.contains("低梁")
-		if jam: arm_x += signf(beam-arm_x)*sin(bump*PI/0.32)*24
+		if jam: arm_x += signf(beam-arm_x)*sin(bump*PI/0.6)*24
 		_pic("brass_handle",Rect2(arm_x-16,202 if levers.z else 225,32,62 if levers.z else 39))
-		_panel(Rect2(beam-15,181,30,42),Color("#bc402e") if jam else INK,4)
+		_panel(Rect2(beam-15,181,30,42),Color("#bc402e") if jam and flash else INK,4)
 		if house>=0:
 			_pic("yangyang_hide",Rect2(150+172*house,154,145,109))
