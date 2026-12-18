@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Platform := preload("res://game/platform/platform.gd")
+
 const Save := preload("res://game/core/chapter_save.gd")
 const Memories := preload("res://game/core/memories.gd")
 const HISTORY := "user://save-history.json"
@@ -53,42 +55,30 @@ static func parse(text: String) -> Dictionary:
 
 static func history() -> Array:
 	var records := []
-	if not FileAccess.file_exists(HISTORY): return records
-	var rows = JSON.parse_string(FileAccess.get_file_as_string(HISTORY))
+	if not Platform.current.exists(HISTORY): return records
+	var rows = JSON.parse_string(Platform.current.read(HISTORY).get_string_from_utf8())
 	if rows is Array:
 		for row in rows.slice(0,5):
 			if row is Dictionary and row.get("code") is String and row.get("time") is String and parse(row.code):
 				records.append(row)
 	return records
 
-static func _write(path: String,data: PackedByteArray) -> bool:
-	if data.is_empty():
-		return not FileAccess.file_exists(path) or DirAccess.remove_absolute(path)==OK
-	var temp := path+".importing"
-	var file := FileAccess.open(temp,FileAccess.WRITE)
-	if not file: return false
-	file.store_buffer(data)
-	file.flush()
-	var ok := file.get_error()==OK
-	file.close()
-	return ok and DirAccess.rename_absolute(temp,path)==OK
-
 static func replace(record: Dictionary) -> bool:
 	if Save.trial or not record or not parse(code(record)): return false
 	var old := current()
-	if not old and FileAccess.file_exists(Save.SAVE_PATH): return false
+	if not old and Platform.current.exists(Save.SAVE_PATH): return false
 	if old:
 		var rows := history()
 		rows.push_front({"time":Time.get_datetime_string_from_system(false,true),"code":code(old)})
-		if not _write(HISTORY,JSON.stringify(rows.slice(0,5)).to_utf8_buffer()): return false
+		if not Platform.current.write(HISTORY,JSON.stringify(rows.slice(0,5)).to_utf8_buffer()): return false
 	# Commit the main checkpoint last. Roll side files back on an I/O failure.
 	var paths := [Save.LETTER,Memories.PATH,Save.SAVE_PATH]
 	var values := [PackedByteArray() if record.wish<0 else PackedByteArray([record.wish]),
 		PackedByteArray([maxi(Memories.sync(),record.ends)]),record.raw]
 	var prior := []
 	for i in paths.size():
-		prior.append(FileAccess.get_file_as_bytes(paths[i]) if FileAccess.file_exists(paths[i]) else PackedByteArray())
-		if not _write(paths[i],values[i]):
-			for j in i: _write(paths[j],prior[j])
+		prior.append(Platform.current.read(paths[i]))
+		if not Platform.current.write(paths[i],values[i]):
+			for j in i: Platform.current.write(paths[j],prior[j])
 			return false
 	return true

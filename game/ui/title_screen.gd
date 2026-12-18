@@ -1,5 +1,7 @@
 extends Control
 
+const Platform := preload("res://game/platform/platform.gd")
+
 const Logo := preload("res://game/ui/title_logo.gd")
 const ChapterSave := preload("res://game/core/chapter_save.gd")
 const TouchControls := preload("res://game/ui/touch_controls.gd")
@@ -67,20 +69,10 @@ func _ready() -> void:
 	_layout_touch_title()
 
 
-func _build_commit() -> String:
-	if OS.has_feature("editor") and not OS.has_feature("web"):
-		var output := []
-		if OS.execute("git", ["-C", ProjectSettings.globalize_path("res://"), "rev-parse", "--short=8", "HEAD"], output) == 0:
-			return str(output[0]).strip_edges()
-	elif FileAccess.file_exists("res://build-commit.txt"):
-		return FileAccess.get_file_as_string("res://build-commit.txt").strip_edges()
-	return "dev"
-
-
 func _add_version() -> void:
 	var badge := Label.new()
 	badge.name = "BuildVersion"
-	badge.text = "v%s  ·  %s" % [ProjectSettings.get_setting("application/config/version"), _build_commit()]
+	badge.text = "v%s  ·  %s" % [ProjectSettings.get_setting("application/config/version"), Platform.current.build_commit()]
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_theme_font_size_override("font_size", 20)
 	badge.add_theme_color_override("font_color", Color("#fff3d8"))
@@ -258,9 +250,7 @@ func _menu_button(label: String, y: float) -> Button:
 
 
 func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := Vector2i.ZERO) -> void:
-	if not OS.has_feature("web"):
-		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
-	get_window().content_scale_size = Vector2i(1280, 548)
+	Platform.current.game_view(get_window(), 548, 548, false)
 	var street := STREET.instantiate()
 	street.checkpoint = checkpoint
 	street.replaying = replay

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Platform := preload("res://game/platform/platform.gd")
+
 enum Checkpoint { NONE, PROLOGUE, MARKET_OPENED, LETTER_DELIVERED, APPLES_DELIVERED, MARKET_LIT, WINDMILL, SNOW, WORKSHOP, TIDE, GARDEN, RAIN, FIRST_SNOW }
 const FirstSnow := preload("res://game/levels/first_snow/first_snow_state.gd")
 const LETTER := "user://winter-letter"
@@ -17,17 +19,12 @@ static var trial := {}
 
 static func bytes() -> PackedByteArray:
 	if trial: return trial.raw
-	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
-	if not file or file.get_length()>46: return PackedByteArray()
-	return file.get_buffer(file.get_length())
+	return Platform.current.read(SAVE_PATH, 46)
 
 static func wish() -> int:
 	if trial: return trial.wish
-	var file := FileAccess.open(LETTER,FileAccess.READ)
-	if file and file.get_length()==1:
-		var id := file.get_8()
-		if id<3: return id
-	return -1
+	var data := Platform.current.read(LETTER, 1)
+	return data[0] if data.size() == 1 and data[0] < 3 else -1
 
 static func load_checkpoint() -> Checkpoint:
 	return validate(bytes())
@@ -87,25 +84,14 @@ static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO, mov
 		trial.raw = raw
 		if checkpoint==Checkpoint.SNOW and detail.x==Snow.END: trial.wish = detail.y
 		return true
-	var temporary_path := SAVE_PATH + ".tmp"
-	var file := FileAccess.open(temporary_path, FileAccess.WRITE)
-	if file == null:
-		push_warning("Could not open the chapter save.")
+	if not Platform.current.write(SAVE_PATH, raw):
+		push_warning("Could not write the chapter save.")
 		return false
-	file.store_buffer(raw)
-	file.flush()
-	var error := file.get_error()
-	file.close()
-	if error == OK:
-		error = DirAccess.rename_absolute(temporary_path, SAVE_PATH)
-	if error != OK:
-		push_warning("Could not write the chapter save: %s" % error_string(error))
-	elif checkpoint==Checkpoint.PROLOGUE and FileAccess.file_exists(LETTER):
-		DirAccess.remove_absolute(LETTER)
-	elif checkpoint==Checkpoint.SNOW and detail.x==Snow.END:
-		var letter := FileAccess.open(LETTER,FileAccess.WRITE)
-		if letter: letter.store_8(detail.y)
-	return error == OK
+	if checkpoint == Checkpoint.PROLOGUE:
+		Platform.current.write(LETTER, PackedByteArray())
+	elif checkpoint == Checkpoint.SNOW and detail.x == Snow.END:
+		Platform.current.write(LETTER, PackedByteArray([detail.y]))
+	return true
 
 
 const Wind := preload("res://game/levels/windmill/windmill_puzzles.gd").Stage

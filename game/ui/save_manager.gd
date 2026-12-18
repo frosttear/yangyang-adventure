@@ -1,5 +1,7 @@
 extends ColorRect
 
+const Platform := preload("res://game/platform/platform.gd")
+
 const Transfer := preload("res://game/core/save_transfer.gd")
 const Save := preload("res://game/core/chapter_save.gd")
 const FONT := preload("res://assets/ui/town-ui.otf")
@@ -10,9 +12,7 @@ var title: Control
 var entry: Button
 var local := {}
 var notice: Label
-var upload
-var receive
-var clipboard_result
+var exchange := Platform.create()
 var page := ""
 var font_boost := 1.0
 
@@ -87,13 +87,16 @@ func _home() -> void:
 	_begin("存档管理")
 	_text(Transfer.describe(local),82)
 	_text("已解锁结局　%d / 8" % Transfer.Memories.sync(),128,23)
-	_button("导出文件",90,187,390,_export,not local)
-	_button("导入文件",520,187,390,_import_file)
+	if exchange.supports_files():
+		_button("导出文件",90,187,390,_export,not local)
+		_button("导入文件",520,187,390,_import_file)
+	else:
+		_text("使用存档码在设备间转移进度。",195,24)
 	_button("复制存档码",90,275,390,_copy,not local)
 	_button("粘贴存档码",520,275,390,_paste)
 	_button("历史备份",90,363,390,_history,Transfer.history().is_empty())
 	_button("返回主菜单",520,363,390,_close).grab_focus()
-	notice.text = "换设备时，在新设备导入文件或粘贴存档码。"
+	if exchange.supports_files(): notice.text = "换设备时，在新设备导入文件或粘贴存档码。"
 
 func _history() -> void:
 	_begin("历史备份")
@@ -139,16 +142,10 @@ func _copy() -> void:
 	field.select_all()
 	_button("返回",350,360,300,_home)
 	notice.text = "如未自动复制，请选中上方存档码手动复制。"
-	if OS.has_feature("web"):
-		clipboard_result = JavaScriptBridge.create_callback(_copied)
-		JavaScriptBridge.eval("window.yyCopy = (s,done) => navigator.clipboard?.writeText(s).then(()=>done(true)).catch(()=>done(false))",true)
-		JavaScriptBridge.get_interface("window").yyCopy(value,clipboard_result)
-	elif DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
-		DisplayServer.clipboard_set(value)
-		_copied([DisplayServer.clipboard_get()==value])
+	exchange.copy_code(value, _copied)
 
-func _copied(result: Array) -> void:
-	if page=="复制存档码" and result[0]: notice.text = "存档码已复制。"
+func _copied(success: bool) -> void:
+	if page=="复制存档码" and success: notice.text = "存档码已复制。"
 
 func _field(value: String) -> LineEdit:
 	var field := LineEdit.new()
@@ -162,10 +159,7 @@ func _field(value: String) -> LineEdit:
 	return field
 
 func _paste() -> void:
-	if OS.has_feature("web"):
-		var value = JavaScriptBridge.get_interface("window").prompt("粘贴完整的 YYA1 存档码","")
-		if value is String: _preview(value)
-		return
+	if exchange.request_code(_preview): return
 	_begin("粘贴存档码")
 	_text("请粘贴以 YYA1 开头的完整存档码。",110)
 	var field := _field("")
@@ -176,55 +170,13 @@ func _paste() -> void:
 func _export() -> void:
 	var data := Transfer.export_json(local)
 	var filename := "yangyang-"+Time.get_datetime_string_from_system().replace(":","-")+".json"
-	if OS.has_feature("web"):
-		JavaScriptBridge.download_buffer(data.to_utf8_buffer(),filename,"application/json")
-		notice.text = "已请求下载，请查看浏览器下载列表。"
-	else:
-		_dialog(filename)
+	exchange.export_file(self, filename, data, _export_result)
+
+func _export_result(message: String) -> void:
+	if page=="存档管理": notice.text = message
 
 func _import_file() -> void:
-	if not OS.has_feature("web"):
-		_dialog("")
-		return
-	receive = JavaScriptBridge.create_callback(_received)
-	upload = JavaScriptBridge.get_interface("document").createElement("input")
-	upload.type = "file"
-	upload.accept = ".json,application/json"
-	JavaScriptBridge.eval("""
-		window.yyRead = (input,limit,done) => {
-			input.onchange = async () => {
-				const file = input.files[0];
-				if (!file) return;
-				try { done(file.size <= limit ? await file.text() : ""); }
-				catch { done(""); }
-			};
-		};
-	""",true)
-	JavaScriptBridge.get_interface("window").yyRead(upload,Transfer.LIMIT,receive)
-	upload.click()
+	exchange.import_file(self, Transfer.LIMIT, _received)
 
-func _received(args: Array) -> void:
-	if page=="存档管理": _preview(args[0])
-
-func _dialog(filename: String) -> void:
-	var dialog := FileDialog.new()
-	dialog.access = FileDialog.ACCESS_FILESYSTEM
-	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE if filename.is_empty() else FileDialog.FILE_MODE_SAVE_FILE
-	dialog.filters = PackedStringArray(["*.json"])
-	dialog.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
-	dialog.current_file = filename
-	dialog.use_native_dialog = true
-	add_child(dialog)
-	dialog.canceled.connect(dialog.queue_free)
-	dialog.file_selected.connect(func(path: String):
-		dialog.queue_free()
-		if filename.is_empty():
-			var file := FileAccess.open(path,FileAccess.READ)
-			_preview(file.get_as_text() if file and file.get_length()<=Transfer.LIMIT else "")
-		else:
-			var file := FileAccess.open(path,FileAccess.WRITE)
-			if file:
-				file.store_string(Transfer.export_json(local))
-				file.flush()
-			notice.text = "文件已导出。" if file and file.get_error()==OK else "导出失败，请检查文件权限。")
-	dialog.popup_centered_ratio(0.85)
+func _received(value: String) -> void:
+	if page=="存档管理": _preview(value)

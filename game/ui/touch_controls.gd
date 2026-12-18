@@ -1,5 +1,7 @@
 extends Node2D
 
+const Platform := preload("res://game/platform/platform.gd")
+
 signal activated
 signal movement_changed(direction: float, running: bool)
 signal action_requested(action: StringName)
@@ -27,11 +29,7 @@ var action_fingers: Dictionary[int, int] = {}
 
 
 static func device_has_touch() -> bool:
-	if DisplayServer.is_touchscreen_available():
-		return true
-	if OS.has_feature("web"):
-		return JavaScriptBridge.eval("navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches") == true
-	return false
+	return Platform.current.has_touch()
 
 
 func _ready() -> void:
@@ -120,7 +118,7 @@ func _action_center(index: int) -> Vector2:
 
 
 func _control_scale() -> float:
-	return 0.65 if get_window().size.aspect() > 1.0 and OS.has_feature("web") else 1.0
+	return 0.65 if Platform.current.compact_controls(get_window()) else 1.0
 
 
 func _strip_bottom() -> float:
@@ -130,34 +128,17 @@ func _strip_bottom() -> float:
 # Keep the playfield and the controls in disjoint rectangles even on short screens.
 static func fit_game(window: Window, walking: bool) -> void:
 	window.set_meta("touch_walking", walking)
-	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE if OS.has_feature("web") else Window.CONTENT_SCALE_ASPECT_KEEP
-	var strip := COMPACT_STRIP if OS.has_feature("web") and window.size.aspect() > 1.0 else STRIP_HEIGHT
+	var strip := COMPACT_STRIP if Platform.current.compact_controls(window) else STRIP_HEIGHT
 	var visible_height := SCENE_HEIGHT + (strip if walking else 0)
-	# Web keeps a fixed backing viewport. Crop the unused control strip for illustrations.
-	window.content_scale_size = Vector2i(1280, SCENE_HEIGHT + STRIP_HEIGHT if OS.has_feature("web") else visible_height)
-	_sync_web_aspect(window, visible_height, walking)
+	Platform.current.game_view(window, visible_height, SCENE_HEIGHT + STRIP_HEIGHT, walking)
 
 
 static func fit_touch_title(window: Window) -> void:
 	var size := window.size
 	var portrait := size.y > size.x and size.x > 0
-	if portrait:
-		var width := 720
-		var height := maxi(900, roundi(float(width) * size.y / size.x))
-		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
-		window.content_scale_size = Vector2i(width,height)
-		_sync_web_aspect(window, height)
-		return
-	var height := maxi(548, roundi(1280.0 * size.y / maxi(size.x, 1)))
-	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
-	window.content_scale_size = Vector2i(1280,height)
-	_sync_web_aspect(window,height)
-
-static func _sync_web_aspect(window: Window, visible_height: int, walking := false) -> void:
-	if OS.has_feature("web"):
-		var canvas = JavaScriptBridge.get_interface("document").getElementById("canvas")
-		# Keep the backing buffer stable while the control strip appears or hides.
-		canvas.fitScene(float(window.content_scale_size.x) / visible_height, float(window.content_scale_size.y) / visible_height, walking)
+	var width := 720 if portrait else 1280
+	var height := maxi(900 if portrait else 548, roundi(float(width) * size.y / maxi(size.x, 1)))
+	Platform.current.title_view(window, Vector2i(width, height))
 
 
 func _control_point(point: Vector2) -> Vector2:

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Platform := preload("res://game/platform/platform.gd")
+
 const Save := preload("res://game/core/chapter_save.gd")
 const PATH := "user://endings.unlock"
 const ENDS := [Save.Wind.END,Save.Snow.END,Save.Workshop.Stage.END,Save.Tide.Stage.END,
@@ -10,14 +12,10 @@ static func remember(count: int) -> int:
 	if Save.trial:
 		Save.trial.ends = maxi(count,Save.trial.ends)
 		return Save.trial.ends
-	var old := 0
-	var file := FileAccess.open(PATH,FileAccess.READ)
-	if file and file.get_length()==1:
-		old = file.get_8()
-		if old>ENDS.size()+1: old = 0
-	if count<=old: return old
-	file = FileAccess.open(PATH,FileAccess.WRITE)
-	if file: file.store_8(count)
+	var data := Platform.current.read(PATH, 1)
+	var old := data[0] if data.size() == 1 and data[0] <= ENDS.size()+1 else 0
+	if count <= old: return old
+	Platform.current.write(PATH, PackedByteArray([count]))
 	return count
 
 static func sync() -> int:

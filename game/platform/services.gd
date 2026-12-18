@@ -1,0 +1,66 @@
+@abstract
+extends RefCounted
+
+func has_touch() -> bool:
+	return DisplayServer.is_touchscreen_available()
+
+func compact_controls(_window: Window) -> bool:
+	return false
+
+func game_view(window: Window, visible_height: int, _backing_height: int, _walking: bool) -> void:
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	window.content_scale_size = Vector2i(1280, visible_height)
+
+func title_view(window: Window, logical_size: Vector2i) -> void:
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	window.content_scale_size = logical_size
+
+func texture(_host: Node, path: String) -> Texture2D:
+	return load("res://assets/" + path) as Texture2D
+
+func exists(path: String) -> bool:
+	return FileAccess.file_exists(path)
+
+func read(path: String, limit := -1) -> PackedByteArray:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file or (limit >= 0 and file.get_length() > limit):
+		return PackedByteArray()
+	return file.get_buffer(file.get_length())
+
+# An empty record removes an optional save. Never overwrite a good record in place.
+func write(path: String, data: PackedByteArray) -> bool:
+	if data.is_empty():
+		return not exists(path) or DirAccess.remove_absolute(path) == OK
+	var temp := path + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if not file: return false
+	file.store_buffer(data)
+	file.flush()
+	var ok := file.get_error() == OK
+	file.close()
+	return ok and DirAccess.rename_absolute(temp, path) == OK
+
+func build_commit() -> String:
+	if OS.has_feature("editor"):
+		var output := []
+		if OS.execute("git", ["-C", ProjectSettings.globalize_path("res://"), "rev-parse", "--short=8", "HEAD"], output) == 0:
+			return str(output[0]).strip_edges()
+	elif FileAccess.file_exists("res://build-commit.txt"):
+		return FileAccess.get_file_as_string("res://build-commit.txt").strip_edges()
+	return "dev"
+
+# Hosts without file exchange can still import and export save codes.
+func supports_files() -> bool:
+	return false
+
+func import_file(_host: Node, _limit: int, _done: Callable) -> void:
+	pass
+
+func export_file(_host: Node, _filename: String, _data: String, _done: Callable) -> void:
+	pass
+
+@abstract func copy_code(value: String, done: Callable) -> void
+
+# Return false to use the game's editable text field.
+func request_code(_done: Callable) -> bool:
+	return false

@@ -18,6 +18,12 @@
 
 第八关终场新增 Gakki 的歪瓣红花，前厅两处、后台三处，集齐五处后拉幕。捉迷藏按移动方向、布景碰撞和低梁阻挡分别反馈。合集剧情页改为三列，新增的四项由 `game/arcade/arcade_winter.gd` 复用戏台控件，独立出题，不触发剧情存档。[Gakki 番外与素材提示词](docs/levels/GAKKI.md) 处于设计阶段。
 
+## 平台适配
+
+平台选择集中在 `game/platform/platform.gd`。玩法使用 `Platform.current`，存档管理用 `Platform.create()` 单独持有异步回调。共用接口和 Godot 默认实现见 `services.gd`，浏览器与 PWA 使用 `web.gd`，桌面使用 `native.gd`。关卡贴图传入相对路径，调用方等待加载完成。章节、旧信、结局与备份沿用原有 user:// 路径和字节格式，空字节数组表示删除。导入预览和回滚仍由游戏管理。
+
+新增小游戏宿主时，在通用 Web 分支前识别专用导出特征。按宿主能力实现画布、触控、资源、存储与剪贴板，支持文件交换时再开启 supports_files。微信 SDK 和 Windows 专用打包尚未接入。
+
 ## 目录与命名
 
 - `game/levels/` 按关卡收纳脚本与场景。第一关目录为 `market`，覆盖序章和第 1～4 章。入口是 `game/levels/market/market_scene.tscn`。
