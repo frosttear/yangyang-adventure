@@ -11,6 +11,9 @@ var cancel_start: Button
 var portrait_title := false
 var title_buttons: Array[Button] = []
 var responsive_popup: Control
+var chapter_picker: ColorRect
+var chapter_picker_portrait := false
+var chapter_level := -1
 
 
 func _ready() -> void:
@@ -163,7 +166,12 @@ func _show_arcade() -> void:
 
 
 func _show_chapters() -> void:
+	if is_instance_valid(chapter_picker):
+		chapter_picker.queue_free()
+	else:
+		chapter_level = -1
 	var picker := ColorRect.new()
+	chapter_picker = picker
 	picker.color = Color("#291e17ee")
 	add_child(picker)
 	picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -171,6 +179,7 @@ func _show_chapters() -> void:
 	picker.add_child(page)
 	var viewport := Vector2(get_window().content_scale_size)
 	var portrait := viewport.y > viewport.x
+	chapter_picker_portrait = portrait
 	page.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	page.size = Vector2(680,760) if portrait else Vector2(1076,510)
 	var chapters := ChapterSave.replay_chapters()
@@ -190,6 +199,9 @@ func _show_chapters() -> void:
 		button.hide()
 		entries.append(button)
 	var latest := maxi(0, chapters.size()-2)/4
+	if chapter_level < 0:
+		chapter_level = latest
+	chapter_level = clampi(chapter_level, 0, latest)
 	for level in latest+1:
 		var tab := _menu_button(names[level],10+level*51 if not portrait else 8+(level/2)*52)
 		tab.reparent(page, false)
@@ -200,9 +212,11 @@ func _show_chapters() -> void:
 		tab.button_group = tabs
 		tab.add_theme_stylebox_override("pressed", _button_style(Color("#ffbf69")))
 		tab.toggled.connect(func(active: bool) -> void:
+			if active:
+				chapter_level = level
 			for i in range(0 if level==0 else level*4+1, mini(entries.size(),level*4+5)):
 				entries[i].visible = active)
-		if level == latest:
+		if level == chapter_level:
 			tab.button_pressed = true
 			tab.grab_focus()
 	var back := _menu_button("返回主菜单",425 if not portrait else 686)
@@ -217,6 +231,8 @@ func _show_chapters() -> void:
 	if portrait: note.size = Vector2(652,48)
 	page.add_child(note)
 	back.pressed.connect(func() -> void:
+		chapter_level = -1
+		chapter_picker = null
 		picker.queue_free()
 		for child in get_children():
 			if child is Button:
@@ -319,5 +335,10 @@ func _fit_popup(panel: Control) -> void:
 
 
 func _resize_popup() -> void:
+	if is_instance_valid(chapter_picker):
+		var portrait := get_window().size.y > get_window().size.x
+		if portrait != chapter_picker_portrait:
+			_show_chapters()
+			return
 	if is_instance_valid(responsive_popup):
 		_fit_popup(responsive_popup)
