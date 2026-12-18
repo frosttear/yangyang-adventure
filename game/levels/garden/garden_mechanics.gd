@@ -49,8 +49,8 @@ func _build() -> void:
 		S.GATE,S.LAUNCH,S.CHASE:
 			room = "garden_gate"
 			cat.position = Vector2(735 if stage==S.CHASE else 222,PATH_Y)
-			if stage==S.LAUNCH: _say("仔仔「这回我数到三，咱们一起追。」\n羊羊「上次你刚数到二就跑了，我和枫叶还没到岸边呢。」")
-			if stage==S.GATE: _say("仔仔「你听，桥那边又响了两下。」\n羊羊「我去瞧瞧。你先替我看好小船！」")
+			if stage==S.LAUNCH: _say("仔仔「这回我数到三，一块儿追。」\n羊羊「上回你刚数到二就跑了，我和枫叶还没到岸边呢。」")
+			if stage==S.GATE: _say("仔仔「听，桥那边又响了两下。」\n羊羊「我去看看。仔仔，船先别放，等我回来！」")
 		S.LEAF,S.COVER,S.OPEN,S.FORK:
 			room = "garden_fork"
 			cat.position = Vector2(946 if stage in [S.COVER,S.OPEN] else 130,PATH_Y)
@@ -104,7 +104,7 @@ func _pool() -> void:
 	elif water>0:
 		var i := 0 if stage==S.HOME else 1
 		cat.position = Vector2(_x(slots[i]),_top(i))
-	elif stage==S.BOXES: _say("羊羊「玻璃房那条水沟干了，底下倒快成池塘了。」\n枫叶「对着铜管敲一下，我就开闸！」")
+	elif stage==S.BOXES: _say("羊羊「玻璃房那条沟干了，底下倒快成池塘啦。」\n枫叶「对着铜管敲一下，我就开闸！」")
 
 func _bridge() -> void:
 	_solid(568,300,560,12,true)
@@ -136,7 +136,7 @@ func _machine() -> void:
 	elif stage==S.PASS: matched = 3
 	if stage==S.PASS: _crossing()
 	if stage==S.ECHO: _say("水声盖住了一切。枫叶呢？")
-	if stage==S.WEDGE: _say("羊羊「有块积木卡在轮子里！怪不得水都流进池子了。」\n枫叶「那道隔墙后面就是玻璃房。过了墙我就看不见你啦。」")
+	if stage==S.WEDGE: _say("羊羊「轮子里卡了块积木！水全往池子里流了。」\n枫叶「隔墙后头就是玻璃房。你一过去，我可就看不见你了。」")
 
 func _crossing() -> void:
 	_solid(982,224,136,14,true)
@@ -145,7 +145,7 @@ func _refresh() -> void:
 	heading = G.TITLES[G.chapter(stage)]
 	objective = G.GOALS[stage]
 	if stage in [S.BOXES,S.HOME]:
-		if water==1: objective = "枫叶「我只敢开一半。你站稳了吗？」"
+		if water==1: objective = "枫叶「我只敢开一半。站稳没？」"
 		elif water==0 and stage==S.HOME: objective = "回到天光照进来的地方"
 		elif water==2 and stage==S.HOME and slots[0]!=1: objective = "格栅下空着，池水还很深"
 		elif water==2 and stage==S.BOXES: objective = "查查检修台上的木牌"
@@ -256,7 +256,7 @@ func interact() -> void:
 				cat.touch_swat_requested = true
 				nudge = 1
 				_sound(SLIDE)
-				_say("船底在石头上蹭了一下，仔仔已经蹿了出去。\n仔仔「哎呀，跑早了！我都练了一冬天了。」")
+				_say("船底在石头上蹭了一下，仔仔已经蹿了出去。\n仔仔「哎呀，跑早了！我可练了一冬天呢。」")
 		S.LEAF: _discover()
 		S.COVER:
 			locked = true
@@ -279,7 +279,7 @@ func interact() -> void:
 			cat.touch_swat_requested = true
 			_sound(LATCH)
 			_change(S.CHASE)
-			_say("仔仔「一、二、三！跑哇！」")
+			_say("仔仔「一、二、三——跑哇！」")
 		S.CHASE: _next(S.FLOW)
 		S.FORK:
 			if departed: _next(S.DOCK,clampi(roundi((travel-5)*10),0,50))
@@ -301,9 +301,9 @@ func _talk_maple() -> void:
 	if stage==S.LAUNCH:
 		_say("枫叶「我在这头等着。仔仔，这回可得数完啊。」")
 	elif stage==S.LEAF:
-		_say("枫叶「嘘，听。我把闸关了，桥下还哗哗响呢。」\n羊羊「可咱们一路过来，沟里连一滴水都没有。」")
+		_say("枫叶「嘘，听。闸我都关了，桥下还哗哗响呢。」\n羊羊「可一路过来，沟里一滴水也没有啊。」")
 	else:
-		_say("枫叶「我守着闸。到底下敲一下铜管，让我知道你到了。」\n羊羊「行。要是听见了，你也回我一声。」")
+		_say("枫叶「我在这儿守着闸。你到了底下，敲一下铜管，我就知道了。」\n羊羊「好。你听见了，也回我一声啊。」")
 
 func _discover() -> void:
 	locked = true
@@ -347,7 +347,7 @@ func _pool_use(action: String) -> void:
 		var needed := 0 if stage==S.HOME else 1
 		_knock(Vector2(508 if cat.position.x<850 else 1188,cat.position.y-43))
 		if water==0 and (rider!=needed or slots[needed]!=TARGETS[needed]):
-			_say("枫叶「我从格栅往下看，没看见你呀。」" if needed==0 else "枫叶「闸响了，可水又从箱边漏走了。」")
+			_say("枫叶「我从格栅往下看，没瞧见你。你在哪儿呢？」" if needed==0 else "枫叶「闸是开了，可水又从箱子旁边漏走了。」")
 			return
 		_raise(int(water)+1 if water==0 or (water==1 and rider==needed) else 0,rider)
 
@@ -392,7 +392,7 @@ func _release() -> void:
 	locked = false
 	_change(S.ECHO,flags)
 	stream.volume_db = -12
-	_say("水声盖住了一切。枫叶呢？")
+	_say("羊羊「枫叶？……水声这么响，难怪听不见。」")
 
 func _call() -> void:
 	locked = true
@@ -403,7 +403,7 @@ func _call() -> void:
 	locked = false
 	stream.volume_db = -22
 	_change(S.WHEEL,flags)
-	_say("羊羊「一下……两下。枫叶，是你吗？」\n又一声响，闸链收紧，轮子慢了下来。")
+	_say("羊羊「一下……两下。枫叶听见了！」\n闸链慢慢绷紧，水轮也慢了下来。")
 
 func _brake() -> void:
 	_knock(Vector2(868,245))

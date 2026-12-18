@@ -156,7 +156,7 @@ func draw() -> void:
 				book._pic("peephole",Rect2(24+194*i,42,354,354))
 		S.QUIET:
 			title = "别惊动铃铛"
-			lines = ["小鼠「我闭上眼也听得见哦！」","弹板上有几个点，就得跳几格。","从羊羊所在的绿色弹板出发。","只能横着或竖着跳，点落脚处。","能跳过铃铛，不能落在上面。","","到松果屋去　·　这次跳 %d 格"%tiles[path.back()]]
+			lines = ["小鼠「我闭眼也听得见哦！」","弹板上有几个点，就得跳几格。","从羊羊所在的绿色弹板出发。","只能横着或竖着跳，点落脚处。","能跳过铃铛，不能落在上面。","","到松果屋去　·　这次跳 %d 格"%tiles[path.back()]]
 			_draw_floor()
 	book._label(title,Vector2(813,56),210,26,book.TEAL)
 	for i in lines.size(): book._label(lines[i],Vector2(810,109+32*i),440,22,book.INK)

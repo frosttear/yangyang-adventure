@@ -306,25 +306,25 @@ func interact() -> bool:
 				night = Night.SITED
 				lantern_hook.show()
 				town.journal.update_task(LANTERN, "去屋顶外檐挂灯笼")
-				town._say(town.Speaker.MAPLE, "我从外檐往下看，整条街都亮了，就巷口那块儿黑着。")
+				town._say(town.Speaker.MAPLE, "我从外檐往下看，整条街都亮堂了，就巷口那块儿黑着。")
 				return true
 			if night >= Night.LIT:
-				town._say(town.Speaker.MAPLE, "这下从阁楼都瞧得见巷口了。灯罩这个角度正好。")
+				town._say(town.Speaker.MAPLE, "嗯，这儿看得清了。小家伙总算肯往前挪了。")
 				return true
 			if night == Night.HUNG:
-				town._say(town.Speaker.MAPLE, "灯是亮了。可你瞧，巷口那块儿还是黑的。")
+				town._say(town.Speaker.MAPLE, "亮是亮了，可巷口还是黑的呀。")
 				return true
 			if night == Night.SITED:
 				town._say(town.Speaker.MAPLE, "外檐有个空钩子，去年我在那儿挂过灯。")
 				return true
 			if bell_rung:
-				town._say(town.Speaker.MAPLE, "你敲铃的时候，我正趴在窗台上。胡子都跟着颤了一下。")
+				town._say(town.Speaker.MAPLE, "铃一响，我趴在窗台上，连胡子都跟着颤了一下。")
 				return true
 			if not met_maple:
 				met_maple = true
 				maple.play(&"peek")
 				town.journal.update_task(MAIN, "从木箱跳上窗台，拨开右侧窗户")
-			town._say(town.Speaker.MAPLE, "你也没听见铃响？刚才屋顶上咔的一声，接着就没动静了。")
+			town._say(town.Speaker.MAPLE, "你也没听见铃声？刚才屋顶上“咔”的一声，就没动静了。")
 		"走到屋顶":
 			_enter(Room.ROOF, Vector2(263, 470))
 			if not roof_visited:
@@ -348,19 +348,19 @@ func interact() -> bool:
 			if apples == Apples.AT_MARKET:
 				_finish_apples(true)
 				town.save_checkpoint(ChapterSave.Checkpoint.APPLES_DELIVERED)
-				town._say(town.Speaker.PANDA, "苹果到啦！小熊说这是今年第一篮，要分给来赶集的街坊。")
+				town._say(town.Speaker.PANDA, "苹果来喽！小熊说这是今年头一篮，分给赶集的街坊们。")
 			elif night == Night.LIT:
 				_finish_lantern_chapter()
 				town.save_checkpoint(ChapterSave.Checkpoint.MARKET_LIT)
-				town._say(town.Speaker.PANDA, "小鼠也到了。羊羊，这儿！给你那盘我一直搁在锅上温着呢。")
+				town._say(town.Speaker.PANDA, "小鼠也来了。羊羊，这儿！给你那盘一直搁锅上温着呢。")
 			elif night == Night.FINISHED:
-				town._say(town.Speaker.PANDA, "慢点儿吃，底下那块还烫着呢。")
+				town._say(town.Speaker.PANDA, "慢点儿吃啊，底下那块还烫着。")
 			elif night == Night.HUNG:
-				town._say(town.Speaker.PANDA, "我这儿看得见灯笼，可拐角那儿怎么还黑着？")
+				town._say(town.Speaker.PANDA, "我这儿能看见灯笼，可拐角怎么还黑乎乎的？")
 			elif apples == Apples.FINISHED:
-				town._say(town.Speaker.PANDA, "尝一块？我刚切的。咦，巷口那盏灯怎么还没亮？")
+				town._say(town.Speaker.PANDA, "尝一块？刚切的。咦，巷口那盏灯怎么还没亮？")
 			else:
-				town._say(town.Speaker.PANDA, "我一听这铃声就知道是你。头一盘给你留着，忙完了来吃啊。")
+				town._say(town.Speaker.PANDA, "一听这动静就知道是你。头一盘给你留着呢，忙完赶紧过来啊。")
 		"和兔子说话":
 			_talk_to_rabbit()
 		"吃点心":
@@ -368,50 +368,50 @@ func interact() -> bool:
 		"抬头找蓝窗":
 			delivery = Delivery.VIEW_BLOCKED
 			town.journal.update_task(LETTER, "换个高处，看清蓝窗边的木牌")
-			town._say(town.Speaker.YANGYANG, "找着蓝窗了！可那块月亮牌的尖儿，刚好被屋檐挡住了。", INVITATION)
+			town._say(town.Speaker.YANGYANG, "有扇蓝窗！唔，屋檐把牌子挡住了一半……", INVITATION)
 		"看清月亮木牌":
 			delivery = Delivery.WINDOW_FOUND
 			back_lane_sign.show()
 			town.journal.update_task(LETTER, "穿过集市拱门，去里面的蓝窗")
-			town._say(town.Speaker.YANGYANG, "月牙也缺了个角，跟信封上一模一样！原来小熊住在拱门里头。", BLUE_WINDOW_CLOSED)
+			town._say(town.Speaker.YANGYANG, "月牙尖上也缺了一角！就是这家，拱门后头那扇蓝窗！", BLUE_WINDOW_CLOSED)
 		"穿过拱门":
 			_enter(Room.BLUE_WINDOW_ROOF, Vector2(242, BACK_LANE_DOOR.y))
 			if delivery == Delivery.WINDOW_FOUND:
 				town.journal.update_task(LETTER, "找路去二楼的蓝窗")
 		"查看挡门":
 			town.journal.update_task(LETTER, "找出挡门的开法")
-			town._say(town.Speaker.YANGYANG, "门升不起来。门框旁那根铜线是通到哪儿的？")
+			town._say(town.Speaker.YANGYANG, "门底下留了条缝……咦，这根铜线连着哪儿？")
 		"把信交给小熊", "和小熊说话":
 			if room == Room.STREET:
 				night = Night.CARRYING
 				town.cat.set_carrying_lantern(true)
 				town.journal.update_task(LANTERN, "拿着灯笼去看看巷口")
-				town._say(town.Speaker.BEAR, "你看巷口。那条小尾巴探出来三回了，还是不敢过来。拿我这盏灯去吧。")
+				town._say(town.Speaker.BEAR, "你看巷口，那条小尾巴探出来三回了，还是不敢过来。我这盏灯你拿去吧。")
 			else:
 				_talk_to_bear()
 		"看看巷口":
 			night = Night.SAW_ENTRANCE
 			town.journal.update_task(LANTERN, "去阁楼问枫叶哪里能挂灯")
-			town._say(town.Speaker.YANGYANG, "难怪看不见。站在这儿，拐角正好把摊上的灯挡住了。")
+			town._say(town.Speaker.YANGYANG, "站在摊子这儿看，拐角正好把巷口挡住了。")
 		"挂上灯笼":
 			night = Night.HUNG
 			town.cat.set_carrying_lantern(false)
 			rooftop_lantern.show()
 			_play_effect(LANTERN_SOUND)
 			town.journal.update_task(LANTERN, "从外檐下跳，看看灯光照向哪里")
-			town._say(town.Speaker.YANGYANG, "灯亮了，可光全照到天上了。")
+			town._say(town.Speaker.YANGYANG, "灯倒是亮了，可全照天上去了。")
 		"查看小门":
 			if room == Room.STREET:
-				town._say(town.Speaker.YANGYANG, "门从里面闩住了。门缝里吹来的风有苹果味。")
+				town._say(town.Speaker.YANGYANG, "从里头闩上了……门缝吹出来的风，一股苹果味儿。")
 			else:
-				town._say(town.Speaker.YANGYANG, "门上的拉线绕到了楼梯上面。从窗台往下看看吧。")
+				town._say(town.Speaker.YANGYANG, "拉线绕到楼梯上头去了。刚才在窗台上，好像能看见另一头。")
 		"从小门进后院":
 			_enter(Room.BLUE_WINDOW_ROOF, COURTYARD_SERVICE_DOOR - Vector2(52, 0))
 		"从小门回集市":
 			_enter(Room.STREET, STREET_SERVICE_DOOR - Vector2(47, 0))
 		"看看苹果车":
 			town.journal.update_task(APPLES, "找一块能盖住排水沟的木板")
-			town._say(town.Speaker.BEAR, "刚才我一步就跨过这条沟了。回头一看，车还在那头，轮子卡住了。")
+			town._say(town.Speaker.BEAR, "我一步就跨过了这条沟。回头一看，好家伙，车轮还卡在沟里呢！")
 		"捡起木板":
 			apples = Apples.PLANK_CARRIED
 			spare_plank.hide()
@@ -460,20 +460,20 @@ func _talk_to_rabbit() -> void:
 		Delivery.WAITING:
 			delivery = Delivery.INVITED
 			town.journal.add_task(LETTER, DELIVERY_TITLE, "往街面右边走，找挂着月亮木牌的蓝窗")
-			town._say(town.Speaker.RABBIT, "羊羊，能帮我给小熊递封信吗？我敲了半天门，他在二楼，听不见。认准蓝窗边的月牙。", INVITATION)
+			town._say(town.Speaker.RABBIT, "羊羊，能替我给小熊送封信吗？他住二楼，我敲了半天门，他都没听见。窗边挂着块月牙牌。", INVITATION)
 		Delivery.INVITED:
-			town._say(town.Speaker.RABBIT, "小熊家那扇蓝窗挂着个月牙。你翻过来，我画在信封背面了。", INVITATION)
+			town._say(town.Speaker.RABBIT, "把信翻过来瞧瞧。我把那块月牙牌画在背面了。", INVITATION)
 		Delivery.VIEW_BLOCKED:
-			town._say(town.Speaker.RABBIT, "从街边的石窗台上，也许看得见那块木牌。")
+			town._say(town.Speaker.RABBIT, "我站在街上看不清。那块石窗台倒是比我高得多。")
 		Delivery.WINDOW_FOUND:
-			town._say(town.Speaker.RABBIT, "你找到蓝窗啦！从集市的拱门往里走，就能到那排房子。")
+			town._say(town.Speaker.RABBIT, "找到啦？从集市拱门往里走，就是那排房子。")
 		Delivery.DELIVERED:
-			town._say(town.Speaker.RABBIT, "送到啦？那我可放心了。今天就数这封信最难送。")
+			town._say(town.Speaker.RABBIT, "送到啦？那我就放心了。今儿就数这封信最费劲。")
 
 
 func _talk_to_bear() -> void:
 	if delivery == Delivery.DELIVERED:
-		town._say(town.Speaker.BEAR, "这篮苹果随你挑。哎，左边那个留给兔子，她爱吃酸的。")
+		town._say(town.Speaker.BEAR, "这篮苹果随便挑！哎，左边那个留给兔子啊，她爱吃酸的。")
 		return
 	_finish_delivery()
 	_play_effect(WINDOW_SOUND)
@@ -481,7 +481,7 @@ func _talk_to_bear() -> void:
 	bear.texture = preload("res://assets/market/delivery/bear-receiving.png")
 	get_tree().create_timer(2.0, false).timeout.connect(func() -> void:
 		bear.texture = preload("res://assets/market/delivery/bear-idle.png"))
-	town._say(town.Speaker.BEAR, "哎哟，信都送到二楼来了！我这车苹果早装好了，偏偏楼下那门只开这么一条缝。")
+	town._say(town.Speaker.BEAR, "哎哟，信都送到二楼来了！我这车苹果早装好了，偏偏楼下门只开这么一条缝。")
 
 
 func _finish_delivery() -> void:
@@ -518,7 +518,7 @@ func _lower_drain_plank(animate: bool) -> void:
 
 func _send_apple_cart() -> void:
 	cart_moving = true
-	town._say(town.Speaker.BEAR, "羊羊，靠边儿站！要是有苹果滚下来，接住了就归你！")
+	town._say(town.Speaker.BEAR, "羊羊，往边上靠靠！苹果要是滚下来，接住就归你！")
 	var start := apple_cart.position.x
 	var destination := APPLE_STALL_SPOT.x - cart_bear.position.x
 	var travel := destination - start
@@ -564,11 +564,11 @@ func _turn_lantern_reflector() -> void:
 	reflector_step += 1
 	if reflector_step == 1:
 		roof_light.rotation = -PI / 2.0
-		town._say(town.Speaker.YANGYANG, "光落到墙上了，巷口还是暗的。")
+		town._say(town.Speaker.YANGYANG, "全照墙上了，巷口还是暗的。")
 	else:
 		roof_light.rotation = 0.0
 		_light_market(true)
-		town._say(town.Speaker.YANGYANG, "这回看清了！巷口那儿有条小尾巴在动。")
+		town._say(town.Speaker.YANGYANG, "这回亮了！巷口有条小尾巴在动呢。")
 
 
 func _light_market(animate_guest: bool) -> void:
@@ -626,7 +626,7 @@ func swat() -> bool:
 			hatch.offset = Vector2(-69, -156)
 			mouse.position.y -= 23.0
 			mouse.play(&"peek")
-			town._say(town.Speaker.MOUSE, "抓住了！先别拽，等我把尾巴抽出来……好啦！")
+			town._say(town.Speaker.MOUSE, "抓住啦！别拽别拽，等我尾巴抽出来……好了！")
 			town.journal.complete_task(HATCH, HATCH_COMPLETE)
 			_check_rope()
 		"拨动拉环":
@@ -636,7 +636,7 @@ func swat() -> bool:
 		"拨开小门插销":
 			_open_service_door()
 			_play_effect(BOLT_SOUND)
-			town._say(town.Speaker.YANGYANG, "听见楼下咔哒一声。小门开了！")
+			town._say(town.Speaker.YANGYANG, "楼下“咔哒”一声，小门开啦！")
 		"拨动灯罩":
 			_turn_lantern_reflector()
 		_: return false
@@ -769,7 +769,7 @@ func _ring_bell() -> void:
 	var swing := create_tween()
 	for angle in [0.19, -0.16, 0.10, -0.06, 0.0]:
 		swing.tween_property(bell, "rotation", angle, 0.18).set_trans(Tween.TRANS_SINE)
-	town._say(town.Speaker.YANGYANG, "响啦！听，楼下也热闹起来了！")
+	town._say(town.Speaker.YANGYANG, "响啦！听，楼下热闹起来了！")
 
 
 func _open_market() -> void:

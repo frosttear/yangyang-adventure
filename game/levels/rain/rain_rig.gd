@@ -119,7 +119,7 @@ func _refresh() -> void:
 
 func _report() -> void:
 	if _done():
-		message = "小狐狸「听，窗下又有动静了。小鼠在叫我们吗？」" if trial else "两轮都接住了。树根底下一滴也没漏！"
+		message = "小狐狸「嘘，窗底下又响了。是小鼠在叫咱们吗？」" if trial else "两轮都接住了。树根底下一滴也没漏！"
 	elif _failed():
 		if trial:
 			message = ["顶绳被外沿缠住了。","篷脚还够不到地钩。","水流进了树根。","篷布还压着外沿。"][R.route(setting,count)[-1]]

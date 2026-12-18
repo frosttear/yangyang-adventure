@@ -40,7 +40,7 @@ func _build() -> void:
 		for i in 3: _platform(372+103*i,364-69*i,114)
 		_solid(656,155,527,18,true)
 		cat.position = Vector2(972 if stage==S.TRAIL else 195,435)
-		if stage==S.LANE: _say("仔仔「你去看看上头，我再找找底下。」")
+		if stage==S.LANE: _say("仔仔「你去上头看看，我再找找底下。」")
 	else:
 		_solid(0,473,WIDTH,75)
 		_solid(172,247,357,15,true)
@@ -58,9 +58,9 @@ func _build() -> void:
 			ladder_progress = 1
 		if stage==S.ROOTS and flags>>3==0:
 			cat.position = Vector2(750,473)
-			_say("小狐狸「看，树根那儿一直在滴水。等咱们把水引开，再回分水棚试试。」")
+			_say("小狐狸「看，树根那儿一直滴水。先把水引开，再回分水棚试试吧。」")
 		if stage==S.ROOTS and flags>>3==3: cat.position = Vector2(1095,473)
-		if stage==S.COIL: _say("羊羊「这卷绳比洞口还宽呢。」\n小狐狸「我侧过身试试。你往旁边站站。」")
+		if stage==S.COIL: _say("羊羊「这卷绳比洞口还宽呢。」\n小狐狸「我侧身试试，你往旁边让让。」")
 	_refresh()
 
 func _make_step() -> void:
@@ -138,15 +138,15 @@ func interact() -> void:
 	if action=="": return
 	_tap(note)
 	match action:
-		"查看空绑带": _say("羊羊「这儿有两道浅印子，刚好一边一根。」")
-		"听树屋的动静": _say("枫叶「右边还在响，左边的叶子却动了。」")
+		"查看空绑带": _say("羊羊「两道浅印子，刚好一边一根。」")
+		"听树屋的动静": _say("羊羊「咦？声音在右边，怎么左边的叶子动了？」")
 		"拨一下铜斗":
 			clue = elapsed
 			_advance(S.LANE,flags|1)
 			_say("哒，哒。雨点落进铜斗，另一串脚印却往树屋去了。")
 		"翻看叶背":
 			_advance(S.TRAIL,flags|2)
-			_say("羊羊「叶子背面还沾着白毛。瞧，那截白尾巴往树屋去了！」")
+			_say("羊羊「叶背上有白毛……看，那截白尾巴往树屋去了！」")
 		"听窗边的敲击": _next(S.REVEAL)
 		"查看对岸的空环": _say("羊羊「树杈顶上有条缝，能看见槽底。」")
 		"沿树根试着拉绳":
@@ -155,26 +155,26 @@ func interact() -> void:
 		"帮忙送绳卷":
 			await _travel(1.8)
 			_advance(S.TAG)
-			_say("小狐狸「别拉，我能退出来。」\n羊羊「我没拉。你看，那张小标签倒过去了。」")
+			_say("小狐狸「别拉，我能退出来。」\n羊羊「没拉呀。你看，那小标签倒过去了。」")
 		"拨松标签":
 			cat.touch_swat_requested = true
 			_advance(S.TIED)
 			_say("绳卷底下还绕着一截很长的细线。")
-		"递出线头": _say("小狐狸「我都拽到头了。你那边动了吗？」\n羊羊「没动。整根线都让你抽走了。」")
+		"递出线头": _say("小狐狸「我都拽到头了。你那边动没动？」\n羊羊「没动。整根线都让你抽走了。」")
 		"系个结":
 			cat.touch_swat_requested = true
 			_advance(S.CROSS)
-			_say("小狐狸「这回我咬住。你那头……」\n羊羊「我拿着呢。」")
+			_say("小狐狸「这回我咬住。你那头……」\n羊羊「拿着呢。」")
 		"让狐狸带线":
 			await _travel(3.0)
 			_make_step()
 			_advance(S.WINCH)
-			_say("小狐狸「唔！唔！」\n羊羊「看见你了。先别说话，当心线掉了。」")
+			_say("小狐狸「唔！唔！」\n羊羊「看见啦。先别说话，当心线掉了。」")
 		"看看槽底","看野花旁的滴水":
 			seen_root = true
 			if stage==S.ROOTS:
 				_refresh()
-				_say("羊羊「这滴水是从右边那片宽叶底下流过来的！」" if flags>>3==0 else "小狐狸「咱们回分水棚放点水，看它往哪儿流。」")
+				_say("羊羊「这水是从右边那片宽叶底下流过来的！」" if flags>>3==0 else "小狐狸「回分水棚试试？我留在这儿看水往哪儿流。」")
 				return
 			_say("树槽底是连着的。水珠从另一头滚出来，滴进花丛。")
 		"转动卷轴":
@@ -206,17 +206,17 @@ func interact() -> void:
 			await _travel(1.15)
 			_hook(3)
 			if stage==S.ROOTS:
-				_say("小狐狸「你拉拉看！系在哪边，叶尖就朝哪边。」\n羊羊「得找个还能接水的地方。小缸和花圃都看看吧。」")
+				_say("小狐狸「拉拉看！系哪边，叶尖就朝哪边。」\n羊羊「得找个接得住水的地方。那口小缸……还有旁边的花圃。」")
 			else:
-				_say("小狐狸衔住了另一头。\n羊羊「这头交给我。你咬稳了啊。」")
+				_say("小狐狸衔住了另一头。\n羊羊「这头我拿着。你可咬稳了啊。」")
 		"解开旧钉","解开木桩":
 			_hook(3)
 			_say("线头回到爪心，可以换个挂点。")
 		"挂在小缸旧钉上": _hook(1)
 		"挂在花圃木桩上": _hook(2)
 		"看看宽叶": _say("叶柄跟着细线转动，能把雨水送进另一条沟。")
-		"看看旧钉": _say("羊羊「这口缸有管子接水，一瓢就满了。再来一瓢呢？」")
-		"看看木桩": _say("羊羊「两条沟，只有一条有水。木桩边的土还是干的。」")
+		"看看旧钉": _say("羊羊「这缸有管子接水，一瓢就满了。再来一瓢呢？」")
+		"看看木桩": _say("羊羊「两条沟，就一条有水。木桩边土还是干的。」")
 		"沿折梯下去","爬上折梯":
 			locked = true
 			cat.set_physics_process(false)
@@ -228,7 +228,7 @@ func interact() -> void:
 func _hook(value: int) -> void:
 	_advance(stage,(flags&7)|(value<<3))
 	if stage==S.ROOTS and value in [1,2]:
-		_say("小狐狸「系牢了！我在这儿看着，你上折梯，回分水棚放水试试。」")
+		_say("小狐狸「系牢了！我在这儿看着，你上折梯回分水棚放水试试。」")
 
 func _travel(seconds: float) -> void:
 	locked = true

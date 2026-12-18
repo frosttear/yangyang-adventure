@@ -76,10 +76,10 @@ func _enter(at: int, data := 0, room := -1, x := -1) -> void:
 		walk.map_requested.connect(_notes)
 		if stage==S.CLUES and bits&7==7: walk.objective = "线索齐了。到道具间的长桌试演。"
 		if stage==S.CAMERA: walk._say("羊羊按下第四个爪印，门在身后咔哒一声锁上了。")
-		if stage==S.BLADE: walk._say("喝喝「谁按了两回？这儿有五个爪印。」\n兮兮「最底下那枚，比咱们的小多了。」")
-		if stage==S.RIDE: walk._say("羊羊从踢脚板后面捧出一只小木偶。\n喝喝「瞧它的小爪子！把它也带上吧。」")
+		if stage==S.BLADE: walk._say("喝喝「谁多按了一回？我数出五个爪印了！」\n兮兮「你看最底下那个，比咱们的都小。」")
+		if stage==S.RIDE: walk._say("羊羊从踢脚板后面捧出一只小木偶。\n喝喝「你看它的小爪子！带它一起坐车吧！」")
 		if stage==S.PLATES: walk._say("布景车拐了个弯，四只猫笑成一团。墙外也传来一声轻笑。")
-		if stage==S.WELCOME: walk._say("羊羊「这回不用你在外面拉绳了。进来吧！」\n喝喝「等门开了，我陪你坐一趟车。」")
+		if stage==S.WELCOME: walk._say("羊羊「小鼠，绳子松开也没事啦！你想坐哪儿？」\n喝喝「坐我旁边吧！拐弯的时候可得抓紧。」")
 	_refresh()
 	checkpoint.emit(Vector2i(stage,bits))
 
@@ -165,7 +165,7 @@ func _refresh() -> void:
 		ClearScreen.stamp(buttons,"第四关 cleared")
 		ending_shown.emit()
 		_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
-		ClearScreen.spoken(buttons,art.textures,"小老鼠","小老鼠「明年换我躲，你们来找！」",Vector2(401,480),26)
+		ClearScreen.spoken(buttons,art.textures,"小老鼠","小老鼠「明年换我躲，你们找！」",Vector2(401,480),26)
 		_button("回到标题",Rect2(36,449,180,64),_title,true)
 		return
 	if stage in [S.FLASH,S.COMPARE,S.TRACE,S.CRANK]:
@@ -442,7 +442,7 @@ func _draw() -> void:
 					var side := 140 if closeup==0 else 190
 					draw_texture_rect_region(art.textures.players,Rect2(pos,Vector2.ONE*side),Rect2(id%2*627,id/2*627,627,627))
 				_text(CLUES[2-closeup],867,133,350)
-				_text("兮兮「我的左爪，在镜子里变成了哪一只？」" if closeup==0 else "传送带向右转动，先响一声，过一会儿又响一声。",867,252,350,22,TEAL)
+				_text("兮兮「我抬的是左爪。镜子里呢？」" if closeup==0 else "传送带向右转动，先响一声，过一会儿又响一声。",867,252,350,22,TEAL)
 			return
 		_text(walk.objective,867,111,363)
 		if stage==S.CLUES: _text(_clues(),867,200,360,20,TEAL)
@@ -453,7 +453,7 @@ func _draw() -> void:
 			_label("门外的第五只爪",Vector2(45,113),750,48,PAPER)
 			for i in 3:
 				draw_texture_rect_region(art.textures.friends,Rect2(41+i*238,179,246,246),Rect2(i%2*627,i/2*627,627,627))
-			_text("羊羊刚寄出信，兮兮就在驿站隔壁招手。\n\n兮兮「羊羊！来玩逃跑屋吗？」\n喝喝「我们仨都按了爪印。羊羊，给你留了个空！」",868,116,364)
+			_text("羊羊刚寄出信，兮兮就在驿站隔壁招手。\n\n兮兮「羊羊！来玩逃跑屋吗？」\n喝喝「我们仨都按爪印啦。给你留了个空！」",868,116,364)
 		S.CAST:
 			_text("点两只纸偶交换位置，再点「试演」。",864,105,376,21)
 			_text(_clues(),864,173,376,19,TEAL)
@@ -481,7 +481,7 @@ func _draw() -> void:
 				draw_texture_rect_region(art.textures.friends,Rect2(286,199,248,248),Rect2(627,627,627,627))
 			else:
 				_item(5,Rect2(257,154,280,280))
-			_text("雪地里，小老鼠正收着绳子。\n\n小老鼠「我也想坐一回那辆车。可我一松手，门就关了。等大家都出来，里头又熄灯了。」\n\n羊羊把鼠偶的小手贴上玻璃，刚好盖住第五个爪印。" if outside else "四块踏板同时沉下，门开了。羊羊刚一抬脚，门就弹了回来。\n\n玻璃外那条绳子忽然绷紧了。\n「快过来！我拉着呢！」",868,123,360)
+			_text("雪地里，小老鼠正收着绳子。\n\n小老鼠「我也想坐一回。可我一松手，门就关了。等最后一个人出来，里头的灯也灭了。」\n\n羊羊把鼠偶的小手贴上玻璃，刚好盖住第五个爪印。" if outside else "四块踏板同时沉下，门开了。羊羊刚一抬脚，门就弹了回来。\n\n玻璃外那条绳子忽然绷紧了。\n「快过来！我拉着呢！」",868,123,360)
 		S.ALIGN:
 			_panel(Rect2(40,45,758,452),Color("#ecd197"))
 			_item(8,Rect2(57,282,152,180))

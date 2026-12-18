@@ -192,7 +192,7 @@ func _interact() -> void:
 		journal.update_task(SCARF_TASK, "把围巾还给仔仔")
 		scarf.hide()
 		cat.set_carrying_scarf(true)
-		_say(Speaker.YANGYANG, "仔仔，别找了！在我这儿呢。")
+		_say(Speaker.YANGYANG, "仔仔，别找啦！围巾在我这儿！")
 	elif _near_dog():
 		_talk_to_dog()
 
@@ -226,9 +226,9 @@ func _talk_to_dog() -> void:
 			journal.update_task(SCARF_TASK, "跳上雨棚，拨下仔仔的围巾")
 			dog.stop()
 			dog.play(&"point")
-			_say(Speaker.ZAIZAI, "羊羊，别笑。我就松开一头，想重新系一下……你看雨棚上。")
+			_say(Speaker.ZAIZAI, "羊羊，不许笑啊！我就松了那么一下，想重系个结……你看雨棚上。")
 		ScarfState.FALLING, ScarfState.ON_STREET:
-			_say(Speaker.ZAIZAI, "下来了！我接……哎？掉哪儿了？")
+			_say(Speaker.ZAIZAI, "掉了掉了！我接——哎？哪儿去了？")
 		ScarfState.CARRIED:
 			scarf_state = ScarfState.RETURNED
 			journal.complete_task(SCARF_TASK, SCARF_COMPLETE)
@@ -236,12 +236,12 @@ func _talk_to_dog() -> void:
 			dog.play(&"receive")
 			chapter.begin()
 			save_checkpoint(ChapterSave.Checkpoint.PROLOGUE)
-			_say(Speaker.ZAIZAI, "谢谢！这回我打两个结。对了，我刚才光顾着找围巾，错过开张铃了？")
+			_say(Speaker.ZAIZAI, "谢啦！这回我非打俩死结不可。哎，我光顾着找围巾，开张铃响了吗？")
 		ScarfState.RETURNED:
 			if chapter.bell_rung:
-				_say(Speaker.ZAIZAI, "这回听见了！我一激动，差点儿又把围巾甩出去。")
+				_say(Speaker.ZAIZAI, "这回听清了！一激动，差点又把围巾甩出去。")
 			else:
-				_say(Speaker.ZAIZAI, "刚才枫叶还在阁楼探头呢。瞧，就在雨棚旁边那扇窗。")
+				_say(Speaker.ZAIZAI, "刚还瞧见枫叶在阁楼探头呢。就雨棚旁边那扇窗。")
 
 
 func _build_dog_scarf() -> void:
@@ -488,7 +488,7 @@ func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO, 
 func _show_opening() -> void:
 	_show_story_text(
 		"石板集市开张前",
-		"羊羊住在一座红瓦小镇。每逢集市日，街坊们就到石板街上摆摊，等屋顶的开张铃一响，再掀开摊布。\n\n今天离开张还有一会儿。羊羊刚走到街口，就看见仔仔在街边东张西望。",
+		"羊羊住在一座红瓦小镇。每逢集市日，街坊们就到石板街上摆摊，等屋顶的开张铃一响，再掀开摊布。\n\n今天离开张还有一会儿。羊羊刚走到街口，就看见仔仔在街边直转悠。",
 		"走进小镇",
 		_close_opening
 	)
@@ -499,7 +499,7 @@ func show_market_ending() -> void:
 	dialogue_panel.hide()
 	_show_story_text(
 		"石板集市的第一个傍晚",
-		"这一天从仔仔丢了围巾开始。羊羊帮仔仔找回围巾，又在枫叶和小鼠的帮助下解开铃绳。铃声一响，熊猫掀开了点心摊的布。\n\n兔子托羊羊送的信，让蓝窗后的小熊赶上了集市。羊羊打开小门、铺好木板，小熊终于把一车苹果推过排水沟。\n\n天黑前，羊羊给巷口挂了一盏灯。小鼠循着灯光走进来时，熊猫还留着那盘答应过的点心。羊羊和伙伴们围坐在一起，看着石板街上的灯一盏盏亮起来。",
+		"早上，仔仔满街找围巾。等羊羊把围巾还给他，两人才发现，今天还没听见开张铃。多亏枫叶和小鼠帮忙，屋顶上终于响起了铃声。\n\n兔子还剩最后一封邀请函。羊羊把它送到了二楼的蓝窗边，又帮小熊打开小门，在排水沟上铺了块木板。车轮一过沟，满街都是苹果香。\n\n天黑了，羊羊挂起的灯照亮了巷口。小鼠终于探出头，跑向点心摊。熊猫掀开锅盖，早上答应给羊羊留的那盘点心，还冒着热气。",
 		"看结局图",
 		_show_market_ending_illustration
 	)

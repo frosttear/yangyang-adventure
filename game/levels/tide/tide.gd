@@ -201,7 +201,7 @@ func _draw() -> void:
 			_label("第五关　潮汐窗",Vector2(170,151),940,38,TEAL)
 			_label("开春了。羊羊回到渡口，海雾正漫过灯塔脚下的礁滩。",Vector2(170,224),940,26)
 			_label("水獭把灯转了一圈，又一圈。海上的船都回来了。",Vector2(170,273),940,26)
-			_label("水獭「船都找着家了。可你瞧，塔底下还黑着呢。」",Vector2(170,322),940,26)
+			_label("水獭「船都找着家了。可塔底下还黑着呢。」",Vector2(170,322),940,26)
 			_label("笃，笃。旋梯下传来两声轻响。",Vector2(204,435),550,24,TEAL)
 		S.CLEAN:
 			_backdrop("tower")
@@ -217,8 +217,8 @@ func _draw() -> void:
 				draw_texture_rect_region(art.textures.frost,patch,Rect2(Vector2(62,62)+pos*1.48,Vector2(134,201)*1.48))
 			_panel(Rect2(616,94,610,390),PAPER)
 			_label("雾里的浮标",Vector2(616,160),610,33,TEAL)
-			_label("哥哥「我妹妹趁退潮去捡贝壳，雾一来就没影了。」",Vector2(616,226),610)
-			_label("哥哥「我敲两下，她也敲两下。今天怎么没回我？」",Vector2(616,269),610)
+			_label("哥哥「我妹趁退潮捡贝壳去了，雾一起来就没影了。」",Vector2(616,226),610)
+			_label("哥哥「我敲两下，她准会回两下。可今天……我都敲了好久了。」",Vector2(616,269),610)
 			_label("水獭「礁滩的灯都连着这扇窗。还好，灯谱还在。」",Vector2(616,338),610,23)
 			if bits!=63: _label("滑动或轻点玻璃，擦去盐霜",Vector2(616,429),610,25,TEAL)
 		S.POOL:
@@ -227,10 +227,10 @@ func _draw() -> void:
 			draw_texture_rect_region(art.textures.siblings,Rect2(132,129,280,280),Rect2(256,0,256,256))
 			draw_texture_rect(art.textures.babies,Rect2(147,348,270,90),false)
 			_label("留给回程的光",Vector2(420,153),720,32,TEAL)
-			_label("妹妹「哥，我听见啦！我腾不出钳子回你呀。」",Vector2(420,218),720,25)
+			_label("妹妹「哥，我听见你敲了！可我腾不出钳子呀。」",Vector2(420,218),720,25)
 			_label("她把怀里的贝壳搁在石头上。三只小蟹探出头来。",Vector2(420,262),720,23)
-			_label("妹妹「刚才带它们走了两步，身后的灯就灭了。」",Vector2(420,323),720)
-			_label("妹妹「最小的那只吓得直往回跑，我哪敢再走呀。」",Vector2(420,363),720)
+			_label("妹妹「刚带它们走了两步，身后的灯就灭了。」",Vector2(420,323),720)
+			_label("妹妹「最小的那只吓得直往回缩，我哪敢走啊。」",Vector2(420,363),720)
 		S.ALIGN: _draw_alignment()
 		S.END:
 			draw_texture_rect(art.textures.tide_end,Rect2(153,0,974,548),false)

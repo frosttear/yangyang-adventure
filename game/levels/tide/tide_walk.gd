@@ -45,20 +45,20 @@ func _build() -> void:
 				slope.polygon = PackedVector2Array([a,b,b+Vector2.DOWN*90,a+Vector2.DOWN*90])
 				rock.add_child(slope)
 				world.add_child(rock)
-		if stage==S.TRACK: _say("哥哥「这儿缺了个尖。是她！上回磕的，回来还不许我看。」\n羊羊「那边上这几排小的呢？」")
+		if stage==S.TRACK: _say("哥哥「看，这个印子缺了个尖！她上回磕掉的，还藏着不让我看。」\n羊羊「那旁边这几排小的呢？」")
 		spawn = Vector2(1420 if stage==S.RETURN else 226,374)
 		if stage==S.FIND: update_springs()
-		if stage==S.RETURN: _say("羊羊「要是前后两排灯能一起亮，最小的那只也敢走了吧？」")
+		if stage==S.RETURN: _say("羊羊「要是前后两排灯一块儿亮，最小那只也敢走了吧？」")
 	elif stage in POOL:
 		_solid(0,390,510,160)
 		_solid(950,287,350,260)
 		_solid(1240,0,34,548)
 		spawn = Vector2(390 if stage in [S.BACK,S.CROSS] else 125,390)
 		if stage in [S.ALIGN,S.CROSS]: _otter(215,378)
-		if stage==S.BACK: _say("哥哥「我在这儿陪她说话。羊羊，灯的事就拜托你了。」\n羊羊「好。你们等我回来。」")
+		if stage==S.BACK: _say("哥哥「我在这儿陪她说话。羊羊，灯就拜托你啦。」\n羊羊「好，你们等我。」")
 		if stage==S.CROSS:
 			for p in STEPS: _solid(int(p.x)-56,int(p.y),112,16,true)
-			_say("妹妹「石头看得见了。谁想先走？」\n羊羊「我先。你们看我踩哪儿。」")
+			_say("妹妹「石头看得见了。谁先走？」\n羊羊「我先。看我踩哪儿啊。」")
 		else:
 			_solid(504,0,24,548)
 	else:
@@ -74,13 +74,13 @@ func _build() -> void:
 			knock.position = Vector2(873,316)
 			knock.scale = Vector2.ONE*0.52
 			world.add_child(knock)
-			_say("水獭「听，那边又响了两声。」")
-		if stage==S.OUT: _say("哥哥「只亮了最近一盏。妹妹还在雾那边。」\n水獭「昨晚浪打进窗，把转灯的铜簧都卷到礁滩上了。」")
-		if stage==S.INSTALL: _say("水獭「四枚铜簧，每拨一次就松掉一枚。」\n羊羊「可灯谱上画了五盏灯……」")
-		if stage==S.FOLLOW: _say("哥哥「亮到第五盏了！羊羊，咱们出去看看。」")
-		if stage==S.TURN: _say("水獭「找到妹妹了吗？」\n羊羊「找到了。她还带着三只小蟹。两边的灯能一起亮吗？」")
+			_say("水獭「听，那边又敲了两下。」")
+		if stage==S.OUT: _say("哥哥「就亮了最近这一盏。妹妹还在雾那边呢。」\n水獭「昨晚一个浪打进窗来，把转灯的铜簧全卷到礁滩上了。」")
+		if stage==S.INSTALL: _say("水獭「这四枚铜簧，拨一次就松一枚。」\n羊羊「可灯谱上画着五盏灯啊……」")
+		if stage==S.FOLLOW: _say("哥哥「亮到第五盏啦！羊羊，出去瞧瞧。」")
+		if stage==S.TURN: _say("水獭「找着妹妹了？」\n羊羊「找到了。她还带着三只小蟹呢。两边的灯能一起亮吗？」")
 		if stage==S.TAKE: _say("咔哒。窗台下的铜槽里滑出一小片玻璃。")
-		if stage==S.CARRY: _say("水獭「老灯匠刻的，涨潮时拿它认路。你先走，我拿上相机就来。」\n羊羊「这串脚印……我在潮池见过。」")
+		if stage==S.CARRY: _say("水獭「老灯匠刻的，涨潮时靠它认路。你先走，我去拿相机。」\n羊羊「这串脚印……我在潮池见过。」")
 	cat.position = spawn
 	cat.sprite.flip_h = stage in [S.RETURN,S.BACK,S.INSTALL,S.TURN]
 	rest = spawn

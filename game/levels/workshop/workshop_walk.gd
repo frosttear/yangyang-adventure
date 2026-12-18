@@ -78,7 +78,7 @@ func interact() -> void:
 			elif stage>=S.INSERT: _say("小老鼠还在外头等着。")
 			else: _say("玻璃外闪过一条细细的尾巴。")
 		"拉快门绳" when stage>=S.INSERT: _say("第五枚爪印，正好和鼠偶的爪子一样大。")
-		"拉快门绳" when stage != S.CAMERA: _say("喝喝「我就按了一回。」\n兮兮「知道啦。你的爪子哪有那么小。」")
+		"拉快门绳" when stage != S.CAMERA: _say("喝喝「我真就按了一回。」\n兮兮「知道啦，你爪子哪有那么小。」")
 		"检查风车" when stage != S.AXLE: _say("高处的风车连着一根能拉下来的轴。")
 		"拉木马环" when stage not in [S.RING,S.LATCH]: _say("木马晃了晃。背后的齿轮空转了一圈。")
 		"穿过戏台" when stage < S.CLUES: _say("帷幕卡住了，右边台脚下有东西。")
