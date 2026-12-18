@@ -97,7 +97,7 @@ var next_action := ""
 
 func _next(title: String, target: int) -> void:
 	next_action = title
-	_button(title, Rect2(868, 435, 364, 64), _advance.bind(target), true)
+	_button(title, Rect2(868, 466, 364, 52), _advance.bind(target), true)
 
 func _advance(target: int) -> void:
 	_play(GATE if game.stage == S.STORE else LATCH)
@@ -349,8 +349,13 @@ func _draw() -> void:
 		_scene(place)
 	_label(title,Vector2(850,112),404,32)
 	draw_line(Vector2(874,133),Vector2(1230,133),Color("#cb9f6e"),2)
-	if not Faces.paint(self,art.textures,body,Vector2(871,174),360,23,INK):
-		draw_multiline_string(FONT,Vector2(871,174),body,HORIZONTAL_ALIGNMENT_LEFT,360,23,-1,INK,TextServer.BREAK_MANDATORY | TextServer.BREAK_GRAPHEME_BOUND)
+	var body_bottom := 516.0
+	for child in buttons.get_children():
+		if child is Button and child.visible and child.position.x < 1232 and child.position.y >= 174:
+			body_bottom = minf(body_bottom,child.position.y-14)
+	var body_font := _body_font_size(body,360,body_bottom-174)
+	if not Faces.paint(self,art.textures,body,Vector2(871,174),360,body_font,INK):
+		draw_multiline_string(FONT,Vector2(871,174),body,HORIZONTAL_ALIGNMENT_LEFT,360,body_font,-1,INK,TextServer.BREAK_MANDATORY | TextServer.BREAK_GRAPHEME_BOUND)
 
 func _scene(place: int) -> void:
 	var a := game.state

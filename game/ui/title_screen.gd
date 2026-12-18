@@ -169,32 +169,33 @@ func _show_chapters() -> void:
 	picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var page := Control.new()
 	picker.add_child(page)
-	page.set_anchors_preset(Control.PRESET_CENTER)
-	page.offset_left = -538
-	page.offset_top = -255
-	page.offset_right = 538
-	page.offset_bottom = 255
+	var viewport := Vector2(get_window().content_scale_size)
+	var portrait := viewport.y > viewport.x
+	page.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	page.size = Vector2(680,760) if portrait else Vector2(1076,510)
 	var chapters := ChapterSave.replay_chapters()
 	var names := ["第一关　石板集市", "第二关　照片外的朋友", "第三关　寄给明年的我", "第四关　门外的第五只爪", "第五关　潮汐窗", "第六关　积木花园", "第七关　雨夜里的脚步声", "第八关　初雪，轮到我躲了"]
 	var tabs := ButtonGroup.new()
 	var entries: Array[Button] = []
 	for i in chapters.size():
 		var entry := chapters[i]
-		var button := _menu_button(entry.title, 12 + (i if i<=4 else (i-1)%4)*83)
+		var chapter_group := 0 if i<=4 else 1+(i-5)/4
+		var slot := i if chapter_group==0 else (i-5)%4
+		var button := _menu_button(entry.title,12+(i if i<=4 else (i-1)%4)*83 if not portrait else 226+slot*64)
 		button.reparent(page, false)
-		button.position.x = 456
-		button.size = Vector2(620, 70)
-		button.add_theme_font_size_override("font_size", 26)
+		button.position.x = 456 if not portrait else 18
+		button.size = Vector2(620,70) if not portrait else Vector2(644,58)
+		button.add_theme_font_size_override("font_size",26 if not portrait else 22)
 		button.pressed.connect(_start_game.bind(entry.checkpoint, true, entry.detail))
 		button.hide()
 		entries.append(button)
 	var latest := maxi(0, chapters.size()-2)/4
 	for level in latest+1:
-		var tab := _menu_button(names[level], 10 + level*51)
+		var tab := _menu_button(names[level],10+level*51 if not portrait else 8+(level/2)*52)
 		tab.reparent(page, false)
-		tab.position.x = 0
-		tab.size = Vector2(408,47)
-		tab.add_theme_font_size_override("font_size", 26)
+		tab.position.x = 0 if not portrait else 10+(level%2)*330
+		tab.size = Vector2(408,47) if not portrait else Vector2(320,46)
+		tab.add_theme_font_size_override("font_size",26 if not portrait else 19)
 		tab.toggle_mode = true
 		tab.button_group = tabs
 		tab.add_theme_stylebox_override("pressed", _button_style(Color("#ffbf69")))
@@ -204,14 +205,16 @@ func _show_chapters() -> void:
 		if level == latest:
 			tab.button_pressed = true
 			tab.grab_focus()
-	var back := _menu_button("返回主菜单", 425)
+	var back := _menu_button("返回主菜单",425 if not portrait else 686)
 	back.reparent(page, false)
-	back.position.x = 0
+	back.position.x = 0 if not portrait else 180
+	if portrait: back.size = Vector2(320,58)
 	var note := Label.new()
 	note.text = "重玩不会覆盖存档。可在任务日志中退出。"
 	note.add_theme_font_override("font", FONT)
-	note.add_theme_font_size_override("font_size", 23)
-	note.position = Vector2(456,445)
+	note.add_theme_font_size_override("font_size",23 if not portrait else 18)
+	note.position = Vector2(456,445) if not portrait else Vector2(14,620)
+	if portrait: note.size = Vector2(652,48)
 	page.add_child(note)
 	back.pressed.connect(func() -> void:
 		picker.queue_free()

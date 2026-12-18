@@ -33,16 +33,33 @@ func _layout_journal(enabled: bool, scene: JournalWalk) -> void:
 	if not enabled: return
 	journal.move_to_front()
 	journal.set_strip_visible(walking and scene.controls.visible)
-	var action := ""
-	for child in buttons.get_children():
-		if child is Button and child.visible and child.text in ["去磨坊看看","进入下一关"]:
-			action = child.text
-	if action:
-		journal.open_button.size = Vector2(142,48)
-		journal.open_button.position = Vector2(1108,478)
-	else:
-		journal.open_button.position = Vector2(1089,15) if walking else Vector2(1108,22)
-		journal.open_button.size = Vector2(172,57) if walking else Vector2(142,48)
+	# Keep the journal in the header. Putting it in the footer can cover a chapter's
+	# continue button when the story page is rebuilt after a stage transition.
+	journal.open_button.position = Vector2(1089,15) if walking else Vector2(1108,22)
+	journal.open_button.size = Vector2(172,57) if walking else Vector2(142,48)
+
+func _body_height(text: String, width: float, font_size: int) -> float:
+	var total := 0.0
+	var line_height := FONT.get_height(font_size)
+	var flags := TextServer.BREAK_MANDATORY|TextServer.BREAK_GRAPHEME_BOUND
+	for row in text.split("\n",true):
+		if Faces.width(row,art.textures,font_size) <= width:
+			total += line_height
+			continue
+		for part in row.split("　",true):
+			var words := part
+			var part_width := width
+			if not Faces.face(Faces.speaker(part),art.textures).is_empty():
+				words = "　　"+part
+				part_width = maxf(24,width-font_size*1.44)
+			total += maxf(line_height,FONT.get_multiline_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,part_width,font_size,-1,flags).y)
+	return total
+
+func _body_font_size(text: String, width: float, height: float) -> int:
+	for font_size in range(23,15,-1):
+		if _body_height(text,width,font_size) <= height:
+			return font_size
+	return 16
 
 func _fill_journal() -> void:
 	pass
