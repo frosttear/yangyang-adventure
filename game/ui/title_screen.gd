@@ -10,6 +10,7 @@ const STREET := preload("res://game/levels/market/market_scene.tscn")
 var cancel_start: Button
 var portrait_title := false
 var title_buttons: Array[Button] = []
+var responsive_popup: Control
 
 
 func _ready() -> void:
@@ -18,6 +19,7 @@ func _ready() -> void:
 	if TouchControls.device_has_touch() or OS.has_feature("web"):
 		_layout_touch_title()
 		get_window().size_changed.connect(_layout_touch_title, CONNECT_DEFERRED)
+	get_window().size_changed.connect(_resize_popup, CONNECT_DEFERRED)
 	var art := TextureRect.new()
 	art.texture = preload("res://assets/ui/title.webp")
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -131,6 +133,8 @@ func _confirm_start(resume: Button) -> void:
 	confirm.position.x = 425
 	confirm.add_theme_stylebox_override("normal", _button_style(Color("#f4bd91")))
 	confirm.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
+	responsive_popup = card
+	_fit_popup(card)
 	cancel_start.pressed.connect(func() -> void:
 		shade.hide()
 		shade.queue_free()
@@ -218,6 +222,8 @@ func _show_chapters() -> void:
 	for child in get_children():
 		if child is Button:
 			child.hide()
+	responsive_popup = page
+	_fit_popup(page)
 
 
 
@@ -297,3 +303,18 @@ func _button_style(color: Color) -> StyleBoxFlat:
 	style.shadow_size = 5
 	style.shadow_offset = Vector2(0, 5)
 	return style
+
+
+func _fit_popup(panel: Control) -> void:
+	var viewport := Vector2(get_window().content_scale_size)
+	var design_size := panel.size
+	var fit := minf(1.0,minf((viewport.x-24)/design_size.x,(viewport.y-24)/design_size.y))
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	panel.pivot_offset = Vector2.ZERO
+	panel.scale = Vector2.ONE*fit
+	panel.position = (viewport-design_size*fit)/2
+
+
+func _resize_popup() -> void:
+	if is_instance_valid(responsive_popup):
+		_fit_popup(responsive_popup)

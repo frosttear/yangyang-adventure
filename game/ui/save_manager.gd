@@ -14,6 +14,7 @@ var upload
 var receive
 var clipboard_result
 var page := ""
+var font_boost := 1.0
 
 func open(menu: Control,button: Button) -> void:
 	title = menu
@@ -24,15 +25,21 @@ func open(menu: Control,button: Button) -> void:
 	menu.add_child(self)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(card)
-	var viewport := get_viewport_rect().size
-	var compact := viewport.x < 760 or viewport.y < 570
-	card.size = Vector2(minf(1000,viewport.x-24),minf(514,viewport.y-24))
-	card.set_anchors_and_offsets_preset(PRESET_CENTER,PRESET_MODE_KEEP_SIZE)
-	if compact:
-		card.scale = Vector2(minf(card.size.x/1000,card.size.y/514),minf(card.size.x/1000,card.size.y/514))
+	card.size = Vector2(1000,514)
+	_fit_card()
+	get_viewport().size_changed.connect(_fit_card,CONNECT_DEFERRED)
 	card.add_theme_stylebox_override("panel",title._button_style(Color("#fff1d5")))
 	local = Transfer.current()
 	_home()
+
+func _fit_card() -> void:
+	if not is_instance_valid(card): return
+	var viewport := Vector2(get_window().content_scale_size)
+	var fit := minf(1.0,minf((viewport.x-24)/1000.0,(viewport.y-24)/514.0))
+	font_boost = minf(1.35,1.0/fit)
+	card.pivot_offset = Vector2.ZERO
+	card.scale = Vector2.ONE*fit
+	card.position = (viewport-card.size*fit)/2
 
 func _close() -> void:
 	for item in title.get_children():
@@ -51,7 +58,7 @@ func _text(value: String,y: int,pt := 27) -> Label:
 	label.text = value
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_override("font",FONT)
-	label.add_theme_font_size_override("font_size",pt)
+	label.add_theme_font_size_override("font_size",roundi(pt*font_boost))
 	label.add_theme_color_override("font_color",INK)
 	label.position = Vector2(10,y)
 	label.size.x = 980
@@ -64,7 +71,7 @@ func _button(caption: String,x: int,y: int,w: int,action: Callable,disabled := f
 	b.position = Vector2(x,y)
 	b.size = Vector2(w,65)
 	b.disabled = disabled
-	b.add_theme_font_size_override("font_size",26)
+	b.add_theme_font_size_override("font_size",roundi(26*font_boost))
 	b.pressed.connect(action)
 	return b
 

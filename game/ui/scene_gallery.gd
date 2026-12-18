@@ -23,8 +23,18 @@ var cards: Array[Button] = []
 var pictures := {}
 var album := Control.new()
 var viewer: ColorRect
+var title_label: Label
+var note_label: Label
+var album_back: Button
+var viewer_back: Button
+var viewer_replay: Button
+var viewer_credits: Button
+var portrait_album := false
 var current := -1
 var unlocked := 0
+
+func _ready() -> void:
+	get_viewport().size_changed.connect(_resize,CONNECT_DEFERRED)
 
 func open(count: int) -> void:
 	name = "SceneGallery"
@@ -32,34 +42,33 @@ func open(count: int) -> void:
 	color = Color("#221811ec")
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(album)
-	album.size = Vector2(1200,530)
-	album.set_anchors_and_offsets_preset(PRESET_CENTER,PRESET_MODE_KEEP_SIZE)
-	_text(album,"场景回顾",Rect2(0,0,174,65),34,PAPER)
+	title_label = _text(album,"场景回顾",Rect2(0,0,174,65),34,PAPER)
 	var note := "通关后，结局会收藏在这里。" if count==0 else "已收藏  %d / 8     ·     回顾不会改变冒险进度" % count
-	_text(album,note,Rect2(190,0,660,65),23,PAPER,HORIZONTAL_ALIGNMENT_LEFT)
-	var back := _button(album,"返回主菜单",Rect2(977,1,212,62),closed.emit)
+	note_label = _text(album,note,Rect2(190,0,660,65),23,PAPER,HORIZONTAL_ALIGNMENT_LEFT)
+	album_back = _button(album,"返回主菜单",Rect2(977,1,212,62),closed.emit)
 	for i in SCENES.size():
-		var x := 10+(i%4)*300
-		var y := 80+(i/4)*225
-		var card := _button(album,"",Rect2(x,y,280,205),_select.bind(i))
+		var card := _button(album,"",Rect2(0,0,280,205),_select.bind(i))
 		cards.append(card)
 		card.disabled = i>=count
 		var caption: String = SCENES[i][0] if not card.disabled else "第"+NUMBERS[i]+"关  ·  未解锁"
-		_text(card,caption,Rect2(0,150,280,54),23,INK)
+		var caption_label := _text(card,caption,Rect2(0,150,280,54),23,INK)
+		caption_label.name = "Caption"
 		if card.disabled:
 			card.draw.connect(_placeholder.bind(card))
 		else:
 			_load_card(i)
+	_layout_album()
 	if count and not cards[count-1].disabled: cards[count-1].grab_focus()
-	else: back.grab_focus()
+	else: album_back.grab_focus()
 
 func _placeholder(card: Button) -> void:
 	var ink := Color("#b89c77")
-	card.draw_rect(Rect2(7,7,266,142),Color("#cfb997"))
-	card.draw_circle(Vector2(140,91),24,ink,true,-1,true)
+	var width := card.size.x
+	card.draw_rect(Rect2(7,7,width-14,142),Color("#cfb997"))
+	card.draw_circle(Vector2(width/2,91),24,ink,true,-1,true)
 	for i in 4:
 		var offset := i-1.5
-		card.draw_circle(Vector2(140+22*offset,45+9*absf(offset)),10,ink,true,-1,true)
+		card.draw_circle(Vector2(width/2+22*offset,45+9*absf(offset)),10,ink,true,-1,true)
 
 func _load_card(i: int) -> void:
 	var card := cards[i]
@@ -90,10 +99,10 @@ func _thumbnail(host: Control,texture: Texture2D) -> void:
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	image.position = Vector2(7,7)
-	image.size = Vector2(266,143)
+	image.size = Vector2(host.size.x-14,143)
 	host.add_child(image)
 
-func _text(host: Control,title: String,r: Rect2,pt: int,ink: Color,align := HORIZONTAL_ALIGNMENT_CENTER,bg := Color.TRANSPARENT) -> void:
+func _text(host: Control,title: String,r: Rect2,pt: int,ink: Color,align := HORIZONTAL_ALIGNMENT_CENTER,bg := Color.TRANSPARENT) -> Label:
 	var label := Label.new()
 	label.mouse_filter = MOUSE_FILTER_IGNORE
 	label.position = r.position
@@ -110,6 +119,7 @@ func _text(host: Control,title: String,r: Rect2,pt: int,ink: Color,align := HORI
 		style.set_corner_radius_all(6)
 		label.add_theme_stylebox_override("normal",style)
 	host.add_child(label)
+	return label
 
 func _button(host: Control,title: String,r: Rect2,action: Callable) -> Button:
 	var b := Button.new()
@@ -143,17 +153,18 @@ func _select(i: int) -> void:
 	if viewer:
 		viewer.hide()
 		viewer.queue_free()
+	viewer_back = null
+	viewer_replay = null
+	viewer_credits = null
 	viewer = ColorRect.new()
 	viewer.color = Color("#241913")
 	add_child(viewer)
-	var viewport := get_viewport_rect().size
-	viewer.size = Vector2(minf(1280,viewport.x),minf(548,viewport.y))
-	viewer.set_anchors_and_offsets_preset(PRESET_CENTER,PRESET_MODE_KEEP_SIZE)
-	var back := _button(viewer,"返回回顾",Rect2(25,461,170,66),_back)
-	_button(viewer,"再看一次",Rect2(1085,461,170,66),_select.bind(i))
+	viewer_back = _button(viewer,"返回回顾",Rect2(25,461,170,66),_back)
+	viewer_replay = _button(viewer,"再看一次",Rect2(1085,461,170,66),_select.bind(i))
 	if i+1==Camera.Level.WINTER:
-		_button(viewer,"演出表与致谢",Rect2(521,461,238,66),_credits)
-	Camera.mount(viewer,pictures[i],i+1,back,false,dock)
+		viewer_credits = _button(viewer,"演出表与致谢",Rect2(521,461,238,66),_credits)
+	_layout_viewer()
+	Camera.mount(viewer,pictures[i],i+1,viewer_back,false,dock)
 
 func _credits() -> void:
 	preload("res://game/ui/closing_album.gd").show_album(viewer,pictures[current],"返回回顾",_back)
@@ -168,6 +179,60 @@ func _back() -> void:
 	viewer = null
 	album.show()
 	cards[current].grab_focus()
+
+func _fit_centered(control: Control, design_size: Vector2) -> void:
+	var viewport := Vector2(get_window().content_scale_size)
+	var factor := minf(1.0,minf((viewport.x-20)/design_size.x,(viewport.y-20)/design_size.y))
+	control.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	control.size = design_size
+	control.pivot_offset = Vector2.ZERO
+	control.scale = Vector2.ONE*factor
+	control.position = (viewport-design_size*factor)/2
+
+func _layout_album() -> void:
+	var viewport := Vector2(get_window().content_scale_size)
+	portrait_album = viewport.y > viewport.x
+	var columns := 2 if portrait_album else 4
+	var card_size := Vector2(310,215) if portrait_album else Vector2(280,205)
+	var album_size := Vector2(680,1040) if portrait_album else Vector2(1200,530)
+	album.size = album_size
+	title_label.position = Vector2(8,4) if portrait_album else Vector2.ZERO
+	title_label.size = Vector2(160,65) if portrait_album else Vector2(174,65)
+	note_label.position = Vector2(170,4) if portrait_album else Vector2(190,0)
+	note_label.size = Vector2(295,65) if portrait_album else Vector2(660,65)
+	note_label.add_theme_font_size_override("font_size",20 if portrait_album else 23)
+	album_back.position = Vector2(470,4) if portrait_album else Vector2(977,1)
+	album_back.size = Vector2(200,62) if portrait_album else Vector2(212,62)
+	for i in cards.size():
+		var card := cards[i]
+		card.position = Vector2(15+(i%columns)*(card_size.x+15),82+(i/columns)*(card_size.y+15)) if portrait_album else Vector2(10+(i%4)*300,80+(i/4)*225)
+		card.size = card_size
+		for child in card.get_children():
+			if child is TextureRect:
+				child.size = Vector2(card_size.x-14,143)
+			elif child is Label:
+				child.position = Vector2(0,card_size.y-56)
+				child.size = Vector2(card_size.x,54)
+	_fit_centered(album,album_size)
+
+func _layout_viewer() -> void:
+	if not is_instance_valid(viewer): return
+	var viewport := Vector2(get_window().content_scale_size)
+	var portrait := viewport.y > viewport.x
+	var design_size := viewport if portrait else Vector2(1280,548)
+	viewer.size = design_size
+	viewer_back.position = Vector2(20,design_size.y-88) if portrait else Vector2(25,461)
+	viewer_back.size = Vector2(190,66) if portrait else Vector2(170,66)
+	viewer_replay.position = Vector2(510,design_size.y-88) if portrait else Vector2(1085,461)
+	viewer_replay.size = Vector2(190,66) if portrait else Vector2(170,66)
+	if is_instance_valid(viewer_credits):
+		viewer_credits.position = Vector2(245,design_size.y-88) if portrait else Vector2(521,461)
+		viewer_credits.size = Vector2(250,66) if portrait else Vector2(238,66)
+	_fit_centered(viewer,design_size)
+
+func _resize() -> void:
+	if is_instance_valid(album): _layout_album()
+	if is_instance_valid(viewer): _layout_viewer()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"): return
