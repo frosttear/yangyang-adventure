@@ -460,7 +460,7 @@ func _talk_to_rabbit() -> void:
 		Delivery.WAITING:
 			delivery = Delivery.INVITED
 			town.journal.add_task(LETTER, DELIVERY_TITLE, "往街面右边走，找挂着月亮木牌的蓝窗")
-			town._say(town.Speaker.RABBIT, "羊羊，能替我给小熊送封信吗？他住二楼，我敲了半天门，他都没听见。窗边挂着块月牙牌。", INVITATION)
+			town._say(town.Speaker.RABBIT, "羊羊，能帮我把最后这封邀请函送给小熊吗？他住二楼，听不见我敲门。窗边挂着块月牙牌。", INVITATION)
 		Delivery.INVITED:
 			town._say(town.Speaker.RABBIT, "把信翻过来瞧瞧。我把那块月牙牌画在背面了。", INVITATION)
 		Delivery.VIEW_BLOCKED:

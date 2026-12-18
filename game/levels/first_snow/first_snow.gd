@@ -17,7 +17,7 @@ const Boards := preload("res://game/levels/first_snow/first_snow_boards.gd")
 const TRACES := [
 	"仔仔的爪印！每隔几步就掉一粒饼干屑。",
 	"水獭的相机架好了，镜头正对着戏台。",
-	"兔子的邮戳还没干。信封上写着「等羊羊来拆」。",
+	"兔子的邮戳还没干。信封上写着“等羊羊来拆”。",
 	"这撮软毛是枫叶的。箱子后头还有一串脚印，往前厅去了。",
 	"歪了一瓣的小红花，颜料还没干。小狐狸也来了！"]
 var boards := Boards.new(self)
