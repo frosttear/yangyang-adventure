@@ -18,10 +18,7 @@ var chapter_level := -1
 
 func _ready() -> void:
 	ChapterSave.trial = {}
-	get_window().content_scale_size = Vector2i(1280, 720)
-	if TouchControls.device_has_touch() or OS.has_feature("web"):
-		_layout_touch_title()
-		get_window().size_changed.connect(_layout_touch_title, CONNECT_DEFERRED)
+	get_window().size_changed.connect(_layout_touch_title, CONNECT_DEFERRED)
 	get_window().size_changed.connect(_resize_popup, CONNECT_DEFERRED)
 	var art := TextureRect.new()
 	art.texture = preload("res://assets/ui/title.webp")
@@ -65,8 +62,7 @@ func _ready() -> void:
 	else:
 		start.pressed.connect(_confirm_start.bind(resume))
 		resume.grab_focus()
-	if TouchControls.device_has_touch() or OS.has_feature("web"):
-		_layout_touch_title()
+	_layout_touch_title()
 
 
 func _build_commit() -> String:
@@ -211,6 +207,7 @@ func _show_chapters() -> void:
 		tab.toggle_mode = true
 		tab.button_group = tabs
 		tab.add_theme_stylebox_override("pressed", _button_style(Color("#ffbf69")))
+		tab.add_theme_stylebox_override("hover_pressed", tab.get_theme_stylebox("pressed"))
 		tab.toggled.connect(func(active: bool) -> void:
 			if active:
 				chapter_level = level
@@ -253,26 +250,14 @@ func _menu_button(label: String, y: float) -> Button:
 	start.size = Vector2(255, 76)
 	start.add_theme_font_override("font", FONT)
 	start.add_theme_font_size_override("font_size", 31)
-	start.add_theme_color_override("font_color", Color("#573225"))
-	start.add_theme_color_override("font_hover_color", Color("#573225"))
-	start.add_theme_color_override("font_pressed_color", Color("#573225"))
-	start.add_theme_color_override("font_focus_color", Color("#573225"))
-	start.add_theme_color_override("font_disabled_color", Color("#625e59"))
-	start.add_theme_stylebox_override("normal", _button_style(Color("#fff0ce")))
-	start.add_theme_stylebox_override("hover", _button_style(Color("#ffe1a2")))
-	start.add_theme_stylebox_override("pressed", _button_style(Color("#edbe85")))
-	var disabled := _button_style(Color("#dedbd6"))
-	disabled.border_color = Color("#aaa49b")
-	start.add_theme_stylebox_override("disabled", disabled)
-	var focus := _button_style(Color("#ffffff00"))
-	focus.draw_center = false
-	focus.border_color = Color("#965a3a")
-	start.add_theme_stylebox_override("focus", focus)
+	preload("res://game/ui/button_style.gd").apply(start)
 	add_child(start)
 	return start
 
 
 func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := Vector2i.ZERO) -> void:
+	if not OS.has_feature("web"):
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	get_window().content_scale_size = Vector2i(1280, 548)
 	var street := STREET.instantiate()
 	street.checkpoint = checkpoint
@@ -305,7 +290,9 @@ func _layout_touch_title() -> void:
 	var button_h := 66.0
 	var gap := 18.0
 	var total := title_buttons.size()*button_h+(title_buttons.size()-1)*gap
-	var start_y := maxf(virtual_size.y*0.43,(virtual_size.y-total)*0.57)
+	var footer := get_node("BuildVersion") as Label
+	var bottom := virtual_size.y - footer.get_combined_minimum_size().y - 36.0
+	var start_y := minf(bottom - total, maxf(virtual_size.y*0.43,(virtual_size.y-total)*0.57))
 	for i in title_buttons.size():
 		var button := title_buttons[i]
 		button.position = Vector2(36,start_y+i*(button_h+gap))

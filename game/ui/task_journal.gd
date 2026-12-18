@@ -265,8 +265,6 @@ func _section(parent: HBoxContainer, title: String, history := false) -> VBoxCon
 		for button in [previous_page,next_page]:
 			button.custom_minimum_size = Vector2(178,68)
 			button.add_theme_font_size_override("font_size",24)
-			button.add_theme_color_override("font_disabled_color",Color("#987f65"))
-			button.add_theme_stylebox_override("disabled",_paper(Color("#eddfc7"),9))
 		return pages
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -289,11 +287,7 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 
 
 func _style_button(button: Button) -> void:
-	button.add_theme_stylebox_override("normal", _paper(Color("#fff4dd"), 9))
-	button.add_theme_stylebox_override("hover", _paper(Color("#fffaf0"), 9))
-	button.add_theme_stylebox_override("pressed", _paper(Color("#efe0c6"), 9))
-	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
-		button.add_theme_color_override(state, INK)
+	preload("res://game/ui/button_style.gd").apply(button, false, false, 9)
 	button.add_theme_font_size_override("font_size", 20)
 
 

@@ -128,17 +128,7 @@ func _button(host: Control,title: String,r: Rect2,action: Callable) -> Button:
 	b.text = title
 	b.add_theme_font_override("font",FontFace)
 	b.add_theme_font_size_override("font_size",24)
-	for mode in ["normal","hover","pressed","disabled","focus"]:
-		var style := StyleBoxFlat.new()
-		style.set_corner_radius_all(12)
-		style.bg_color = PAPER if mode=="normal" else Color("#ddccaf") if mode=="disabled" else Color("#ffdb96")
-		if mode=="focus":
-			style.draw_center = false
-			style.border_color = Color("#ffb741")
-			style.set_border_width_all(4)
-		b.add_theme_stylebox_override(mode,style)
-		b.add_theme_color_override("font_"+mode+"_color",INK)
-	b.add_theme_color_override("font_color",INK)
+	preload("res://game/ui/button_style.gd").apply(b)
 	b.pressed.connect(action)
 	host.add_child(b)
 	return b

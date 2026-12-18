@@ -195,7 +195,6 @@ func restore_market(checkpoint: ChapterSave.Checkpoint) -> void:
 				roof_light.rotation = 0
 				_light_market(false)
 				_finish_lantern_chapter()
-			bear.hide()
 			_enter(Room.STREET, PANDA + Vector2(58, 0))
 		else:
 			_enter(Room.BLUE_WINDOW_ROOF, BEAR_WINDOW)
@@ -288,7 +287,7 @@ func interact_hint() -> String:
 				return "查看挡门"
 			if delivery == Delivery.DELIVERED and _near(COURTYARD_SERVICE_DOOR, 47):
 				return "查看小门" if apples == Apples.WAITING else "从小门回集市"
-			if gate_open and apples < Apples.AT_MARKET and _near(BEAR_WINDOW, 54):
+			if gate_open and apples == Apples.WAITING and _near(BEAR_WINDOW, 54):
 				return "把信交给小熊" if delivery == Delivery.WINDOW_FOUND else "和小熊说话"
 	return ""
 
@@ -503,6 +502,7 @@ func _open_service_door() -> void:
 		door.show()
 	service_bolt.rotation = -0.7
 	apple_route.show()
+	bear.hide()
 	apple_cart.show()
 	town.journal.update_task(APPLES, "从小门出去，看看小熊的苹果车")
 

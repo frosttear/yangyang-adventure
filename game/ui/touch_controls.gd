@@ -157,7 +157,7 @@ static func _sync_web_aspect(window: Window, visible_height: int, walking := fal
 	if OS.has_feature("web"):
 		var canvas = JavaScriptBridge.get_interface("document").getElementById("canvas")
 		# Keep the backing buffer stable while the control strip appears or hides.
-		canvas.fitScene(1280.0 / visible_height, float(window.content_scale_size.y) / visible_height, walking)
+		canvas.fitScene(float(window.content_scale_size.x) / visible_height, float(window.content_scale_size.y) / visible_height, walking)
 
 
 func _control_point(point: Vector2) -> Vector2:
