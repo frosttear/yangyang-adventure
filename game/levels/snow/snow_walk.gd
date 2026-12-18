@@ -16,6 +16,7 @@ var indoors := false
 
 func _build() -> void:
 	indoors = stage >= S.SHELF
+	if indoors: wall_insets = Vector2i(85,100)
 	map_label = "随身笔记"
 	heading = "第九章   ·   雪坡驿站"
 	if stage == S.POND:

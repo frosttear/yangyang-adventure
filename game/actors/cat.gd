@@ -6,6 +6,7 @@ const SPEED := 210.0
 const RUN_SPEED := 320.0
 const GRAVITY := 1090.0
 const JUMP_SPEED := 474.0
+const BODY_WIDTH := 11.0
 const BODY_HEIGHT := 34.0
 const CRAWL_HEIGHT := 19.0
 const CRAWL_SPEED := 125.0
@@ -44,7 +45,7 @@ var plank_anchor := Node2D.new()
 
 func _ready() -> void:
 	# Platform support should follow the center of the paws, not the full sprite.
-	rectangle.size = Vector2(11, BODY_HEIGHT)
+	rectangle.size = Vector2(BODY_WIDTH, BODY_HEIGHT)
 	shape.position.y = -BODY_HEIGHT / 2.0
 	shape.shape = rectangle
 	add_child(shape)

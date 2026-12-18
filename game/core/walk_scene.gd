@@ -22,6 +22,8 @@ var flags := 0
 var objective := ""
 var heading := ""
 var world_width := WIDTH
+# Insets to the painted floor edges. The cat collider only covers the paws.
+var wall_insets := Vector2i(72,72)
 var speech := ""
 var conversation := ""
 var countdown := 0.0
@@ -38,8 +40,12 @@ func setup(at: int, images: Dictionary, saved_flags: int) -> void:
 	add_child(audio)
 	# This canvas shares the town's physics space, but has independent terrain.
 	_build()
-	_solid(0,0,34,548)
-	_solid(world_width-34,0,34,548)
+	var right := world_width-wall_insets.y
+	_solid(0,0,wall_insets.x,548)
+	_solid(right,0,wall_insets.y,548)
+	# A saved position or a return from a wider room may be inside a wall.
+	var half_width := cat.BODY_WIDTH * 0.5 + 1.0
+	cat.position.x = clampf(cat.position.x,wall_insets.x+half_width,right-half_width)
 	cat.collision_layer = 128
 	cat.collision_mask = 128
 	world.add_child(cat)

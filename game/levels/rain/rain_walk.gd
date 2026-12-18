@@ -30,6 +30,7 @@ func _platform(x: int,y: int,w: int) -> void:
 
 func _build() -> void:
 	map_label = ""
+	wall_insets = Vector2i(110,126)
 	add_child(ambient)
 	ambient.stream = Sound.sample(true)
 	ambient.volume_db = -18

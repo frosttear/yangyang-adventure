@@ -28,6 +28,7 @@ func _build() -> void:
 	heading = T.TITLES[T.chapter(stage)]
 	objective = T.GOALS[stage]
 	if stage in REEF:
+		wall_insets = Vector2i(175,110)
 		_solid(0,BANK_Y,BANK_EDGE,180)
 		var right := int(REEF_STEPS[2].x)-ROCK_HALF
 		_solid(right,BANK_Y,WIDTH-right,180)
@@ -63,6 +64,7 @@ func _build() -> void:
 			_solid(504,0,24,548)
 	else:
 		world_width = 1280
+		wall_insets = Vector2i(130,105)
 		_solid(0,462,1280,90)
 		spawn = Vector2(185 if stage==S.KNOCK else (1150 if stage in [S.INSTALL,S.TURN] else 825),462)
 		_otter(395,448)

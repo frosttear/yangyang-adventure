@@ -15,12 +15,12 @@ func _build() -> void:
 	map_label = "工坊手记"
 	_solid(0,490,WIDTH,60)
 	cat.position = Vector2(spawn*K,490)
+	# Floor between the posts in the hall, prop room and projection room.
+	wall_insets = [Vector2i(275,252),Vector2i(393,367),Vector2i(350,380)][room]
 	if room == 1:
 		_solid(510,397,130,10,true)
 		_solid(643,351,129,10,true)
 	if room == 2:
-		_solid(0,0,295,548)
-		_solid(1354,0,290,548)
 		cart = Sprite2D.new()
 		cart.texture = textures.ws_cart
 		cart.region_enabled = true

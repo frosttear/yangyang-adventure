@@ -77,8 +77,8 @@ func _ready() -> void:
 
 	_draw_street()
 	_solid(Vector2(Market.STREET_WIDTH / 2, GROUND_Y + 35), Vector2(Market.STREET_WIDTH, 70))
-	_solid(Vector2(5, 274), Vector2(28, 548))
-	_solid(Vector2(Market.STREET_WIDTH - 5, 274), Vector2(28, 548))
+	_solid(Vector2(34, 274), Vector2(68, 548))
+	_solid(Vector2(Market.STREET_WIDTH - 34, 274), Vector2(68, 548))
 
 	_picture(preload("res://assets/market/crate.png"), Vector2(590, 408), 117)
 	_platform(Vector2(599, 424), 699.0)

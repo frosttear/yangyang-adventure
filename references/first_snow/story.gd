@@ -43,6 +43,23 @@ func tap(x: int,y: int):
 		root.push_input(event,true)
 		await frames()
 
+# Keep running into a doorway, jump against it, then use it without backing up.
+func run_to_door(direction: int, door: String) -> void:
+	var walk = story.walk
+	var cat = walk.cat
+	cat.touch_direction = direction
+	cat.touch_running = true
+	await frames(260)
+	cat.touch_jump_requested = true
+	for frame in 64:
+		await physics_frame
+		assert(cat.position.x>=150 and cat.position.x<=1480.6)
+	cat.touch_direction = 0
+	cat.touch_running = false
+	assert(cat.is_on_floor() and walk._action()==door)
+	walk.interact()
+	await frames()
+
 func go(x):
 	story.walk.cat.position.x = x
 	await frames()
@@ -127,13 +144,17 @@ func run():
 	await pages()
 	await restore()
 	assert(story.stage==S.WINGS)
-	for x in [500,852,1190,1490]:
+	for x in [500,852,1190,1380]:
 		story.walk.cat.position.x = x
 		await frames()
 		assert(story.walk._action()=="")
 		story.walk.interact()
 		assert(story.stage==S.WINGS)
-	await go(155)
+	await run_to_door(-1,"穿过红幕去前厅")
+	assert(story.stage==S.HALL)
+	await run_to_door(1,"回到后台")
+	assert(story.stage==S.WINGS)
+	await run_to_door(-1,"穿过红幕去前厅")
 	for x in [674,847,1019]:
 		await go(x)
 		await button("回前厅")

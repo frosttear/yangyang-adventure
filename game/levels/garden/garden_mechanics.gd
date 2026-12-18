@@ -81,6 +81,8 @@ func _pool() -> void:
 	room = "garden_cistern"
 	_solid(0,480,WIDTH,90)
 	_solid(1245,300,399,20,true)
+	# The upper doorway ends before the lower basin, which stays open for pushing.
+	_solid(1425,0,WIDTH-1425,300)
 	if not flags: flags = G.initial(stage)
 	slots = [flags&7,(flags>>3)&7]
 	water = flags>>6
@@ -120,7 +122,7 @@ func _machine() -> void:
 	room = "garden_wheel_room"
 	_solid(472,308,180,24,true)
 	_solid(1152,302,492,30,true)
-	_solid(0,0,465,548)
+	wall_insets = Vector2i(465,219)
 	_solid(837,305,142,18,true)
 	lift = world.get_child(-1)
 	if stage==S.WEDGE: lift.position.x = 564

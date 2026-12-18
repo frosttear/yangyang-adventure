@@ -841,8 +841,9 @@ func _peek(name: String, at: Vector2, size: float) -> AnimatedSprite2D:
 
 func _room_floor(x: float, y: float) -> void:
 	town._solid(Vector2(x + 640, y + 31), Vector2(1280, 62))
-	town._solid(Vector2(x + 5, 274), Vector2(28, 548))
-	town._solid(Vector2(x + 1275, 274), Vector2(28, 548))
+	var left := 108.0 if x==ATTIC_X else 154.0
+	town._solid(Vector2(x + left/2, 274), Vector2(left, 548))
+	town._solid(Vector2(x + 1244, 274), Vector2(72, 548))
 
 
 func _build_attic() -> void:

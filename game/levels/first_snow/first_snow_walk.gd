@@ -9,6 +9,11 @@ var spots: Array
 
 func _build() -> void:
 	map_label = ""
+	# Stop in the doorway, with the head and tail clear of the timber posts.
+	match stage:
+		S.WINGS,S.BACKSTAGE: wall_insets = Vector2i(148,254)
+		S.HALL,S.SEARCH,S.DEPOT: wall_insets = Vector2i(150,158)
+		S.YARD: wall_insets = Vector2i(122,150)
 	heading = G.TITLES[G.chapter(stage)]
 	_solid(0,450,WIDTH,98)
 	cat.position = Vector2(start_x,450)

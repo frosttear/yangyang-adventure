@@ -93,6 +93,7 @@ func _finish_lowering() -> void:
 
 func _tower() -> void:
 	world_width = 1316
+	wall_insets = Vector2i(105,110)
 	_solid(0,461,world_width,100)
 	_solid(466,370,64,12,true)
 	_solid(282,307,186,12,true)
