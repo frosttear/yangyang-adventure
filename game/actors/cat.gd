@@ -37,6 +37,7 @@ var posture_blend := 0.0
 var shape := CollisionShape2D.new()
 var rectangle := RectangleShape2D.new()
 var scarf_anchor := Node2D.new()
+var carried_scarf := preload("res://game/actors/carried_scarf.gd").new()
 var lantern_anchor := Node2D.new()
 var plank_anchor := Node2D.new()
 
@@ -62,12 +63,6 @@ func _ready() -> void:
 	add_child(sprite)
 	sprite.play(&"groom")
 
-	var carried_scarf := Sprite2D.new()
-	carried_scarf.texture = preload("res://assets/market/scarf_falling.png")
-	carried_scarf.centered = false
-	carried_scarf.offset = Vector2(-210, -275)
-	carried_scarf.scale = Vector2.ONE * 0.11
-	carried_scarf.rotation = 0.48
 	scarf_anchor.hide()
 	scarf_anchor.add_child(carried_scarf)
 	sprite.add_child(scarf_anchor)
@@ -79,6 +74,7 @@ func _ready() -> void:
 
 func set_carrying_scarf(carrying: bool) -> void:
 	scarf_anchor.visible = carrying
+	carried_scarf.reset()
 	if carrying:
 		_update_carried_items()
 
@@ -107,6 +103,7 @@ func _update_carried_items() -> void:
 	var mouth_offset := (mouth - Vector2(125, 105)) * Vector2(facing, 1.0)
 	scarf_anchor.position = mouth_offset
 	scarf_anchor.scale.x = facing
+	carried_scarf.scale.x = facing
 	lantern_anchor.position = mouth_offset
 	lantern_anchor.scale.x = facing
 	plank_anchor.position = mouth_offset
@@ -161,6 +158,9 @@ func _physics_process(delta: float) -> void:
 	if grounded and jump_requested and not crawling and not starting_drop and not _swatting():
 		velocity.y = -JUMP_SPEED
 	move_and_slide()
+	if scarf_anchor.visible:
+		_update_carried_items()
+		carried_scarf.advance(delta, velocity, is_on_floor(), FEET_FROM_CENTER - scarf_anchor.position.y - 2.0)
 	if is_instance_valid(skipped_platform) and global_position.y > skipped_surface_y + BODY_HEIGHT + 2.0:
 		remove_collision_exception_with(skipped_platform)
 		skipped_platform = null

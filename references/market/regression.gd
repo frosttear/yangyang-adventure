@@ -86,6 +86,15 @@ func run() -> void:
 	await tap(&"interact")
 	if not require(town.scarf_state == town.ScarfState.CARRIED and town.dialogue_name.text == "羊羊" and town.dialogue_portrait.texture.atlas.resource_path.ends_with("idle_0.png"), "Pick up scarf with Yangyang portrait"): return
 	if not require(cat.scarf_anchor.is_visible_in_tree() and not town.scarf.visible and not town.dog_scarf.visible, "Cat carries the scarf"): return
+	var cloth = cat.carried_scarf
+	var tip: int = cloth.rest.size()-3
+	if not require(cloth.polygon[tip].y > 60 and absf(cloth.swing)<0.05, "Scarf hangs below the bite"): return
+	Input.action_press(&"left")
+	await frames(14)
+	Input.action_release(&"left")
+	if not require(cloth.polygon[tip].x > cloth.rest[tip].x+12, "Fringe trails leftward movement"): return
+	await frames(55)
+	if not require(absf(cloth.swing)<0.05, "Scarf settles after stopping"): return
 	await climb(1045)
 	if not require(cat.sprite.flip_h and cat.scarf_anchor.scale.x == -1.0 and cat.scarf_anchor.is_visible_in_tree(), "Scarf follows a turned left jump"): return
 	await walk_to(220)
