@@ -159,7 +159,7 @@ func _panel(r: Rect2, color: Color, radius := 18) -> void:
 	draw_style_box(style,r)
 
 func _label(text: String, at: Vector2, width: float, font_size := 24, color := INK) -> void:
-	if Faces.paint(self,art.textures,text,at,width,font_size,color,true): return
+	if art != null and Faces.paint(self,art.textures,text,at,width,font_size,color,true): return
 	draw_string(FONT,at,text,HORIZONTAL_ALIGNMENT_CENTER,width,font_size,color)
 
 const Warehouse := preload("res://game/levels/windmill/windmill_puzzles.gd")

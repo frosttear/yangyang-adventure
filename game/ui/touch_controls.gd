@@ -72,7 +72,7 @@ func _input(event: InputEvent) -> void:
 			_press_action(ACTIONS[i])
 			queue_redraw()
 			return
-	if movement_finger != -1 or event.position.y < SCENE_HEIGHT*_control_scale() or not Rect2(0,0,MOVE_WIDTH/_control_scale(),_strip_bottom()).has_point(event.position): return
+	if movement_finger != -1 or not Rect2(0,0,MOVE_WIDTH,_strip_bottom()).has_point(event.position): return
 	if interaction_button and interaction_button.is_visible_in_tree() and interaction_button.get_global_rect().has_point(event.position):
 		return
 	movement_finger = event.index
@@ -162,7 +162,7 @@ static func _sync_web_aspect(window: Window, visible_height: int, walking := fal
 
 func _control_point(point: Vector2) -> Vector2:
 	var scale_factor := _control_scale()
-	return (point - Vector2(0, SCENE_HEIGHT * scale_factor)) / scale_factor
+	return (point - Vector2(0, _strip_bottom())) / scale_factor
 
 
 # Keep the full pad visible without moving the finger's neutral point.

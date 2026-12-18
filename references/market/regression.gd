@@ -250,6 +250,7 @@ func run() -> void:
 	await tap(&"swat")
 	await frames(34)
 	if not require(chapter.apples == chapter.Apples.DOOR_OPEN and not chapter.closed_service_doors[0].visible, "Open the service doorway from inside"): return
+	if not require(not chapter.bear.visible and chapter.apple_cart.visible, "Bear leaves the upstairs window when the cart appears"): return
 	for side in 2:
 		if not require(chapter.ajar_service_doors[side].visible and not chapter.closed_service_doors[side].visible, "Both sides show a partly open door"): return
 	await tap(&"drop")

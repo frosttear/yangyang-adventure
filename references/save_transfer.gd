@@ -69,5 +69,7 @@ func _run() -> void:
 	await scene_changed
 	assert(not Save.trial and not paused and Save.load_checkpoint()==CP.PROLOGUE)
 	assert(Save.wish()==-1 and T.Memories.sync()==4)
+	# Allow the audio mixer to release the market music after returning to the title.
+	await create_timer(0.5).timeout
 	print("SAVE TRANSFER PASS")
 	quit()

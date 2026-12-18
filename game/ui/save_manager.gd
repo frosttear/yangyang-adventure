@@ -33,7 +33,7 @@ func open(menu: Control,button: Button) -> void:
 	_home()
 
 func _fit_card() -> void:
-	if not is_instance_valid(card): return
+	if not is_inside_tree() or not is_instance_valid(card): return
 	var viewport := Vector2(get_window().content_scale_size)
 	var fit := minf(1.0,minf((viewport.x-24)/1000.0,(viewport.y-24)/514.0))
 	font_boost = minf(1.35,1.0/fit)

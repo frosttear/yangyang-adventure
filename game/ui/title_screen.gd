@@ -202,8 +202,8 @@ func _show_chapters() -> void:
 		var tab := _menu_button(names[level],10+level*51 if not portrait else 8+(level/2)*52)
 		tab.reparent(page, false)
 		tab.position.x = 0 if not portrait else 10+(level%2)*330
-		tab.size = Vector2(408,47) if not portrait else Vector2(320,46)
 		tab.add_theme_font_size_override("font_size",26 if not portrait else 24)
+		tab.size = Vector2(408,47) if not portrait else Vector2(320,46)
 		tab.toggle_mode = true
 		tab.button_group = tabs
 		tab.add_theme_stylebox_override("pressed", _button_style(Color("#ffbf69")))
@@ -268,6 +268,7 @@ func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := 
 
 
 func _layout_touch_title() -> void:
+	if not is_inside_tree(): return
 	TouchControls.fit_touch_title(get_window())
 	var portrait := get_window().size.y > get_window().size.x
 	portrait_title = portrait
@@ -315,13 +316,14 @@ func _fit_popup(panel: Control) -> void:
 	var viewport := Vector2(get_window().content_scale_size)
 	var design_size := panel.size
 	var fit := minf(1.0,minf((viewport.x-24)/design_size.x,(viewport.y-24)/design_size.y))
-	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_KEEP_SIZE)
 	panel.pivot_offset = Vector2.ZERO
 	panel.scale = Vector2.ONE*fit
 	panel.position = (viewport-design_size*fit)/2
 
 
 func _resize_popup() -> void:
+	if not is_inside_tree(): return
 	if is_instance_valid(chapter_picker):
 		var portrait := get_window().size.y > get_window().size.x
 		if portrait != chapter_picker_portrait:
