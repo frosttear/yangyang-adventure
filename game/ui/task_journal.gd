@@ -72,14 +72,15 @@ func _ready() -> void:
 	header.add_child(title)
 	body.add_child(confirm)
 	confirm.hide()
-	if replaying:
-		header.add_child(_action("退出重玩", _confirm_exit.bind(true)))
+	var trial := not preload("res://game/core/chapter_save.gd").trial.is_empty()
+	if replaying or trial:
+		header.add_child(_action("退出体验" if trial else "退出重玩", _confirm_exit.bind(true)))
 		confirm.add_theme_constant_override("separation", 36)
-		var question := _label("退出重玩？本次进度不会保存。", 24, INK)
+		var question := _label("退出体验？原存档不变。" if trial else "退出重玩？本次进度不会保存。", 24, INK)
 		question.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		confirm.add_child(_action("确认退出", _leave))
 		confirm.add_child(question)
-		confirm.add_child(_action("继续重玩", _confirm_exit.bind(false)))
+		confirm.add_child(_action("继续体验" if trial else "继续重玩", _confirm_exit.bind(false)))
 	header.add_child(_action("关闭", toggle))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 18)

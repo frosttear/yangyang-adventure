@@ -11,6 +11,7 @@ var cancel_start: Button
 
 
 func _ready() -> void:
+	ChapterSave.trial = {}
 	get_window().content_scale_size = Vector2i(1280, 720)
 	if TouchControls.device_has_touch():
 		_layout_touch_title()
@@ -43,7 +44,11 @@ func _ready() -> void:
 	arcade.pressed.connect(_show_arcade)
 	var memories := preload("res://game/core/memories.gd").sync()
 	var gallery := _menu_button("场景回顾",473)
-	gallery.size = Vector2(532,66)
+	gallery.size = Vector2(255,66)
+	var manage := _menu_button("存档管理",473)
+	manage.position.x = 396
+	manage.size.y = 66
+	manage.pressed.connect(func(): preload("res://game/ui/save_manager.gd").new().open(self,manage))
 	gallery.pressed.connect(_show_gallery.bind(gallery,memories))
 	if resume.disabled:
 		start.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))

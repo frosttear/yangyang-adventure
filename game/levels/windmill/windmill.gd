@@ -97,7 +97,7 @@ var next_action := ""
 
 func _next(title: String, target: int) -> void:
 	next_action = title
-	_button(title, Rect2(868, 362, 364, 64), _advance.bind(target), true)
+	_button(title, Rect2(868, 435, 364, 64), _advance.bind(target), true)
 
 func _advance(target: int) -> void:
 	_play(GATE if game.stage == S.STORE else LATCH)

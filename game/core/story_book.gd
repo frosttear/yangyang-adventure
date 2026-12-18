@@ -25,15 +25,24 @@ var journal := preload("res://game/ui/task_journal.gd").new()
 
 const JournalWalk := preload("res://game/core/walk_scene.gd")
 
+
+
 func _layout_journal(enabled: bool, scene: JournalWalk) -> void:
 	var walking := scene != null
 	journal.visible = enabled
-	if not enabled:
-		return
+	if not enabled: return
 	journal.move_to_front()
 	journal.set_strip_visible(walking and scene.controls.visible)
-	journal.open_button.position = Vector2(1089,15) if walking else Vector2(1108,22)
-	journal.open_button.size = Vector2(172,57) if walking else Vector2(142,48)
+	var action := ""
+	for child in buttons.get_children():
+		if child is Button and child.visible and child.text in ["去磨坊看看","进入下一关"]:
+			action = child.text
+	if action:
+		journal.open_button.size = Vector2(142,48)
+		journal.open_button.position = Vector2(1108,478)
+	else:
+		journal.open_button.position = Vector2(1089,15) if walking else Vector2(1108,22)
+		journal.open_button.size = Vector2(172,57) if walking else Vector2(142,48)
 
 func _fill_journal() -> void:
 	pass

@@ -195,6 +195,7 @@ func restore_market(checkpoint: ChapterSave.Checkpoint) -> void:
 				roof_light.rotation = 0
 				_light_market(false)
 				_finish_lantern_chapter()
+			bear.hide()
 			_enter(Room.STREET, PANDA + Vector2(58, 0))
 		else:
 			_enter(Room.BLUE_WINDOW_ROOF, BEAR_WINDOW)
@@ -984,10 +985,11 @@ func _update_rope_illustration() -> void:
 
 func _build_street() -> void:
 	add_child(street_door)
-	var inside := _window_view("attic.jpg", Rect2(260, 190, 570, 295), Rect2(1091, 114, 99, 80), street_door)
-	inside.modulate = Color("#b09981")
-	var street_frame := _sprite("window_open.png", Vector2(1050, 89), 182, street_door)
-	street_frame.scale.y = 129.0 / street_frame.texture.get_height()
+	var door_leaf := Polygon2D.new()
+	door_leaf.polygon = PackedVector2Array([Vector2(1091,114),Vector2(1149,124),Vector2(1147,191),Vector2(1091,194)])
+	door_leaf.color = Color("#79563c")
+	street_door.add_child(door_leaf)
+	for y in [130,150,170]: _stair_wood(street_door,Vector2(1095,y),Vector2(1146,y+2),3)
 	street_door.hide()
 	var sill: StaticBody2D = town._solid(Vector2(1142, STREET_WINDOW.y + 4), Vector2(146, 8), true)
 	sill.add_to_group(&"drop_through")
