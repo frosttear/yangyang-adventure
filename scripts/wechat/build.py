@@ -1,0 +1,83 @@
+"""Build the standalone market edition without changing the Web preset."""
+import hashlib, json, os, pathlib, shutil, subprocess, tempfile, urllib.request, zipfile
+
+Path = pathlib.Path
+ROOT = Path(__file__).resolve().parents[2]
+CACHE = Path(os.environ.get("YY_WX_CACHE", ROOT / "build/wechat-tools")).resolve()
+GODOT = os.environ.get("GODOT", "godot")
+APPID = os.environ.get("WX_APPID", "touristappid")
+PLUGIN = ("v0.3.4", "godot_mini_game_v0.3.4.zip",
+          "66e8a1e2bd0992e96da2fa81b3d335c1be92243cbd14dae65182634355573e9b")
+ENGINE = ("template-4.7.2-stable-emsdk-4.0.3-2d-full-release-abi-1-r2",
+          "godot_minigame_template_4.7.2-stable_emsdk-4.0.3_2d-full_release_abi-1_r2.zip",
+          "19e4c1471f2b6001699b91194e1f4ed97a01fc1f74908250e9648bbaffcdf0d4")
+
+
+def extract(release, dest):
+    tag, name, digest = release
+    path = CACHE / name
+    if not path.exists():
+        url = f"https://github.com/AnranS/godot_for_minigame/releases/download/{tag}/{name}"
+        urllib.request.urlretrieve(url, path)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError(f"Checksum mismatch: {path}")
+    with zipfile.ZipFile(path) as archive:
+        archive.extractall(dest)
+
+
+def build(work):
+    project = work / "source"
+    output = work / "wechat"
+    extract(PLUGIN, project)
+    extract(ENGINE, project / "addons/godot_mini_game/engine")
+    shutil.copy(ROOT / "web/icons/yangyang-192.png",
+                project / "addons/godot_mini_game/templates/common/images/logo.png")
+    shutil.copytree(ROOT / "game", project / "game")
+    for folder in ("shared", "market", "audio", "characters", "ui"):
+        shutil.copytree(ROOT / "assets" / folder, project / "assets" / folder)
+    for imp in (project / "assets").rglob("*.import"):
+        if imp.name.endswith((".png.import", ".webp.import", ".jpg.import")):
+            imp.write_text(imp.read_text().replace("compress/mode=0", "compress/mode=1"))
+    shutil.copy(ROOT / "project.godot", project)
+    preset = (ROOT / "export_presets.cfg").read_text()
+    preset = preset.replace('custom_features=""', 'custom_features="wechat,market_only"')
+    preset = preset.replace('exclude_filter="', 'exclude_filter="addons/*,')
+    preset = preset.replace('html/custom_html_shell="res://web/loading_shell.html"', 'html/custom_html_shell=""')
+    (project / "export_presets.cfg").write_text(preset)
+    commit = subprocess.check_output(["git","rev-parse","--short=8","HEAD"],cwd=ROOT,text=True)
+    (project / "build-commit.txt").write_text(commit)
+    runner = work / "export.gd"
+    shutil.copy(ROOT / "scripts/wechat/export.gd.txt", runner)
+    def godot(*args):
+        result = subprocess.run([GODOT, "--headless", "--path", str(project), *args],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, timeout=240)
+        print(result.stdout)
+        result.check_returncode()
+        if "ERROR:" in result.stdout:
+            raise RuntimeError("Godot reported errors during export")
+    godot("--editor","--import","--quit")
+    godot("--script",str(runner),"--",APPID,str(output))
+    if json.loads((output / "game.json").read_text())["deviceOrientation"] != "landscape":
+        raise ValueError("Expected landscape orientation")
+    if json.loads((output / "project.config.json").read_text())["appid"] != APPID:
+        raise ValueError("Unexpected AppID")
+    with zipfile.ZipFile(output / "engine/godot.zip") as package:
+        settings = package.read("project.binary")
+        if b"wechat" not in settings or b"market_only" not in settings or package.testzip():
+            raise ValueError("Invalid WeChat market package")
+    dest = ROOT / "build/wechat"
+    if dest.exists():
+        if dest.is_symlink() or not (dest / ".godot-mini-game-export.json").is_file():
+            raise ValueError(f"Not a generated project: {dest}")
+        shutil.rmtree(dest)
+    shutil.copytree(output, dest)
+    print(dest)
+
+
+if __name__ == "__main__":
+    CACHE.mkdir(parents=True,exist_ok=True)
+    (ROOT / "build").mkdir(exist_ok=True)
+    (ROOT / "build/.gdignore").touch()
+    with tempfile.TemporaryDirectory() as directory:
+        build(Path(directory))

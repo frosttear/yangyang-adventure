@@ -48,18 +48,24 @@ func _ready() -> void:
 	replay.position.x = 396
 	replay.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	replay.pressed.connect(_show_chapters)
-	var arcade := _menu_button("小游戏合集", 382)
-	arcade.position.x = 396
-	arcade.pressed.connect(_show_arcade)
 	var memories := preload("res://game/core/memories.gd").sync()
-	var gallery := _menu_button("场景回顾",473)
-	gallery.size = Vector2(255,66)
-	var manage := _menu_button("存档管理",473)
-	manage.position.x = 396
-	manage.size.y = 66
-	manage.pressed.connect(func(): preload("res://game/ui/save_manager.gd").new().open(self,manage))
-	gallery.pressed.connect(_show_gallery.bind(gallery,memories))
-	title_buttons = [start,resume,replay,arcade,gallery,manage]
+	if Platform.market_only:
+		var ending := _menu_button("回顾结局",382)
+		ending.disabled = memories == 0
+		ending.pressed.connect(_market_album)
+		title_buttons = [start,resume,replay,ending]
+	else:
+		var arcade := _menu_button("小游戏合集", 382)
+		arcade.position.x = 396
+		arcade.pressed.connect(_show_arcade)
+		var gallery := _menu_button("场景回顾",473)
+		gallery.size = Vector2(255,66)
+		var manage := _menu_button("存档管理",473)
+		manage.position.x = 396
+		manage.size.y = 66
+		manage.pressed.connect(func(): preload("res://game/ui/save_manager.gd").new().open(self,manage))
+		gallery.pressed.connect(_show_gallery.bind(gallery,memories))
+		title_buttons = [start,resume,replay,arcade,gallery,manage]
 	if resume.disabled:
 		start.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
 		start.grab_focus()
@@ -136,6 +142,19 @@ func _confirm_start(resume: Button) -> void:
 			button.show()
 		resume.grab_focus())
 	cancel_start.grab_focus()
+
+
+func _market_album() -> void:
+	var camera := preload("res://game/ui/ending_camera.gd")
+	var layer := ColorRect.new()
+	add_child(layer)
+	layer.color = Color("#241913")
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var back := _menu_button("返回主菜单",0)
+	back.reparent(layer,false)
+	back.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM,Control.PRESET_MODE_KEEP_SIZE,18)
+	back.pressed.connect(layer.queue_free)
+	camera.mount(layer,preload("res://assets/market/market-ending.webp"),camera.Level.MARKET,back)
 
 
 func _show_gallery(entry: Button,count: int) -> void:

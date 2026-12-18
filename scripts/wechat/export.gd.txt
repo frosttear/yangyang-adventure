@@ -1,0 +1,10 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	var exporter = load("res://addons/godot_mini_game/exporter.gd").new()
+	var args := OS.get_cmdline_user_args()
+	var result: int = await exporter.export_mini_game("wechat", args[0], "landscape", "Web", args[1])
+	quit(result)

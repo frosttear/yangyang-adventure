@@ -1,4 +1,5 @@
 extends Node2D
+const Platform := preload("res://game/platform/platform.gd")
 
 const Cat := preload("res://game/actors/cat.gd")
 const TouchControls := preload("res://game/ui/touch_controls.gd")
@@ -581,11 +582,16 @@ func _show_market_ending_illustration() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer)
-	var next := _story_button("进入下一关", _start_windmill)
+	var next := _story_button("返回主菜单", _market_title) if Platform.market_only else _story_button("进入下一关", _start_windmill)
 	ClearScreen.primary(next)
 	footer.add_child(next)
 	EndingCamera.mount(shade,preload("res://assets/market/market-ending.webp"),EndingCamera.Level.MARKET,next)
-	second_art.start(self)
+	if not Platform.market_only:
+		second_art.start(self)
+
+
+func _market_title() -> void:
+	get_tree().change_scene_to_file("res://game/ui/title_screen.tscn")
 
 
 func _start_windmill(detail := Vector2i.ZERO) -> void:
