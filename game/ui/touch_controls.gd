@@ -72,7 +72,7 @@ func _input(event: InputEvent) -> void:
 			_press_action(ACTIONS[i])
 			queue_redraw()
 			return
-	if movement_finger != -1 or not Rect2(0,0,MOVE_WIDTH,_strip_bottom()).has_point(event.position): return
+	if movement_finger != -1 or event.position.y < SCENE_HEIGHT*_control_scale() or not Rect2(0,0,MOVE_WIDTH/_control_scale(),_strip_bottom()).has_point(event.position): return
 	if interaction_button and interaction_button.is_visible_in_tree() and interaction_button.get_global_rect().has_point(event.position):
 		return
 	movement_finger = event.index
@@ -140,12 +140,18 @@ static func fit_game(window: Window, walking: bool) -> void:
 
 static func fit_touch_title(window: Window) -> void:
 	var size := window.size
-	var landscape := size.x > size.y and size.y > 0
-	var height := maxi(548, roundi(1280.0 * size.y / maxi(size.x, 1))) if landscape else 720
-	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE if landscape or OS.has_feature("web") else Window.CONTENT_SCALE_ASPECT_KEEP
-	window.content_scale_size = Vector2i(1280, height)
-	_sync_web_aspect(window, height)
-
+	var portrait := size.y > size.x and size.x > 0
+	if portrait:
+		var width := 720
+		var height := maxi(900, roundi(float(width) * size.y / size.x))
+		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+		window.content_scale_size = Vector2i(width,height)
+		_sync_web_aspect(window, height)
+		return
+	var height := maxi(548, roundi(1280.0 * size.y / maxi(size.x, 1)))
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	window.content_scale_size = Vector2i(1280,height)
+	_sync_web_aspect(window,height)
 
 static func _sync_web_aspect(window: Window, visible_height: int, walking := false) -> void:
 	if OS.has_feature("web"):
@@ -155,7 +161,8 @@ static func _sync_web_aspect(window: Window, visible_height: int, walking := fal
 
 
 func _control_point(point: Vector2) -> Vector2:
-	return (point - Vector2(0, _strip_bottom())) / _control_scale()
+	var scale_factor := _control_scale()
+	return (point - Vector2(0, SCENE_HEIGHT * scale_factor)) / scale_factor
 
 
 # Keep the full pad visible without moving the finger's neutral point.

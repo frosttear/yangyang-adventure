@@ -150,7 +150,7 @@
 				sceneAspect = aspect;
 				const w = frame.clientWidth;
 				const h = frame.clientHeight;
-				const fill = walking && w > h;
+				const fill = (walking && w > h) || aspect < 1;
 				stage.style.width = (fill ? w : Math.min(w, h * aspect)) + 'px';
 				canvas.style.height = (stretch * 100) + "%";
 				stage.style.height = (fill ? h : Math.min(h, w / aspect)) + 'px';

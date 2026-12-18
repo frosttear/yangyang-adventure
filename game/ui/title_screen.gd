@@ -8,12 +8,14 @@ const STREET := preload("res://game/levels/market/market_scene.tscn")
 
 
 var cancel_start: Button
+var portrait_title := false
+var title_buttons: Array[Button] = []
 
 
 func _ready() -> void:
 	ChapterSave.trial = {}
 	get_window().content_scale_size = Vector2i(1280, 720)
-	if TouchControls.device_has_touch():
+	if TouchControls.device_has_touch() or OS.has_feature("web"):
 		_layout_touch_title()
 		get_window().size_changed.connect(_layout_touch_title, CONNECT_DEFERRED)
 	var art := TextureRect.new()
@@ -25,6 +27,7 @@ func _ready() -> void:
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var logo := Logo.new()
+	logo.name = "TitleLogo"
 	logo.position = Vector2(127, 121)
 	logo.size = Vector2(516, 144)
 	add_child(logo)
@@ -50,12 +53,15 @@ func _ready() -> void:
 	manage.size.y = 66
 	manage.pressed.connect(func(): preload("res://game/ui/save_manager.gd").new().open(self,manage))
 	gallery.pressed.connect(_show_gallery.bind(gallery,memories))
+	title_buttons = [start,resume,replay,arcade,gallery,manage]
 	if resume.disabled:
 		start.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
 		start.grab_focus()
 	else:
 		start.pressed.connect(_confirm_start.bind(resume))
 		resume.grab_focus()
+	if TouchControls.device_has_touch() or OS.has_feature("web"):
+		_layout_touch_title()
 
 
 func _build_commit() -> String:
@@ -253,6 +259,32 @@ func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := 
 
 func _layout_touch_title() -> void:
 	TouchControls.fit_touch_title(get_window())
+	var portrait := get_window().size.y > get_window().size.x
+	portrait_title = portrait
+	if not portrait_title:
+		var logo := get_node_or_null("TitleLogo") as Control
+		if logo:
+			logo.position = Vector2(127,121)
+			logo.size = Vector2(516,144)
+		for i in title_buttons.size():
+			var b := title_buttons[i]
+			b.position = [Vector2(119,291),Vector2(119,382),Vector2(396,291),Vector2(396,382),Vector2(119,473),Vector2(396,473)][i]
+			b.size = Vector2(255,66)
+		return
+	var virtual_size := get_window().content_scale_size
+	var logo := get_node_or_null("TitleLogo") as Control
+	if logo:
+		logo.size = Vector2(virtual_size.x-72,165)
+		logo.position = Vector2(36,virtual_size.y*0.13)
+	var button_w := virtual_size.x-72
+	var button_h := 66.0
+	var gap := 18.0
+	var total := title_buttons.size()*button_h+(title_buttons.size()-1)*gap
+	var start_y := maxf(virtual_size.y*0.43,(virtual_size.y-total)*0.57)
+	for i in title_buttons.size():
+		var button := title_buttons[i]
+		button.position = Vector2(36,start_y+i*(button_h+gap))
+		button.size = Vector2(button_w,button_h)
 
 
 func _button_style(color: Color) -> StyleBoxFlat:

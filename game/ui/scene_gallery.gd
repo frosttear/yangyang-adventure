@@ -146,7 +146,8 @@ func _select(i: int) -> void:
 	viewer = ColorRect.new()
 	viewer.color = Color("#241913")
 	add_child(viewer)
-	viewer.size = Vector2(1280,548)
+	var viewport := get_viewport_rect().size
+	viewer.size = Vector2(minf(1280,viewport.x),minf(548,viewport.y))
 	viewer.set_anchors_and_offsets_preset(PRESET_CENTER,PRESET_MODE_KEEP_SIZE)
 	var back := _button(viewer,"返回回顾",Rect2(25,461,170,66),_back)
 	_button(viewer,"再看一次",Rect2(1085,461,170,66),_select.bind(i))

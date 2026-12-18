@@ -24,8 +24,12 @@ func open(menu: Control,button: Button) -> void:
 	menu.add_child(self)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(card)
-	card.size = Vector2(1000,514)
+	var viewport := get_viewport_rect().size
+	var compact := viewport.x < 760 or viewport.y < 570
+	card.size = Vector2(minf(1000,viewport.x-24),minf(514,viewport.y-24))
 	card.set_anchors_and_offsets_preset(PRESET_CENTER,PRESET_MODE_KEEP_SIZE)
+	if compact:
+		card.scale = Vector2(minf(card.size.x/1000,card.size.y/514),minf(card.size.x/1000,card.size.y/514))
 	card.add_theme_stylebox_override("panel",title._button_style(Color("#fff1d5")))
 	local = Transfer.current()
 	_home()
