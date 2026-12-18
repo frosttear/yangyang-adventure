@@ -73,6 +73,8 @@ func _placeholder(card: Button) -> void:
 func _load_card(i: int) -> void:
 	var card := cards[i]
 	card.disabled = true
+	var caption := card.get_node("Caption") as Label
+	caption.add_theme_color_override("font_color", INK)
 	card.text = "加载中…"
 	var key: String = Camera.END_KEYS[i+1]
 	if i==0:
@@ -84,6 +86,7 @@ func _load_card(i: int) -> void:
 		if i+1==Camera.Level.GARDEN: dock = art.textures.get("garden_end")
 		if art.textures.has(key): pictures[i] = art.textures[key]
 	card.disabled = false
+	caption.add_theme_color_override("font_color", PAPER)
 	if not pictures.has(i):
 		card.text = "点击重试"
 		return
@@ -184,18 +187,20 @@ func _layout_album() -> void:
 	portrait_album = viewport.y > viewport.x
 	var columns := 2 if portrait_album else 4
 	var card_size := Vector2(310,215) if portrait_album else Vector2(280,205)
-	var album_size := Vector2(680,1040) if portrait_album else Vector2(1200,530)
+	var grid_top := 132 if portrait_album else 80
+	var album_size := Vector2(680,grid_top + 4 * (card_size.y + 15)) if portrait_album else Vector2(1200,530)
 	album.size = album_size
 	title_label.position = Vector2(8,4) if portrait_album else Vector2.ZERO
 	title_label.size = Vector2(160,65) if portrait_album else Vector2(174,65)
-	note_label.position = Vector2(170,4) if portrait_album else Vector2(190,0)
-	note_label.size = Vector2(295,65) if portrait_album else Vector2(660,65)
-	note_label.add_theme_font_size_override("font_size",20 if portrait_album else 23)
-	album_back.position = Vector2(470,4) if portrait_album else Vector2(977,1)
+	note_label.position = Vector2(15,72) if portrait_album else Vector2(190,0)
+	note_label.size = Vector2(650,48) if portrait_album else Vector2(660,65)
+	note_label.add_theme_font_size_override("font_size",23)
+	album_back.position = Vector2(450,4) if portrait_album else Vector2(977,1)
 	album_back.size = Vector2(200,62) if portrait_album else Vector2(212,62)
 	for i in cards.size():
 		var card := cards[i]
-		card.position = Vector2(15+(i%columns)*(card_size.x+15),82+(i/columns)*(card_size.y+15)) if portrait_album else Vector2(10+(i%4)*300,80+(i/4)*225)
+		var gap := 15 if portrait_album else 20
+		card.position = Vector2((15 if portrait_album else 10)+(i%columns)*(card_size.x+gap),grid_top+(i/columns)*(card_size.y+gap))
 		card.size = card_size
 		for child in card.get_children():
 			if child is TextureRect:
