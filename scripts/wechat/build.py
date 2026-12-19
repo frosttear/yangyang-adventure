@@ -127,11 +127,15 @@ def build(work):
     folder = output / "windmill"
     folder.mkdir()
     (folder / "game.js").touch()
-    with zipfile.ZipFile(folder / "art.zip", "w", zipfile.ZIP_STORED) as art:
-        for image in sorted((ROOT / "assets/windmill").glob("*.webp")):
-            art.write(image, image.name)
-        if len(art.namelist()) != 12:
-            raise ValueError("Incomplete windmill art")
+    source_art = ROOT / "assets/windmill"
+    pack_art = work / "pack_art.gd"
+    shutil.copy(ROOT / "scripts/wechat/pack_art.gd.txt", pack_art)
+    godot("--script", str(pack_art), "--", str(source_art), str(folder))
+    for image in source_art.glob("*.webp"):
+        if not (folder / image.name).exists():
+            shutil.copy(image, folder)
+    if len(list(folder.glob("*.webp"))) != 12:
+        raise ValueError("Incomplete windmill art")
     config = output / "game.json"
     game = json.loads(config.read_text())
     game["subpackages"].append({"root": "windmill/", "name": "windmill"})

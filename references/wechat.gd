@@ -10,18 +10,12 @@ class Storage:
 	func loadWindmill(prefetch := false):
 		if prefetch: prefetched = true
 		return self
-	var phase := "download"
-	var archive := "user://wechat-test.zip"
-	var invalidated := false
-	func invalidateWindmill(): invalidated = true
-	func _init():
-		var zip := ZIPPacker.new()
-		zip.open(archive)
-		for key in preload("res://game/levels/windmill/windmill_art.gd").NAMES:
-			zip.start_file(key + ".webp")
-			zip.write_file(FileAccess.get_file_as_bytes("res://assets/windmill/" + key + ".webp"))
-			zip.close_file()
-		zip.close()
+	var files := []
+	func readWindmill(path: String):
+		files.append(path)
+		var directory := OS.get_environment("YY_TEST_WX_ART")
+		var file := directory.path_join(path.get_file()) if directory else "res://assets/" + path
+		return {"state":"ready", "data":FileAccess.get_file_as_bytes(file)}
 	var full := false
 	func storageGet(key, fallback): return records.get(key, fallback)
 	func storageSet(key, value):
@@ -34,6 +28,13 @@ func _initialize() -> void:
 func run() -> void:
 	var wx := Platform.WeChat.new()
 	wx.sdk = Storage.new()
+	wx._charge_decode(1, 3000)
+	assert(wx.resume_frame == 0)
+	wx._charge_decode(1, 3500)
+	assert(wx.resume_frame == 2)
+	wx._charge_decode(2, 80000)
+	assert(wx.resume_frame == 5)
+	wx.resume_frame = 0
 	Platform.current = wx
 	Platform.market_only = true
 	assert(wx.write(Save.SAVE_PATH, PackedByteArray([1,5])))
@@ -80,7 +81,7 @@ func run() -> void:
 	assert(not "chapter" in town and not "cat" in town)
 	await process_frame
 	var book = town.opening_layer.get_child(0).get_child(0)
-	assert(book.busy and "W02" in book.loading and wx.sdk.invalidated)
+	assert(book.busy and "W02" in book.loading and not wx.sdk.files.has("windmill/cast.webp"))
 	assert(Save.load_windmill() == Vector2i(16,3))
 	await create_timer(0.35).timeout
 	assert(not root.has_node("MarketLoading"))
@@ -90,12 +91,23 @@ func run() -> void:
 	for i in 20: await process_frame
 	assert(not book.busy and book.game.stage == Save.Wind.END)
 	assert(book.art.textures.size() == 4 and book.art.textures.has("new"))
-	var archive = wx.windmill_zip
-	assert(archive != null and wx.common_textures.size() == 2)
+	assert(wx.common_textures.size() == 2)
 	assert(await wx.texture(book, "windmill/cast.webp") == book.art.textures["cast"])
 	town.queue_free()
 	await process_frame
 	await create_timer(0.5).timeout
+	wx.release_windmill()
+	wx.sdk.files.clear()
+	title = load("res://game/ui/title_screen.tscn").instantiate()
+	root.add_child(title)
+	await create_timer(0.5).timeout
+	title._input(InputEventScreenTouch.new())
+	await create_timer(0.5).timeout
+	assert(wx.sdk.files.is_empty())
+	await create_timer(1.6).timeout
+	assert(wx.sdk.files == Platform.WeChat.COMMON and wx.common_textures.size() == 2)
+	title.queue_free()
+	await process_frame
 	assert(wx.write(Save.SAVE_PATH, PackedByteArray()))
 	title = load("res://game/ui/title_screen.tscn").instantiate()
 	root.add_child(title)

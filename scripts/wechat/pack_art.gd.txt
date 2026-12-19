@@ -1,0 +1,32 @@
+extends SceneTree
+
+# Keep atlas coordinates, puzzle tiles, ending camera crops and animation frames
+# unchanged. Resize only images drawn to a complete rectangle.
+const WIDTHS := {
+	"river": 1644, "harbor": 1644, "beacon": 1316,
+	"map": 1152, "view": 1152, "trial": 1152,
+}
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	for key in WIDTHS:
+		var file: String = key + ".webp"
+		var src := Image.load_from_file(args[0].path_join(file))
+		if not src or src.is_empty():
+			quit(1)
+			return
+		var width := mini(WIDTHS[key], src.get_width())
+		var height := roundi(float(width) * src.get_height() / src.get_width())
+		src.resize(width, height, Image.INTERPOLATE_LANCZOS)
+		var bytes := src.save_webp_to_buffer(true, 0.88)
+		var check_image := Image.new()
+		if check_image.load_webp_from_buffer(bytes) != OK or check_image.get_size() != Vector2i(width,height):
+			quit(1)
+			return
+		var dst := FileAccess.open(args[1].path_join(file), FileAccess.WRITE)
+		if not dst:
+			quit(1)
+			return
+		dst.store_buffer(bytes)
+		dst.close()
+	quit()

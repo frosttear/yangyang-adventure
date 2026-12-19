@@ -1,63 +1,49 @@
-// Prefetch only the package during the camera shot. Reading and copying the
-// archive into WASM waits until the shot settles or the player skips it.
+// The subpackage is downloaded once. Keep image buffers only until their
+// individual consumers release them, never copy the entire pack into MEMFS.
 function installWindmill(sdk, api) {
-  let current;
-  sdk.loadWindmill = function (prefetch = false) {
-    if (current && current.state !== "failed") {
-      if (!prefetch) current.consume();
-      return current;
-    }
-    const request = current = { state: "loading", phase: "download", archive: "/tmp/windmill.zip" };
-    const started = Date.now();
-    let downloadMs;
-    let needed = !prefetch;
+  let pack;
+  const reads = new Map();
+  function request(phase, start, cleanup) {
+    const result = {state: "loading", phase};
+    const begin = Date.now();
     const fail = error => {
-      if (request.state !== "loading") return;
+      if (result.state !== "loading") return;
       clearTimeout(timer);
-      console.warn("[Windmill]", request.phase, error && error.errMsg || String(error));
-      request.state = "failed";
+      result.state = "failed";
+      cleanup();
+      console.warn("[Windmill]", phase, error && error.errMsg || String(error));
     };
-    let timer = setTimeout(() => fail("timeout"), 60000);
-    request.consume = () => {
-      needed = true;
-      if (request.phase !== "cached") return;
-      const reading = Date.now();
-      request.phase = "read";
-      timer = setTimeout(() => fail("timeout"), 60000);
-      try {
-        api.getFileSystemManager().readFile({
-          filePath: "windmill/art.zip", fail,
-          success({data}) {
-            if (request.state !== "loading") return;
-            try {
-              const bytes = new Uint8Array(data);
-              if (bytes[0] !== 80 || bytes[1] !== 75) throw new Error("invalid ZIP");
-              request.phase = "copy";
-              const copying = Date.now();
-              sdk.engine.copyToFS(request.archive, bytes);
-              clearTimeout(timer);
-              request.state = "ready";
-              console.log("[Windmill] download/read/copy ms", downloadMs, copying - reading, Date.now() - copying);
-            } catch (error) { fail(error); }
-          }
-        });
-      } catch (error) { fail(error); }
+    const timer = setTimeout(() => fail("timeout"), 60000);
+    const success = response => {
+      if (result.state !== "loading") return;
+      if (phase === "read") {
+        if (!response || !response.data || !response.data.byteLength) return fail("empty image");
+        result.data = response.data;
+      } else {
+        console.log("[Windmill] download ms", Date.now() - begin);
+      }
+      clearTimeout(timer);
+      result.state = "ready";
+      cleanup();
     };
-    try {
-      api.loadSubpackage({
-        name: "windmill", fail,
-        success() {
-          if (request.state !== "loading") return;
-          clearTimeout(timer);
-          downloadMs = Date.now() - started;
-          request.phase = "cached";
-          if (needed) request.consume();
-        }
-      });
-    } catch (error) { fail(error); }
-    return request;
+    try { start({success, fail}); } catch (e) { fail(e); }
+    return result;
+  }
+  sdk.loadWindmill = function () {
+    if (!pack || pack.state === "failed") {
+      pack = request("download", callbacks => api.loadSubpackage({
+        name: "windmill", ...callbacks
+      }), () => {});
+    }
+    return pack;
   };
-  sdk.invalidateWindmill = function () {
-    if (current && current.state === "ready") current = null;
+  sdk.readWindmill = function (path) {
+    if (!/^windmill\/[a-z_]+\.webp$/.test(path)) return {state: "failed"};
+    if (reads.has(path)) return reads.get(path);
+    const image = request("read", callbacks => api.getFileSystemManager().readFile({
+      filePath: path, ...callbacks
+    }), () => reads.delete(path));
+    if (image.state === "loading") reads.set(path, image);
+    return image;
   };
 }

@@ -12,7 +12,6 @@ func run() -> void:
 	wx.sdk = preload("res://references/wechat.gd").Storage.new()
 	Platform.current = wx
 	Platform.windmill_demo = true
-	var archive: ZIPReader
 	for stage in Save.Wind.values():
 		var host := Root.new()
 		host.replaying = true
@@ -23,8 +22,7 @@ func run() -> void:
 		while story.busy: await process_frame
 		assert(story.game.stage == (Save.Wind.SEARCH if stage == Save.Wind.DOOR else stage))
 		assert(story.art.textures.size() <= 6)
-		if archive == null: archive = wx.windmill_zip
-		assert(archive != null and wx.windmill_zip == archive)
+		assert(wx.sdk.files.count("windmill/cast.webp") == 1)
 		await process_frame
 		if stage == Save.Wind.INTRO:
 			assert(story.art.textures.size() == 2)

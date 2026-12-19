@@ -49,18 +49,26 @@ func copy_code(value: String, done: Callable) -> void:
 # with the active book and is released at route boundaries.
 const COMMON := ["windmill/cast.webp", "windmill/places.webp"]
 var common_textures: Dictionary[String, Texture2D] = {}
-var windmill_zip: ZIPReader
-var last_decode := -1
+# WebP decoding is synchronous. Spend at most one budget before yielding,
+# and leave recovery frames after expensive images on slower devices.
+const DECODE_BUDGET_US := 6000
+var budget_frame := -1
+var spent_us := 0
+var resume_frame := 0
+var reading := false
 var windmill_error := ""
 
+func _charge_decode(frame: int, elapsed_us: int) -> void:
+	if frame != budget_frame:
+		budget_frame = frame
+		spent_us = 0
+	spent_us += elapsed_us
+	if spent_us >= DECODE_BUDGET_US:
+		resume_frame = frame + clampi(ceili(float(spent_us) / 16667.0), 1, 3)
+
 func _art_failure(code: String, path: String) -> Texture2D:
-	common_textures.clear()
-	if windmill_zip:
-		windmill_zip.close()
-		windmill_zip = null
 	windmill_error = code
-	if path.ends_with("places.webp") or code in ["W06","W07"]: push_warning("[Windmill] %s %s" % [code, path])
-	if sdk != null: sdk.invalidateWindmill()
+	push_warning("[Windmill] %s %s" % [code, path])
 	return null
 
 func release_windmill() -> void:
@@ -74,28 +82,41 @@ func texture(host: Node, path: String) -> Texture2D:
 		return super.texture(host, path)
 	if sdk == null: return _art_failure("W01", path)
 	if common_textures.has(path): return common_textures[path]
-	var request = sdk.loadWindmill()
+	var pack = sdk.loadWindmill()
 	var tree := host.get_tree()
-	while request.state == "loading" or last_decode == Engine.get_process_frames():
+	while pack.state == "loading" or reading:
 		await tree.process_frame
 		if not is_instance_valid(host) or not host.is_inside_tree(): return null
-	if request.state != "ready":
-		var code: String = {"download":"W02", "read":"W03", "copy":"W04"}.get(str(request.phase),"W01")
-		return _art_failure(code, path)
-	last_decode = Engine.get_process_frames()
+		if common_textures.has(path): return common_textures[path]
+	if pack.state != "ready": return _art_failure("W02", path)
+	# A single outstanding read bounds peak memory even if a full batch starts.
+	reading = true
 	var start := Time.get_ticks_usec()
-	if windmill_zip == null:
-		var archive := ZIPReader.new()
-		if archive.open(str(request.archive)) != OK: return _art_failure("W05", path)
-		windmill_zip = archive
-	var bytes := windmill_zip.read_file(path.get_file())
+	var request = sdk.readWindmill(path)
+	while request.state == "loading" or Engine.get_process_frames() < resume_frame:
+		await tree.process_frame
+		if not is_instance_valid(host) or not host.is_inside_tree():
+			reading = false
+			return null
+	reading = false
+	if request.state != "ready": return _art_failure("W03", path)
+	var buffer = request.data
+	var bytes: PackedByteArray
+	if buffer is PackedByteArray:
+		bytes = buffer
+	elif buffer is JavaScriptObject and JavaScriptBridge.is_js_buffer(buffer):
+		bytes = JavaScriptBridge.js_buffer_to_packed_byte_array(buffer)
+	else:
+		return _art_failure("W04", path)
 	var read_at := Time.get_ticks_usec()
 	if bytes.is_empty(): return _art_failure("W06", path)
 	var image := Image.new()
 	if image.load_webp_from_buffer(bytes) != OK: return _art_failure("W07", path)
 	var decoded_at := Time.get_ticks_usec()
 	var texture := ImageTexture.create_from_image(image)
-	print("[Windmill] ", path, " read/decode/upload us=", read_at-start, "/", decoded_at-read_at, "/", Time.get_ticks_usec()-decoded_at)
+	var finished := Time.get_ticks_usec()
+	_charge_decode(Engine.get_process_frames(), finished - read_at)
+	print("[Windmill] ", path, " read/decode/upload us=", read_at-start, "/", decoded_at-read_at, "/", finished-decoded_at)
 	if path in COMMON: common_textures[path] = texture
 	return texture
 

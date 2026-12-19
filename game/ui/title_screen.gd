@@ -12,6 +12,7 @@ const STREET := "res://game/levels/market/market_scene.tscn"
 
 
 var starting := false
+var idle_timer: Timer
 var cancel_start: Button
 var portrait_title := false
 var title_buttons: Array[Button] = []
@@ -79,6 +80,30 @@ func _ready() -> void:
 	title_buttons[0].grab_focus()
 	Buttons.apply(title_buttons[0], true)
 	_layout_touch_title()
+	if Platform.current is Platform.WeChat and checkpoint == ChapterSave.Checkpoint.WINDMILL:
+		idle_timer = Timer.new()
+		idle_timer.one_shot = true
+		idle_timer.wait_time = 0.8
+		add_child(idle_timer)
+		_warm_windmill()
+
+
+func _input(event: InputEvent) -> void:
+	if idle_timer and not starting and (event is InputEventKey or event is InputEventScreenTouch or event is InputEventMouseButton):
+		idle_timer.start()
+
+
+func _warm_windmill() -> void:
+	var wx := Platform.current as Platform.WeChat
+	for path in wx.COMMON:
+		if wx.common_textures.has(path): continue
+		idle_timer.start()
+		await idle_timer.timeout
+		if starting or not title_buttons[0].is_visible_in_tree(): break
+		if not await wx.texture(self, path): break
+	if idle_timer:
+		idle_timer.queue_free()
+		idle_timer = null
 
 
 func _add_version() -> void:
