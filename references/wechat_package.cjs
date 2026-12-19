@@ -15,7 +15,7 @@ const api = {
 };
 vm.runInNewContext(script + '\ninstallWindmill(sdk, api);', {
   sdk, api, Uint8Array, setTimeout: f => { timer = f; }, clearTimeout() {},
-  console: {warn() {}}
+  console: {warn() {}, log() {}}
 });
 const first = sdk.loadWindmill();
 assert.equal(first.state, 'loading');

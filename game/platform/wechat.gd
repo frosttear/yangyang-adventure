@@ -46,10 +46,14 @@ func copy_code(value: String, done: Callable) -> void:
 	done.call(false)
 
 # Spread decoding over frames. The scene owns the textures, not the global SDK.
+var windmill_zip: ZIPReader
 var last_decode := -1
 var windmill_error := ""
 
 func _art_failure(code: String, path: String) -> Texture2D:
+	if windmill_zip:
+		windmill_zip.close()
+		windmill_zip = null
 	windmill_error = code
 	if path.ends_with("places.webp") or code in ["W06","W07"]: push_warning("[Windmill] %s %s" % [code, path])
 	if sdk != null: sdk.invalidateWindmill()
@@ -71,14 +75,20 @@ func texture(host: Node, path: String) -> Texture2D:
 		var code: String = {"download":"W02", "read":"W03", "copy":"W04"}.get(str(request.phase),"W01")
 		return _art_failure(code, path)
 	last_decode = Engine.get_process_frames()
-	var archive := ZIPReader.new()
-	if archive.open(str(request.archive)) != OK: return _art_failure("W05", path)
-	var bytes := archive.read_file(path.get_file())
-	archive.close()
+	var start := Time.get_ticks_usec()
+	if windmill_zip == null:
+		var archive := ZIPReader.new()
+		if archive.open(str(request.archive)) != OK: return _art_failure("W05", path)
+		windmill_zip = archive
+	var bytes := windmill_zip.read_file(path.get_file())
+	var read_at := Time.get_ticks_usec()
 	if bytes.is_empty(): return _art_failure("W06", path)
 	var image := Image.new()
 	if image.load_webp_from_buffer(bytes) != OK: return _art_failure("W07", path)
-	return ImageTexture.create_from_image(image)
+	var decoded_at := Time.get_ticks_usec()
+	var texture := ImageTexture.create_from_image(image)
+	print("[Windmill] ", path, " read/decode/upload us=", read_at-start, "/", decoded_at-read_at, "/", Time.get_ticks_usec()-decoded_at)
+	return texture
 
 func loading_failure(level_name: String) -> String:
 	var phase := "资源文件"

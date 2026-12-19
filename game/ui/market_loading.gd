@@ -73,9 +73,10 @@ func prepare(windmill: bool) -> void:
 	# The single-threaded WebAssembly player must present before synchronous loads.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	# Both chapters instantiate the shared street scene before opening the book.
 	if windmill:
 		preload("res://game/platform/platform.gd").current.prefetch_windmill()
+		_progress(0.2)
+		return
 	var paths := PackedStringArray()
 	for folder in ["characters/", "market/", "market/delivery/"]:
 		var directory := "res://assets/" + str(folder)

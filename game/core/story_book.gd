@@ -16,6 +16,7 @@ const GOLD := Color("#ffc766")
 
 const Art := preload("res://game/levels/windmill/windmill_art.gd")
 var art: Art
+var started_ms := 0
 var loading := ""
 var sound := AudioStreamPlayer.new()
 var buttons := Control.new()
@@ -94,29 +95,38 @@ func begin(detail: Vector2i, cache: Art) -> void:
 	journal.opening.connect(_fill_journal)
 	if preload("res://game/ui/touch_controls.gd").device_has_touch():
 		journal.use_touch_label()
-	_load_art(detail)
+	_load_art(_required_art(detail.x), _resume.bind(detail))
 
-func _load_art(detail: Vector2i) -> void:
+func _required_art(_stage: int) -> Array:
+	return art.names
+
+func _load_art(required: Array, ready_action: Callable) -> void:
 	busy = true
 	loading = "正在加载" + level_name
 	queue_redraw()
 	for b in buttons.get_children():
 		b.hide()
 		b.queue_free()
-	art.start(self)
-	while art.pending > 0:
-		loading = "正在加载%s  %d / %d" % [level_name, art.textures.size(), art.names.size()]
+	# A previous prefetch may still be decoding. Only block on this screen's files.
+	while art.pending and not art.textures.has_all(required):
+		await art.updated
+	art.start(self, required)
+	while art.pending > 0 and not art.textures.has_all(required):
+		loading = "正在加载%s  %d / %d" % [level_name, art.loaded_count(required), required.size()]
 		queue_redraw()
 		await art.updated
-	if art.textures.size() < art.names.size():
+	if not art.textures.has_all(required):
 		loading = preload("res://game/platform/platform.gd").current.loading_failure(level_name)
 		queue_redraw()
-		_button("重试", Rect2(455,314,175,65), _load_art.bind(detail), true)
+		_button("重试", Rect2(455,314,175,65), _load_art.bind(required, ready_action), true)
 		_button("回到标题", Rect2(650,314,175,65), _title)
 		return
 	loading = ""
 	busy = false
-	_resume(detail)
+	ready_action.call()
+	if started_ms:
+		print("[Windmill] playable ms=", Time.get_ticks_msec() - started_ms, " textures=", art.textures.size())
+		started_ms = 0
 
 func _resume(_detail: Vector2i) -> void:
 	pass

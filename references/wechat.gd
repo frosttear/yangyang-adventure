@@ -77,6 +77,7 @@ func run() -> void:
 	await scene_changed
 	assert(wx.sdk.prefetched)
 	var town = current_scene
+	assert(not "chapter" in town and not "cat" in town)
 	await process_frame
 	var book = town.opening_layer.get_child(0).get_child(0)
 	assert(book.busy and "W02" in book.loading and wx.sdk.invalidated)
@@ -86,6 +87,9 @@ func run() -> void:
 		if button.text == "重试": button.pressed.emit()
 	for i in 20: await process_frame
 	assert(not book.busy and book.game.stage == Save.Wind.END)
+	assert(book.art.textures.size() == 4 and book.art.textures.has("new"))
+	var archive = wx.windmill_zip
+	assert(archive != null)
 	town.queue_free()
 	await process_frame
 	await create_timer(0.5).timeout

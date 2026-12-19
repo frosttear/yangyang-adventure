@@ -48,6 +48,35 @@ var game := Puzzle.new()
 var comment := ""
 var hint_index := 0
 var album := -1
+func _required_art(stage: int) -> Array:
+	if not preload("res://game/platform/platform.gd").windmill_demo:
+		return art.names
+	var needed := ["cast", "places"]
+	if stage in River.OBJECTIVES or stage in [S.DOOR, S.GROUP]:
+		needed.append("river")
+	if stage in Coast.OBJECTIVES or stage in River.OBJECTIVES or stage in [S.DOOR, S.MAP]:
+		needed.append("map")
+	match stage:
+		S.PHOTO, S.FIND, S.MEET, S.MILL, S.SEARCH, S.DOOR: needed.append("old")
+		S.VIEW: needed.append_array(["old", "view"])
+		S.LANDING, S.CROSSING: needed.append_array(["harbor", "hehe_walk"])
+		S.QUAY: needed.append("harbor")
+		S.HOME: needed.append_array(["harbor", "otter_walk"])
+		S.TOWER, S.FOCUS, S.LIT: needed.append("beacon")
+		S.CAMERA: needed.append_array(["view", "trial", "old", "map"])
+		S.END: needed.append_array(["new", "trial"])
+	return needed
+
+func _prefetch(stage: int) -> void:
+	var upcoming := {S.INTRO:S.MEET, S.MEET:S.PHOTO, S.PHOTO:S.MAP, S.TRAIN:S.SEARCH,
+		S.STORE:S.BANK, S.BANK:S.VIEW, S.FIND:S.LANDING, S.FERRY:S.TOWER,
+		S.LIT:S.HOME, S.RETURN:S.HOME, S.HOME:S.GROUP, S.GROUP:S.CAMERA, S.CAMERA:S.END}
+	if not upcoming.has(stage): return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if game.stage == stage and not busy and is_inside_tree():
+		art.start(self, _required_art(upcoming[stage]))
+
 func _resume(detail: Vector2i) -> void:
 	game.flags = detail.y
 	_enter(detail.x, detail == Vector2i.ZERO)
@@ -90,6 +119,8 @@ func _enter(stage: int, save := true) -> void:
 	album = -1
 	comment = ""
 	_refresh()
+	if preload("res://game/platform/platform.gd").windmill_demo:
+		_prefetch(stage)
 	if save:
 		checkpoint.emit(Vector2i(stage, game.flags))
 
@@ -101,7 +132,15 @@ func _next(title: String, target: int) -> void:
 
 func _advance(target: int) -> void:
 	_play(GATE if game.stage == S.STORE else LATCH)
-	_enter(target)
+	var required := _required_art(target)
+	if art.textures.has_all(required):
+		_enter(target)
+		return
+	journal.hide()
+	if walk:
+		walk.pause_walk(true)
+		walk.hide()
+	_load_art(required, _enter.bind(target))
 
 func _refresh() -> void:
 	_layout_journal(not busy and album < 0 and game.stage != S.END, walk)
@@ -341,7 +380,7 @@ func _draw() -> void:
 	if album >= 0:
 		title = ["去年的夏天","旧水路图","试拍的照片"][album]
 		body = ["兮兮、黑黑和喝喝。河里还藏着一只举着相机的爪子。","水穿过双拱桥后才分岔。","水獭「这张好，谁也没眨眼。」\n黑黑「叔叔，数数，几只？」"][album]
-		draw_texture_rect([art.textures["old"],art.textures["map"],art.textures["trial"]][album],PHOTO,false)
+		draw_texture_rect(art.textures[["old","map","trial"][album]],PHOTO,false)
 	else:
 		_scene(place)
 	_label(title,Vector2(850,112),404,32)

@@ -8,6 +8,8 @@ function installWindmill(sdk, api) {
       return current;
     }
     const request = current = { state: "loading", phase: "download", archive: "/tmp/windmill.zip" };
+    const started = Date.now();
+    let downloadMs;
     let needed = !prefetch;
     const fail = error => {
       if (request.state !== "loading") return;
@@ -19,6 +21,7 @@ function installWindmill(sdk, api) {
     request.consume = () => {
       needed = true;
       if (request.phase !== "cached") return;
+      const reading = Date.now();
       request.phase = "read";
       timer = setTimeout(() => fail("timeout"), 60000);
       try {
@@ -30,9 +33,11 @@ function installWindmill(sdk, api) {
               const bytes = new Uint8Array(data);
               if (bytes[0] !== 80 || bytes[1] !== 75) throw new Error("invalid ZIP");
               request.phase = "copy";
+              const copying = Date.now();
               sdk.engine.copyToFS(request.archive, bytes);
               clearTimeout(timer);
               request.state = "ready";
+              console.log("[Windmill] download/read/copy ms", downloadMs, copying - reading, Date.now() - copying);
             } catch (error) { fail(error); }
           }
         });
@@ -44,6 +49,7 @@ function installWindmill(sdk, api) {
         success() {
           if (request.state !== "loading") return;
           clearTimeout(timer);
+          downloadMs = Date.now() - started;
           request.phase = "cached";
           if (needed) request.consume();
         }

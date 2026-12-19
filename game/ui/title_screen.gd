@@ -318,6 +318,7 @@ func _menu_button(label: String, y := 0.0) -> Button:
 func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := Vector2i.ZERO) -> void:
 	if starting: return
 	starting = true
+	var started_ms := Time.get_ticks_msec()
 	var loading: MarketLoading
 	if Platform.current is Platform.WeChat:
 		loading = MarketLoading.new()
@@ -325,13 +326,22 @@ func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := 
 		get_viewport().gui_release_focus()
 		await loading.prepare(checkpoint == ChapterSave.Checkpoint.WINDMILL)
 	Platform.current.game_view(get_window(), 548, 548, false)
+	var tree := get_tree()
+	if loading: tree.scene_changed.connect(loading.finish, CONNECT_ONE_SHOT)
+	if loading and checkpoint == ChapterSave.Checkpoint.WINDMILL:
+		print("[Windmill] overlay ms=", Time.get_ticks_msec() - started_ms)
+		var book_root := (load("res://game/core/adventure_root.gd") as GDScript).new() as Node
+		book_root.checkpoint = checkpoint
+		book_root.replaying = replay
+		book_root.replay_detail = detail
+		book_root.started_ms = started_ms
+		tree.change_scene_to_node(book_root)
+		return
 	var street := (load(STREET) as PackedScene).instantiate()
 	street.checkpoint = checkpoint
 	street.replaying = replay
 	street.replay_detail = detail
 	street.show_opening = checkpoint == ChapterSave.Checkpoint.NONE
-	var tree := get_tree()
-	if loading: tree.scene_changed.connect(loading.finish, CONNECT_ONE_SHOT)
 	tree.change_scene_to_node(street)
 
 
