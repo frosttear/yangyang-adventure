@@ -70,6 +70,19 @@ func run() -> void:
 	town.queue_free()
 	await process_frame
 	await create_timer(0.5).timeout
+	assert(wx.write(Save.SAVE_PATH, PackedByteArray()))
+	title = load("res://game/ui/title_screen.tscn").instantiate()
+	root.add_child(title)
+	current_scene = title
+	title.title_buttons[0].pressed.emit()
+	title.title_buttons[0].pressed.emit()
+	assert(root.has_node("MarketLoading") and current_scene == title)
+	await scene_changed
+	assert(current_scene.show_opening and root.has_node("MarketLoading"))
+	await create_timer(0.4).timeout
+	assert(not root.has_node("MarketLoading"))
+	current_scene.queue_free()
+	await process_frame
 	OS.delay_msec(200)
 	await process_frame
 	print("WECHAT PASS")

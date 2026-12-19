@@ -7,9 +7,11 @@ const Logo := preload("res://game/ui/title_logo.gd")
 const ChapterSave := preload("res://game/core/chapter_save.gd")
 const TouchControls := preload("res://game/ui/touch_controls.gd")
 const FONT := preload("res://assets/ui/town-ui.otf")
+const MarketLoading := preload("res://game/ui/market_loading.gd")
 const STREET := preload("res://game/levels/market/market_scene.tscn")
 
 
+var starting := false
 var cancel_start: Button
 var portrait_title := false
 var title_buttons: Array[Button] = []
@@ -314,13 +316,23 @@ func _menu_button(label: String, y := 0.0) -> Button:
 
 
 func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := Vector2i.ZERO) -> void:
+	if starting: return
+	starting = true
+	var loading: MarketLoading
+	if Platform.current is Platform.WeChat and checkpoint <= ChapterSave.Checkpoint.MARKET_LIT:
+		loading = MarketLoading.new()
+		get_tree().root.add_child(loading)
+		get_viewport().gui_release_focus()
+		await loading.prepare()
 	Platform.current.game_view(get_window(), 548, 548, false)
 	var street := STREET.instantiate()
 	street.checkpoint = checkpoint
 	street.replaying = replay
 	street.replay_detail = detail
 	street.show_opening = checkpoint == ChapterSave.Checkpoint.NONE
-	get_tree().change_scene_to_node(street)
+	var tree := get_tree()
+	if loading: tree.scene_changed.connect(loading.finish, CONNECT_ONE_SHOT)
+	tree.change_scene_to_node(street)
 
 
 func _layout_touch_title() -> void:
