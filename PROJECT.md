@@ -246,3 +246,7 @@ Web 加载页随机轮播八关场景，每轮每关一次，跨轮避免连续�
 - `web/loading_shell.html` 负责浏览器加载画面和手势处理。触屏输入在窗口失焦时清除。
 - GitHub Pages 由 `.github/workflows/pages.yml` 在 `main` 推送后构建。EdgeOne 从 Git 读取根目录的 `edgeone.json`，运行 `bash scripts/build-edgeone.sh` 并发布 `build/edgeone`。WASM 和加载器按内容哈希命名，WASM 使用 gzip，脚本会检查每个文件低于 25 MB。
 - 发布前用 Godot 4.7.2 回归完整剧情及两个分支顺序，再用无头 Chromium 确认 Web 启动、键鼠与触控入口。交付线上更新时也核对实际部署提交。
+
+### 微信启动画面
+
+微信导出脚本在固定版本的模板中接入 scripts/wechat/story_loader.js。主包预览图 scripts/wechat/previews/0–7.jpg 与 web/loading_shell.html 场景表同序，按原比例缩至宽 1000 像素，与网页共用 web/icons/loading-walk.png 五帧行走图。更新场景时同步更新预览。启动只请求 engine，下载占 75%，引擎初始化占 15%，项目读取占 9%，存档恢复完成计最后 1%。启动画布交还 Godot 前停止轮播和动画。菜单进入集市的加载画面另由 market_loading.gd 负责。

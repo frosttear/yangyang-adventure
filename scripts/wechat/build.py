@@ -35,9 +35,22 @@ def build(work):
     loader = project / "addons/godot_mini_game/templates/common/js/loader.js"
     hook = "const godotSdk = new GodotSDK();"
     bridge = (ROOT / "scripts/wechat/windmill.js").read_text()
-    if loader.read_text().count(hook) != 1:
-        raise ValueError("Missing SDK installation hook")
-    loader.write_text(loader.read_text().replace(hook, hook + "\n" + bridge + "\ninstallWindmill(godotSdk, _api);"))
+    story = (ROOT / "scripts/wechat/story_loader.js").read_text()
+    source = loader.read_text()
+    # Download = 75%, engine and project initialization = 24%, restore = 1%.
+    for before, after in [
+        (hook, hook + "\n" + bridge + "\ninstallWindmill(godotSdk, _api);"),
+        ("engine.init(executable),", "engine.init(executable).then(() => { this.percent += 15; }),"),
+        ("engine.preloadFile(mainPack, mainPack),",
+         "engine.preloadFile(mainPack, mainPack).then(() => { this.percent += 9; }),"),
+        ("      this._cleanupLoadingSurface();\n      // Restoring",
+         "      this.percent = 100;\n      this._drawLoading();\n      this._cleanupLoadingSurface();\n      // Restoring"),
+        ("export default Loader;", story),
+    ]:
+        if source.count(before) != 1:
+            raise ValueError(f"Unexpected loader template: {before}")
+        source = source.replace(before, after)
+    loader.write_text(source)
     shutil.copytree(ROOT / "game", project / "game")
     for folder in ("shared", "market", "audio", "characters", "ui"):
         shutil.copytree(ROOT / "assets" / folder, project / "assets" / folder)
@@ -74,6 +87,9 @@ def build(work):
             raise ValueError("Invalid WeChat market package")
         if any(name.startswith("assets/windmill/") for name in package.namelist()):
             raise ValueError("Windmill art duplicated in startup pack")
+    for index in range(8):
+        shutil.copy(ROOT / f"scripts/wechat/previews/{index}.jpg", output / f"images/scene-{index}.jpg")
+    shutil.copy(ROOT / "web/icons/loading-walk.png", output / "images")
     folder = output / "windmill"
     folder.mkdir()
     (folder / "game.js").touch()
