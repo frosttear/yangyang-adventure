@@ -42,6 +42,7 @@ func open(count: int) -> void:
 	color = Color("#221811ec")
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(album)
+	preload("res://game/ui/page_motion.gd").reveal(album)
 	title_label = _text(album,"场景回顾",Rect2(0,0,174,65),34,PAPER)
 	var note := "通关后，结局会收藏在这里。" if count==0 else "已收藏  %d / 8     ·     回顾不会改变冒险进度" % count
 	note_label = _text(album,note,Rect2(190,0,660,65),23,PAPER,HORIZONTAL_ALIGNMENT_LEFT)

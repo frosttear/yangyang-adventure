@@ -11,6 +11,7 @@ var coasting := false
 
 func _ready() -> void:
 	var frame := Control.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(frame)
 	content.mouse_filter = Control.MOUSE_FILTER_PASS

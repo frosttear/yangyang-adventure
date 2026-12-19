@@ -101,6 +101,7 @@ func _begin(name_text: String) -> void:
 	heading.position.x = 36
 	heading.size.x = 360
 	notice = _text("",792 if portrait else 455,22)
+	preload("res://game/ui/page_motion.gd").reveal(card)
 
 func _back(caption: String,action: Callable) -> void:
 	_button(caption,404 if portrait else 740,20 if portrait else 14,224,action).grab_focus()

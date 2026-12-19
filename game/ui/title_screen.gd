@@ -171,6 +171,7 @@ func _show_chapters() -> void:
 	add_child(chapter_picker)
 	chapter_picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_render_picker()
+	preload("res://game/ui/page_motion.gd").reveal(chapter_picker)
 
 
 func _picker_back() -> void:
@@ -230,7 +231,7 @@ func _render_picker() -> void:
 	_picker_label(page,"重玩不会覆盖存档。可在任务日志中退出。",Rect2(10,height-58,width-20,58),
 		25 if portrait else 22,paper).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	var scroll := preload("res://game/ui/chapter_scroll.gd").new()
+	var scroll := preload("res://game/ui/elastic_scroll.gd").new()
 	chapter_scroll = scroll
 	page.add_child(scroll)
 	scroll.position.y = top
