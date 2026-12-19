@@ -64,3 +64,6 @@ func export_file(_host: Node, _filename: String, _data: String, _done: Callable)
 # Return false to use the game's editable text field.
 func request_code(_done: Callable) -> bool:
 	return false
+
+func walking_hud(_heading: String, _goal: String, _speech: String, _action: String) -> bool:
+	return false

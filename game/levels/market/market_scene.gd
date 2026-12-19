@@ -338,6 +338,11 @@ func _update_hud() -> void:
 		if not touch_controls.visible:
 			prompt = "E  " + prompt
 	touch_controls.action_available = not prompt.is_empty()
+	var speaking := not dialogue_timer.is_stopped()
+	var line := dialogue_name.text+"「"+dialogue.text+"」" if speaking else ""
+	var external := hud_layer.visible and touch_controls.present_hud(location_label.text,objective.text,line,prompt)
+	objective_panel.visible = not external
+	dialogue_panel.visible = speaking and (not external or dialogue_item.visible)
 	hint.text = prompt
 	hint_panel.visible = not prompt.is_empty()
 	if not prompt.is_empty():
@@ -578,22 +583,16 @@ func _show_market_ending_illustration() -> void:
 	Memories.remember(1)
 	var shade := _open_story_layer()
 	shade.color = Color("#241913")
-	ClearScreen.stamp(shade, "第一关 cleared")
-	var footer := HBoxContainer.new()
-	shade.add_child(footer)
-	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	footer.offset_left = 24
-	footer.offset_right = -24
-	footer.offset_top = -84
-	footer.offset_bottom = -21
+	ClearScreen.stamp(shade, "第一关 cleared",Vector2(1010,110))
 	var resume := _story_button("回到集市", _close_opening, false)
-	footer.add_child(resume)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(spacer)
+	resume.position = Vector2(1007,345)
+	resume.size = Vector2(240,70)
+	shade.add_child(resume)
 	var next := _story_button("进入下一关", _start_windmill)
 	ClearScreen.primary(next)
-	footer.add_child(next)
+	next.position = Vector2(1007,255)
+	next.size = Vector2(240,70)
+	shade.add_child(next)
 	EndingCamera.mount(shade,preload("res://assets/market/market-ending.webp"),EndingCamera.Level.MARKET,next)
 	second_art.start(self)
 

@@ -23,8 +23,20 @@ func title_view(window: Window, logical_size: Vector2i) -> void:
 	super.title_view(window, logical_size)
 	_sync(window, logical_size.y, false)
 
+var hud_canvas
+var last_hud := []
+
+func walking_hud(heading: String, goal: String, speech: String, action: String) -> bool:
+	if hud_canvas == null or hud_canvas.portraitWalk != true: return false
+	var content := [heading,goal,speech,action]
+	if content != last_hud:
+		hud_canvas.walkingHud(heading,goal,speech,action)
+		last_hud = content
+	return true
+
 func _sync(window: Window, height: int, walking: bool) -> void:
 	var canvas = JavaScriptBridge.get_interface("document").getElementById("canvas")
+	hud_canvas = canvas if walking else null
 	canvas.fitScene(float(window.content_scale_size.x)/height, float(window.content_scale_size.y)/height, walking)
 
 func request_code(done: Callable) -> bool:

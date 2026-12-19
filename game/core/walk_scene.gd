@@ -25,6 +25,7 @@ var heading := ""
 var world_width := WIDTH
 # Insets to the painted floor edges. The cat collider only covers the paws.
 var wall_insets := Vector2i(72,72)
+var external_hud := false
 var speech := ""
 var conversation := ""
 var countdown := 0.0
@@ -183,6 +184,7 @@ func _update_view() -> void:
 	var action := _action()
 	interact_button.visible = not action.is_empty()
 	controls.action_available = interact_button.visible
+	external_hud = controls.present_hud(heading,objective,speech if countdown > 0 else "",action)
 	interact_button.text = action if controls.visible else "E  " + action
 
 func _say(line: String) -> void:
@@ -220,6 +222,9 @@ func _draw() -> void:
 	draw_set_transform(world.position)
 	_paint_bank()
 	draw_set_transform(Vector2.ZERO)
+	if external_hud:
+		interact_button.position.y = 110
+		return
 	_layout_text(speech if countdown > 0 else objective)
 	var card := Rect2(18,14,hud_width,86+38*(hud_rows.size()-1))
 	draw_style_box(task_style,card)

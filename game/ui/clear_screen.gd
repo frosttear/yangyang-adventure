@@ -17,8 +17,8 @@ static func caption(parent: Control, text: String, at: Vector2, font_size: int) 
 	parent.add_child(label)
 	return label
 
-static func stamp(parent: Control, title: String) -> void:
-	var label := caption(parent, title, Vector2(26, 22), 29)
+static func stamp(parent: Control, title: String, at := Vector2(26,22)) -> void:
+	var label := caption(parent, title, at, 29)
 	var plaque := StyleBoxFlat.new()
 	plaque.bg_color = Color("#184d47f5")
 	plaque.border_color = Color("#edbd77")

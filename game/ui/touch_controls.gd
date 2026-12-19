@@ -204,3 +204,6 @@ func _draw() -> void:
 func _draw_caption(center: Vector2, caption: String, size := 32, ink := Color("#fff4dd")) -> void:
 	var width := FONT.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	draw_string(FONT, center + Vector2(-width / 2, size * 0.32), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
+
+func present_hud(heading: String, goal: String, speech: String, action: String) -> bool:
+	return is_visible_in_tree() and get_window().size.aspect() < 1.0 and Platform.current.walking_hud(heading,goal,speech,action)

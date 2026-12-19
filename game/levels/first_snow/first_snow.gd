@@ -238,10 +238,9 @@ func _refresh() -> void:
 						buttons.get_child(-1).add_theme_font_size_override("font_size",21)
 				_button("复位",Rect2(951,462,160,70),_reset_rig)
 		S.END:
-			ClearScreen.stamp(buttons,"第八关 cleared")
-			_ending_back()
-			var back := buttons.get_child(-1) as Button
-			_button("演出表与致谢",Rect2(1016,454,236,62),_credits,true)
+			ClearScreen.stamp(buttons,"第八关 cleared",Vector2(1010,110))
+			var back := _button("回到标题",Rect2(1007,345,240,70),_title)
+			_button("演出表与致谢",Rect2(1007,255,240,70),_credits,true)
 			var camera := EndingCamera.mount(buttons,art.textures.first_snow_end,EndingCamera.Level.WINTER,back,loaded_end)
 			if not loaded_end: camera.settled.connect(_credits,CONNECT_ONE_SHOT)
 

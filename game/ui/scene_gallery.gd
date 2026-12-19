@@ -214,13 +214,13 @@ func _layout_viewer() -> void:
 	var portrait := viewport.y > viewport.x
 	var design_size := viewport if portrait else Vector2(1280,548)
 	viewer.size = design_size
-	viewer_back.position = Vector2(20,design_size.y-88) if portrait else Vector2(25,461)
-	viewer_back.size = Vector2(190,66) if portrait else Vector2(170,66)
-	viewer_replay.position = Vector2(510,design_size.y-88) if portrait else Vector2(1085,461)
-	viewer_replay.size = Vector2(190,66) if portrait else Vector2(170,66)
+	viewer_back.position = Vector2(20,design_size.y-88) if portrait else Vector2(1007,335)
+	viewer_back.size = Vector2(190,66) if portrait else Vector2(240,66)
+	viewer_replay.position = Vector2(510,design_size.y-88) if portrait else Vector2(1007,155 if is_instance_valid(viewer_credits) else 245)
+	viewer_replay.size = Vector2(190,66) if portrait else Vector2(240,66)
 	if is_instance_valid(viewer_credits):
-		viewer_credits.position = Vector2(245,design_size.y-88) if portrait else Vector2(521,461)
-		viewer_credits.size = Vector2(250,66) if portrait else Vector2(238,66)
+		viewer_credits.position = Vector2(245,design_size.y-88) if portrait else Vector2(1007,245)
+		viewer_credits.size = Vector2(250,66) if portrait else Vector2(240,66)
 	_fit_centered(viewer,design_size)
 
 func _resize() -> void:

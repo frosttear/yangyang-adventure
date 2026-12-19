@@ -233,7 +233,10 @@ func run():
 	for i in 3: credits._process(8)
 	assert(credits.page==3 and credits.skip.text=="回到标题")
 	await restore()
-	assert(story.buttons.get_node("EndingCamera").finished)
+	camera = story.buttons.get_node("EndingCamera")
+	assert(camera.finished)
+	for item in camera.reveal:
+		assert(not camera.photo.get_global_rect().intersects(item.get_global_rect()))
 	assert(not story.has_node("ClosingAlbum"))
 	await button("演出表与致谢")
 	assert(story.has_node("ClosingAlbum"))

@@ -23,6 +23,23 @@
 				env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 		}
 		#screen { position: absolute; inset: 0; display: grid; place-items: center; }
+		.walk-info { display: none; }
+		#screen.portrait-walk { background: radial-gradient(ellipse at center, #624332, #302219); }
+		.portrait-walk .walk-info {
+			display: grid; align-content: center; gap: 10px; position: absolute; left: 6%; right: 6%;
+			height: calc((100% - var(--play-height)) / 2); text-align: center; pointer-events: none;
+			color: #fff1d3; line-height: 1.55; font-size: clamp(16px,4.5vw,20px);
+		}
+		#walk-task { top: 0; }
+		#walk-talk { bottom: 0; }
+		#walk-heading { color: #f5c381; font-size: 1.15em; }
+		#walk-goal, #walk-speech:not(:empty) {
+			padding: 12px 16px; border-radius: 16px; background: #fff1d3; color: #513324;
+			border: 2px solid #d4a76c; box-shadow: 0 4px 0 #26160f66;
+		}
+		#walk-goal { color: #20584e; font-weight: 600; }
+		#walk-speech:empty { display: none; }
+		#walk-action { font-size: 0.92em; color: #ffcf88; }
 		#stage { width: 100%; height: 100%; overflow: hidden; overflow: clip; }
 		#canvas {
 			display: block; width: 100%; height: 100%; outline: none; touch-action: none;
@@ -114,6 +131,8 @@
 </head>
 <body>
 	<div id="safe-frame"><div id="screen"><div id="stage"><canvas id="canvas">此浏览器无法显示游戏画面。</canvas></div>
+	<div id="walk-task" class="walk-info"><strong id="walk-heading"></strong><div id="walk-goal"></div></div>
+	<div id="walk-talk" class="walk-info" aria-live="polite"><div id="walk-speech"></div><div id="walk-action"></div></div>
 	<div id="recovery" hidden role="alertdialog" aria-labelledby="recovery-title" aria-describedby="recovery-info">
 		<div id="recovery-panel">
 			<strong id="recovery-title">游戏画面中断了</strong>
@@ -290,6 +309,12 @@
 			for (const type of ['touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','mousemove'])
 				window.addEventListener(type, remapInput, {capture:true, passive:true});
 			let sceneAspect = 0, stretch = 1, walking = false;
+			canvas.walkingHud = (heading, goal, speech, action) => {
+				document.querySelector('#walk-heading').textContent = heading;
+				document.querySelector('#walk-goal').textContent = goal;
+				document.querySelector('#walk-speech').textContent = speech;
+				document.querySelector('#walk-action').textContent = action ? '点「行动」' + action : '拖动左侧摇杆移动，靠近伙伴或物品时点「行动」';
+			};
 			canvas.fitScene = (aspect, scale, controls) => {
 				walking = controls;
 				stretch = scale;
@@ -299,7 +324,11 @@
 				const fill = (walking && w > h) || aspect < 1;
 				stage.style.width = (fill ? w : Math.min(w, h * aspect)) + 'px';
 				canvas.style.height = (stretch * 100) + "%";
-				stage.style.height = (fill ? h : Math.min(h, w / aspect)) + 'px';
+				const playHeight = fill ? h : Math.min(h, w / aspect);
+				stage.style.height = playHeight + 'px';
+				canvas.portraitWalk = walking && h > w && h - playHeight >= 380;
+				frame.classList.toggle('portrait-walk', canvas.portraitWalk);
+				frame.style.setProperty('--play-height', playHeight + 'px');
 			};
 			function fitCanvas() {
 				if (document.hidden || !recovery.hidden) return;
