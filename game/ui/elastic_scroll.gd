@@ -7,6 +7,7 @@ var pull := 0.0
 var rebound: Tween
 var dragging := false
 var coasting := false
+var release_edge := 0
 
 
 func _ready() -> void:
@@ -27,38 +28,45 @@ func set_content_size(extent: Vector2) -> void:
 	content.get_parent().custom_minimum_size = extent
 
 
-func _track(event: InputEvent) -> void:
+# Sign of the outward drag in screen coordinates.
+func _edge() -> int:
 	var bar := get_v_scroll_bar()
-	if bar.max_value <= bar.page: return
-	var bottom := bar.value + bar.page >= bar.max_value - 1
+	if bar.max_value <= bar.page: return 0
+	if bar.value <= bar.min_value+1: return 1
+	if bar.value+bar.page >= bar.max_value-1: return -1
+	return 0
+
+
+func _track(event: InputEvent) -> void:
+	var edge := _edge()
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		if not dragging: return
-		if not bottom:
-			if pull > 0:
+		if edge==0:
+			if pull>0:
 				pull = 0
 				_bounce(0.0)
 			return
-		if absf(event.relative.y) < absf(event.relative.x): return
-		pull = maxf(0, pull-event.relative.y)
+		if absf(event.relative.y)<absf(event.relative.x): return
+		pull = maxf(0,pull+edge*event.relative.y)
 		if rebound: rebound.kill()
-		content.position.y = -LIMIT * pull / (pull + 120.0)
+		content.position.y = edge*LIMIT*pull/(pull+120.0)
 	elif event is InputEventMouseButton and event.pressed:
 		coasting = false
-		if bottom and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_bounce(18.0)
+		if (edge==1 and event.button_index==MOUSE_BUTTON_WHEEL_UP) or (edge==-1 and event.button_index==MOUSE_BUTTON_WHEEL_DOWN):
+			_bounce(edge*18.0)
 
 
 func _input(event: InputEvent) -> void:
 	if dragging and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-		var bar := get_v_scroll_bar()
-		coasting = bar.value + bar.page < bar.max_value - 1
+		release_edge = _edge()
+		coasting = true
 		_release()
 
 
 func _finish_scroll() -> void:
-	var bar := get_v_scroll_bar()
-	if coasting and bar.value + bar.page >= bar.max_value - 1:
-		_bounce(22.0)
+	var edge := _edge()
+	if coasting and edge!=0 and edge!=release_edge:
+		_bounce(edge*22.0)
 	coasting = false
 	_release()
 
@@ -66,13 +74,13 @@ func _finish_scroll() -> void:
 func _release() -> void:
 	dragging = false
 	pull = 0
-	if content.position.y < 0 and not (rebound and rebound.is_running()):
+	if not is_zero_approx(content.position.y) and not (rebound and rebound.is_running()):
 		_bounce(0.0)
 
 
 func _bounce(distance: float) -> void:
 	if rebound: rebound.kill()
 	rebound = create_tween()
-	if distance > 0:
-		rebound.tween_property(content,"position:y",-distance,0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if distance != 0:
+		rebound.tween_property(content,"position:y",distance,0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	rebound.tween_property(content,"position:y",0.0,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

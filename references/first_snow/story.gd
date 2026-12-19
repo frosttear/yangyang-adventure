@@ -230,7 +230,15 @@ func run():
 	assert(camera.finished)
 	assert(story.has_node("ClosingAlbum"))
 	var credits = story.get_node("ClosingAlbum")
-	for i in 3: credits._process(8)
+	# Web keeps the 162px touch strip in the backing canvas even when cropped.
+	root.content_scale_size = Vector2i(1280,710)
+	await process_frame
+	for i in 4:
+		if i>0: credits._process(8)
+		for control in [credits.prev,credits.pause,credits.next,credits.skip]:
+			if control.visible:
+				assert(story.get_global_rect().encloses(control.get_global_rect()))
+	root.content_scale_size = Vector2i(1280,548)
 	assert(credits.page==3 and credits.skip.text=="回到标题")
 	await restore()
 	camera = story.buttons.get_node("EndingCamera")

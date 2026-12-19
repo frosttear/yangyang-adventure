@@ -41,7 +41,7 @@ var exit_label: String
 var portrait_layout := false
 
 func _ready() -> void:
-	get_viewport().size_changed.connect(_resize,CONNECT_DEFERRED)
+	get_parent().resized.connect(_resize,CONNECT_DEFERRED)
 
 static func show_album(host: Control, picture: Texture2D, exit_text: String, leave: Callable) -> void:
 	var album := new()
@@ -49,52 +49,52 @@ static func show_album(host: Control, picture: Texture2D, exit_text: String, lea
 	album.group = picture
 	host.hide()
 	host.get_parent().add_child(album)
-	var viewport := Vector2(host.get_window().content_scale_size)
-	album.size = viewport if viewport.y > viewport.x else Vector2(1280,548)
-	album._resize()
 	album.exit_label = exit_text
-	album.prev = album._button("上一页",50,160,album._step.bind(-1))
-	album.pause = album._button("暂停",226,156,album._pause)
-	album.next = album._button("下一页",398,160,album._step.bind(1))
-	album.skip = album._button("跳至结尾",1008,222,func():
+	album.prev = album._button("上一页",album._step.bind(-1))
+	album.pause = album._button("暂停",album._pause)
+	album.next = album._button("下一页",album._step.bind(1))
+	album.skip = album._button("跳至结尾",func():
 		if album.page==PAGES.size()-1: leave.call()
 		else: album._go(PAGES.size()-1)
 	)
-	album._resize()
 	album._go(0)
 	album.pause.grab_focus()
 	album.modulate.a = 0.0
 	album.create_tween().tween_property(album,"modulate:a",1.0,0.45)
 
-func _button(title: String,x: int,w: int,action: Callable) -> Button:
+func _button(title: String,action: Callable) -> Button:
 	var b := Button.new()
-	b.position = Vector2(x,462)
-	b.size = Vector2(w,66)
 	b.text = title
 	b.add_theme_font_override("font",FONT)
 	b.add_theme_font_size_override("font_size",24)
-	preload("res://game/ui/button_style.gd").apply(b, true)
+	preload("res://game/ui/button_style.gd").apply(b, false)
 	b.pressed.connect(action)
 	add_child(b)
 	return b
 
 func _resize() -> void:
-	var viewport := Vector2(get_window().content_scale_size)
-	portrait_layout = viewport.y > viewport.x
-	size = viewport if portrait_layout else Vector2(1280,548)
-	var fit := minf(1.0,minf((viewport.x-20)/size.x,(viewport.y-20)/size.y))
-	pivot_offset = Vector2.ZERO
+	# The Web backing canvas includes the hidden walking strip. Only the
+	# parent book (or gallery) describes the visible area.
+	var area := get_parent_control().size
+	if area.x<=0 or area.y<=0: return
+	portrait_layout = area.y > area.x
+	size = Vector2(720,maxf(1160,720*area.y/area.x)) if portrait_layout else Vector2(1280,548)
+	var fit := minf(area.x/size.x,area.y/size.y)
 	scale = Vector2.ONE*fit
-	position = (viewport-size*fit)/2
-	if is_instance_valid(prev):
-		prev.position = Vector2(20,size.y-98) if portrait_layout else Vector2(50,462)
-		prev.size = Vector2(145,66) if portrait_layout else Vector2(160,66)
-		pause.position = Vector2(175,size.y-98) if portrait_layout else Vector2(226,462)
-		pause.size = Vector2(145,66) if portrait_layout else Vector2(156,66)
-		next.position = Vector2(330,size.y-98) if portrait_layout else Vector2(398,462)
-		next.size = Vector2(165,66) if portrait_layout else Vector2(160,66)
-		skip.position = Vector2(505,size.y-98) if portrait_layout else Vector2(1008,462)
-		skip.size = Vector2(195,66) if portrait_layout else Vector2(222,66)
+	position = (area-size*fit)/2
+	var last := page==PAGES.size()-1
+	var row := [prev,next,skip] if last else [prev,pause,next,skip]
+	var gap := 12 if portrait_layout else 18
+	var x := 20 if portrait_layout else 50
+	var exit_width := (242 if last else 194) if portrait_layout else 250
+	var width := 182.0
+	if portrait_layout:
+		width = (size.x-2*x-exit_width)/(row.size()-1)-gap
+	for button in row:
+		var action: bool = button==skip
+		var w := float(exit_width) if action else width
+		button.size = Vector2(w,76 if portrait_layout else 70)
+		button.position = Vector2(size.x-x-w if action else x+row.find(button)*(width+gap),size.y-(98 if portrait_layout else 88))
 	queue_redraw()
 
 func _pause() -> void:
@@ -118,6 +118,8 @@ func _go(index: int) -> void:
 	pause.visible = not last
 	next.text = "从头播放" if last else "下一页"
 	skip.text = exit_label if last else "跳至结尾"
+	preload("res://game/ui/button_style.gd").apply(skip,last)
+	_resize()
 	if last: skip.grab_focus()
 	elif prev.disabled and prev.has_focus(): next.grab_focus()
 	queue_redraw()
@@ -174,10 +176,7 @@ func _draw() -> void:
 			_text(row[1],650,216+66*i,582,21,INK)
 		else:
 			_text(row,650,213+44*i,582,26,INK)
-	for i in PAGES.size():
-		draw_circle(Vector2(729+i*32,496),7,Color("#ffca78") if page==i else Color("#92705a"))
-	if not paused and page<PAGES.size()-1:
-		draw_rect(Rect2(48,442,1184*elapsed/SECONDS,3),Color("#d29c53"))
+	_text("%d / %d" % [page+1,PAGES.size()],650,504,300,26,PAPER)
 
 func _draw_portrait(data: Array) -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#36251f"))
@@ -206,7 +205,4 @@ func _draw_portrait(data: Array) -> void:
 			_text(row[1],225,760+67*i,size.x-270,22,INK)
 		else:
 			_text(row,45,760+48*i,size.x-90,25,INK)
-	for i in PAGES.size():
-		draw_circle(Vector2(size.x/2-48+i*32,size.y-132),7,Color("#ffca78") if page==i else Color("#92705a"))
-	if not paused and page<PAGES.size()-1:
-		draw_rect(Rect2(28,size.y-117,(size.x-56)*elapsed/SECONDS,3),Color("#d29c53"))
+	_text("%d / %d" % [page+1,PAGES.size()],0,60,size.x,28,PAPER)

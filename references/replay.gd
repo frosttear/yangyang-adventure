@@ -48,6 +48,24 @@ func run():
 	await process_frame
 	var entries = title.chapter_scroll.find_children("*","Button",true,false)
 	assert(entries.size() == 13)
+	var scroll = title.chapter_scroll
+	# Ensure a scrollable list even on the square headless viewport.
+	scroll.size.y = 320
+	await process_frame
+	await process_frame
+	for edge in [1,-1]:
+		scroll.scroll_vertical = 0 if edge==1 else 10000
+		await process_frame
+		var motion := InputEventMouseMotion.new()
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		motion.relative = Vector2(0,120*edge)
+		scroll.scroll_started.emit()
+		scroll.gui_input.emit(motion)
+		assert(is_equal_approx(scroll.content.position.y,32.0*edge))
+		scroll.scroll_ended.emit()
+		await create_timer(0.45).timeout
+		assert(is_zero_approx(scroll.content.position.y))
+	scroll.scroll_vertical = 0
 	var first = entries[1]
 	assert(entries[0].get_child(0).text == "序章")
 	assert(first.text == "集市开张" and first.get_child(0).text == "1-1")
