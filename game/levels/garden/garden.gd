@@ -37,7 +37,7 @@ func _enter(at: int,data := 0) -> void:
 			ClearScreen.stamp(buttons,"第六关 cleared")
 			ending_shown.emit()
 			_button("进入下一关",Rect2(1015,455,235,62),next_level.emit,true)
-			_button("回到标题",Rect2(28,455,184,62),_title,true)
+			_ending_back()
 		_:
 			walk = Walk.new()
 			add_child(walk)

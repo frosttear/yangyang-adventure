@@ -440,7 +440,7 @@ func _refresh() -> void:
 	if not campaign:
 		var tabs := ["轻松","进阶","挑战"]
 		for i in 3:
-			_button(tabs[i],Rect2(719+i*170,109,160,58),_start.bind(i),level==i)
+			_choice(tabs[i],Rect2(719+i*170,109,160,58),_start.bind(i),level==i)
 	if busy:
 		for child in buttons.get_children():
 			if child.text=="回合集": continue

@@ -210,13 +210,13 @@ func _refresh() -> void:
 					_button("下轨",Rect2(1036,269,207,65),_route.bind(true))
 				_button("重新排列",Rect2(820,352,423,64),_reset_marks)
 			for i in prints:
-				_button("拓印 "+str(i+1),Rect2(78+222*i,438,205,65),_inspect.bind(i),view==i)
+				_choice("拓印 "+str(i+1),Rect2(78+222*i,438,205,65),_inspect.bind(i),view==i)
 			_back("回雪院",S.YARD)
 		S.RAIL:
 			for i in 3:
-				_button(TRACK_NAMES[i],Rect2(597,142+112*i,149,85),_rail.bind(i),selected==i)
+				_choice(TRACK_NAMES[i],Rect2(597,142+112*i,149,85),_rail.bind(i),selected==i)
 				_button("",Rect2(55,142+112*i,538,85),_rail.bind(i),false,true)
-			_button("退一步",Rect2(820,357,205,63),_undo)
+			_button("退一步",Rect2(820,357,205,63),_undo).disabled = history.is_empty() and selected < 0
 			_button("重来",Rect2(1035,357,208,63),_restart)
 			_back("回调车场",S.DEPOT)
 		S.PEEK:
@@ -239,7 +239,7 @@ func _refresh() -> void:
 				_button("复位",Rect2(951,462,160,70),_reset_rig)
 		S.END:
 			ClearScreen.stamp(buttons,"第八关 cleared")
-			_button("回到标题",Rect2(30,454,190,62),_title,true)
+			_ending_back()
 			var back := buttons.get_child(-1) as Button
 			_button("演出表与致谢",Rect2(1016,454,236,62),_credits,true)
 			var camera := EndingCamera.mount(buttons,art.textures.first_snow_end,EndingCamera.Level.WINTER,back,loaded_end)

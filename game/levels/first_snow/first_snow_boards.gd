@@ -17,6 +17,7 @@ var start_rails := G.INITIAL_RAILS
 var rails := start_rails.duplicate()
 var repaired := false
 var path := [G.START_PAD]
+var undo_pad: Button
 var inspected := []
 var book
 
@@ -45,7 +46,8 @@ func controls() -> void:
 			book._back("回前厅",S.HALL)
 		S.QUIET:
 			for i in 30: _btn("",_pad_rect(i),jump.bind(i))
-			_btn("退一步",Rect2(818,358,206,68),undo)
+			undo_pad = book._button("退一步",Rect2(818,358,206,68),undo)
+			undo_pad.disabled = path.size() <= 1
 			_btn("回起点",Rect2(1035,358,206,68),restart)
 			book._back("回戏台模型",S.HIDE)
 
@@ -114,12 +116,14 @@ func jump(i: int) -> void:
 		book._enter(S.FINALE)
 	else:
 		path.append(i)
+		if is_instance_valid(undo_pad): undo_pad.disabled = false
 		book._play(book.CLICK)
 		book.message = ""
 		book.queue_redraw()
 
 func undo() -> void:
 	if path.size()>1: path.pop_back()
+	if is_instance_valid(undo_pad): undo_pad.disabled = path.size() <= 1
 	book.message = ""
 	book.queue_redraw()
 

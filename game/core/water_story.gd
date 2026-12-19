@@ -24,6 +24,7 @@ var mechanism := -1
 var value := 0
 var picked := -1
 var undo_steps: Array[int] = []
+var lock_undo: Button
 var notice := ""
 var persist: Callable
 var onward: Callable
@@ -41,7 +42,8 @@ func _open_lock(kind: int, data: int, save: Callable, done: Callable) -> void:
 	undo_steps.clear()
 	for i in [4,8,3,8][kind]:
 		_button("",_area(i),_choose_piece.bind(i),false,true)
-	_button("退一步",Rect2(785,423,136,63),_undo_lock)
+	lock_undo = _button("退一步",Rect2(785,423,136,63),_undo_lock)
+	lock_undo.disabled = true
 	_button("复原",Rect2(934,423,122,63),_reset_lock)
 	_button("确认",Rect2(1069,423,160,63),_check_lock,true)
 
@@ -134,12 +136,15 @@ func _choose_piece(i: int) -> void:
 		return
 	var start := picked
 	picked = -1
+	lock_undo.disabled = undo_steps.is_empty()
 	queue_redraw()
 	_play(CLICK)
 	if start==i: return
 	if start<0:
 		if mechanism==Lock.BOARDS and _top(value,i)==4: notice = "这里没有套板。"
-		else: picked = i
+		else:
+			picked = i
+			lock_undo.disabled = false
 	elif mechanism==Lock.BOARDS:
 		var disk := _top(value,start)
 		if disk>_top(value,i): notice = "宽板滑了下来。"
@@ -157,6 +162,7 @@ func _choose_piece(i: int) -> void:
 func _commit_lock(data: int, remember := true) -> void:
 	if remember: undo_steps.append(value)
 	value = data
+	lock_undo.disabled = undo_steps.is_empty()
 	picked = -1
 	notice = ""
 	_play(CLICK)

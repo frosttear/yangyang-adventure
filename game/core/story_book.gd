@@ -139,7 +139,7 @@ func _choice(title: String, area: Rect2, callback: Callable, selected: bool) -> 
 		var styles := preload("res://game/ui/button_style.gd")
 		styles.paint(buttons.get_child(-1), styles.TEAL)
 
-func _button(title: String, area: Rect2, callback: Callable, primary := false, clear := false) -> void:
+func _button(title: String, area: Rect2, callback: Callable, primary := false, clear := false) -> Button:
 	var b := Button.new()
 	b.text = title
 	b.position = area.position
@@ -149,11 +149,26 @@ func _button(title: String, area: Rect2, callback: Callable, primary := false, c
 	preload("res://game/ui/button_style.gd").apply(b, primary, clear)
 	b.pressed.connect(callback)
 	buttons.add_child(b)
+	return b
 
 func _row(labels: Array, action: Callable, y: int, active := -1) -> void:
 	var w := 370.0 / labels.size()
 	for i in labels.size():
-		_choice(labels[i], Rect2(868 + w*i, y, w-6, 59), action.bind(i), active == i)
+		var area := Rect2(868 + w*i, y, w-6, 59)
+		if labels.size() == 1:
+			_button(labels[i],area,action.bind(i),true)
+		else:
+			_choice(labels[i],area,action.bind(i),active == i)
+
+func _tool_row(action: Callable, y: int, can_undo: bool, hint := "") -> void:
+	var width := 370.0 / (2 if hint.is_empty() else 3)
+	_button("撤销",Rect2(868,y,width-6,59),action.bind(0)).disabled = not can_undo
+	_button("重来",Rect2(868+width,y,width-6,59),action.bind(1))
+	if not hint.is_empty():
+		_button(hint,Rect2(868+width*2,y,width-6,59),action.bind(2),true)
+
+func _ending_back() -> void:
+	_button("回到标题",Rect2(30,454,190,62),_title)
 
 func _title() -> void:
 	get_tree().change_scene_to_file("res://game/ui/title_screen.tscn")

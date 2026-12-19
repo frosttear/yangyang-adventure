@@ -45,6 +45,7 @@ func _ready() -> void:
 
 	open_button.text = "任务日志  J"
 	_style_button(open_button)
+	open_button.add_theme_font_size_override("font_size",22)
 	open_button.focus_mode = Control.FOCUS_NONE
 	open_button.position = Vector2(1089, 15)
 	open_button.size = Vector2(172, 57)

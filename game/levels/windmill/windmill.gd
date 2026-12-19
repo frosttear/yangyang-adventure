@@ -170,9 +170,9 @@ func _refresh() -> void:
 			ClearScreen.spoken(buttons, art.textures, "水獭", "水獭轻轻地说\n「洗五张吧。\n  这回，我也要一张。」", Vector2(1000, 185), 23)
 			if game.flags & Puzzle.TEST_PHOTO:
 				_button("试拍照", Rect2(38,342,194,58), _show_album.bind(2))
-			_button("回到标题", Rect2(38,454,194,62), _title, true)
+			_ending_back()
 	if s in HINTS:
-		_row(["撤销","重来","问兮兮"], _tools, 427)
+		_tool_row(_tools,427,not game.history.is_empty() or game.selected >= 0,"问兮兮")
 
 func _show_album(index: int) -> void:
 	if walk:

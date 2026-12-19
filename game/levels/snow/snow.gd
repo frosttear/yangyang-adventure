@@ -96,7 +96,7 @@ func _refresh() -> void:
 		ending_shown.emit()
 		_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
 		ClearScreen.caption(buttons,WISHES[wish],Vector2(320,477),25)
-		_button("回到标题",Rect2(38,454,194,62),_title,true)
+		_ending_back()
 	elif s in STORY:
 		_button(STORY[s][3],Rect2(815,411,340,68),_next,true)
 	elif s in [S.RECIPIENT,S.WRITE]:
@@ -109,7 +109,8 @@ func _refresh() -> void:
 		_puzzle_controls(s)
 
 func _puzzle_controls(s: int) -> void:
-	_row(["撤销","重来",HELP_LABELS[press_help]],_tools,447)
+	var can_clear := s in [S.SIGN,S.RACK] and game.selected >= 0
+	_tool_row(_tools,447,can_clear or not game.history.is_empty(),HELP_LABELS[press_help])
 	if s in [S.SIGN,S.RACK]:
 		for i in 5:
 			_button("",_slot(i),_act.bind(i),false,true)

@@ -69,6 +69,7 @@ func run() -> void:
 	await walk_to(197)
 	await tap(&"interact")
 	if not require(town.met_dog and town.dialogue_name.text == "仔仔" and town.dialogue_portrait.texture.atlas.resource_path.ends_with("point_0.png"), "Talk to Zaizai with portrait"): return
+	if not require(town.dialogue_panel.get_rect().end.y<town.GROUND_Y-80 and town.touch_controls.action_available, "Dialogue fits above the player and the action is available"): return
 	await walk_to(557)
 	await climb(646)
 	if not require(absf(cat.position.y-424) < 2, "Land on crate"): return

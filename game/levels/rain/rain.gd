@@ -71,7 +71,7 @@ func _enter(at: int,data := 0) -> void:
 			ending_shown.emit()
 			_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
 			ClearScreen.stamp(buttons,"第七关 cleared")
-			_button("回到标题",Rect2(30,454,190,62),_title,true)
+			_ending_back()
 		S.TEST,S.DRY,S.JAR,S.FLOWERS:
 			rig = Rig.new()
 			add_child(rig)

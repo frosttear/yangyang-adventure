@@ -422,12 +422,12 @@ func _refresh() -> void:
 	_button("换题",Rect2(868,30,142,58),_new_round)
 	if kind==K.HANOI:
 		for i in 3: _button("",Rect2(52+250*i,88,236,388),_move_disk.bind(i),false,true)
-		_row(["撤销","重来"],_tools,447)
+		_tool_row(_tools,447,not game.history.is_empty() or game.selected >= 0)
 		return
 	if kind>=K.SIGN:
 		_puzzle_controls(game.stage)
 		return
-	_row(["撤销","重来"],_tools,447)
+	_tool_row(_tools,447,not mill.history.is_empty() or mill.selected >= 0)
 	if kind==K.BOX:
 		_row(ARROWS,_push,362)
 	else:

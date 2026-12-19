@@ -15,8 +15,8 @@ const SCARF_ON_AWNING := Vector2(1088, 305)
 const SCARF_ON_STREET := Vector2(1138, GROUND_Y)
 const DOG_POSITION := Vector2(219, GROUND_Y)
 const AWNING_FLOOR_Y := 310.0
-const SPEAKER_INK := Color("#28594f")
-const INK := Color("#35251d")
+const Hud := preload("res://game/ui/hud_style.gd")
+const INK := Hud.INK
 const UI_FONT := preload("res://assets/ui/town-ui.otf")
 
 enum ScarfState { HUNG, FALLING, ON_STREET, CARRIED, RETURNED }
@@ -337,6 +337,7 @@ func _update_hud() -> void:
 		prompt = "归还围巾" if scarf_state == ScarfState.CARRIED else "和仔仔说话"
 		if not touch_controls.visible:
 			prompt = "E  " + prompt
+	touch_controls.action_available = not prompt.is_empty()
 	hint.text = prompt
 	hint_panel.visible = not prompt.is_empty()
 	if not prompt.is_empty():
@@ -368,8 +369,14 @@ func _say(speaker: Speaker, line: String, item: Texture2D = null) -> void:
 	dialogue_item.texture = item
 	dialogue_item.visible = item != null
 	dialogue_name.text = SPEAKER_NAMES[speaker]
+	# Leave room for the portrait and, when present, the item being discussed.
+	var width := UI_FONT.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
+	dialogue.custom_minimum_size.x = minf(width+4,680 if item else 790)
+	dialogue.size.x = dialogue.custom_minimum_size.x
 	dialogue.text = line
+	dialogue_panel.reset_size()
 	dialogue_panel.show()
+	preload("res://game/ui/page_motion.gd").reveal(dialogue_panel,0.65)
 	dialogue_timer.start(4.7)
 
 
@@ -379,14 +386,17 @@ func _build_hud() -> void:
 	hud_layer = hud
 	add_child(hud)
 	objective_panel = _panel(hud, Vector2(18, 15), Color("#fff4dd"))
+	objective_panel.add_theme_stylebox_override("panel",Hud.paper(true))
+	objective_panel.minimum_size_changed.connect(objective_panel.reset_size)
 	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",0)
 	objective_panel.add_child(column)
 	location_label = Label.new()
 	location_label.add_theme_font_size_override("font_size", 24)
-	location_label.add_theme_color_override("font_color", INK)
+	location_label.add_theme_color_override("font_color", Hud.TEAL)
 	column.add_child(location_label)
 	objective = Label.new()
-	objective.add_theme_font_size_override("font_size", 17)
+	objective.add_theme_font_size_override("font_size", 22)
 	objective.add_theme_color_override("font_color", INK)
 	column.add_child(objective)
 
@@ -398,15 +408,13 @@ func _build_hud() -> void:
 	controls_panel.add_child(controls)
 
 	hint_panel = _panel(hud, Vector2(1050, 497), Color("#fff4dd"))
-	var ribbon := StyleBoxFlat.new()
-	ribbon.bg_color = Color("#fff4dded")
-	ribbon.set_content_margin_all(9)
-	ribbon.border_color = Color("#b47836")
-	ribbon.border_width_left = 5
+	var ribbon := Hud.paper()
+	ribbon.bg_color = Hud.GOLD
+	ribbon.border_color = Color("#955a31")
 	hint_panel.add_theme_stylebox_override("panel", ribbon)
 	hint = Label.new()
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint.add_theme_font_size_override("font_size", 17)
+	hint.add_theme_font_size_override("font_size", 22)
 	hint.add_theme_color_override("font_color", INK)
 	hint_panel.add_child(hint)
 	hint_panel.hide()
@@ -416,11 +424,12 @@ func _build_hud() -> void:
 		Speaker.ZAIZAI: _portrait(preload("res://assets/characters/point_0.png"), Rect2(111, 10, 112, 112)),
 	}
 	dialogue_panel = _panel(hud, Vector2(18, 108), Color("#fff4dd"))
+	dialogue_panel.minimum_size_changed.connect(dialogue_panel.reset_size)
 	var dialogue_row := HBoxContainer.new()
 	dialogue_row.add_theme_constant_override("separation", 12)
 	dialogue_panel.add_child(dialogue_row)
 	dialogue_portrait = TextureRect.new()
-	dialogue_portrait.custom_minimum_size = Vector2(64, 64)
+	dialogue_portrait.custom_minimum_size = Vector2(76, 76)
 	dialogue_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dialogue_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	dialogue_row.add_child(dialogue_portrait)
@@ -428,11 +437,12 @@ func _build_hud() -> void:
 	speech.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dialogue_row.add_child(speech)
 	dialogue_name = Label.new()
-	dialogue_name.add_theme_font_size_override("font_size", 17)
-	dialogue_name.add_theme_color_override("font_color", SPEAKER_INK)
+	dialogue_name.add_theme_font_size_override("font_size", 22)
+	dialogue_name.add_theme_color_override("font_color", Hud.TEAL)
 	speech.add_child(dialogue_name)
 	dialogue = Label.new()
-	dialogue.add_theme_font_size_override("font_size", 19)
+	dialogue.add_theme_font_size_override("font_size", 23)
+	dialogue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialogue.add_theme_color_override("font_color", INK)
 	speech.add_child(dialogue)
 	dialogue_item = TextureRect.new()
@@ -576,7 +586,7 @@ func _show_market_ending_illustration() -> void:
 	footer.offset_right = -24
 	footer.offset_top = -84
 	footer.offset_bottom = -21
-	var resume := _story_button("回到集市", _close_opening)
+	var resume := _story_button("回到集市", _close_opening, false)
 	footer.add_child(resume)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -694,13 +704,13 @@ func _open_story_layer() -> ColorRect:
 	return shade
 
 
-func _story_button(label: String, action: Callable) -> Button:
+func _story_button(label: String, action: Callable, primary := true) -> Button:
 	var proceed := Button.new()
 	proceed.text = label
 	proceed.theme = hud_theme
 	proceed.custom_minimum_size = Vector2(170, 55)
 	proceed.add_theme_font_size_override("font_size", 21)
-	preload("res://game/ui/button_style.gd").apply(proceed, true)
+	preload("res://game/ui/button_style.gd").apply(proceed, primary)
 	proceed.pressed.connect(action)
 	return proceed
 
@@ -717,7 +727,6 @@ func _close_opening() -> void:
 
 func _enable_touch_controls() -> void:
 	TouchControls.fit_game(get_window(), hud_layer.visible)
-	hint.add_theme_font_size_override("font_size", 22)
 	_place_save_notice(TouchControls.STRIP_HEIGHT + 8)
 	controls_panel.hide()
 	touch_controls.show()
@@ -794,12 +803,8 @@ func _panel(parent: Node, at: Vector2, color: Color) -> PanelContainer:
 	panel.position = at
 	panel.theme = hud_theme
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
+	var style := Hud.paper()
 	style.bg_color = color
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(10)
-	style.set_border_width_all(1)
-	style.border_color = Color("#b99b78")
 	panel.add_theme_stylebox_override("panel", style)
 	parent.add_child(panel)
 	return panel

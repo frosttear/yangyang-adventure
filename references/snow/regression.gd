@@ -41,6 +41,12 @@ func walk_to(x, jump := false):
 	print("Snow ", w.game.stage, " ", cat.position, " ", w.walk._action())
 	check(absf(cat.position.x-x)<18 and cat.is_on_floor())
 
+func undo_disabled():
+	for button in w.buttons.get_children():
+		if button is Button and button.text == "撤销": return button.disabled
+	assert(false,"Missing undo")
+	return false
+
 func press(label):
 	for b in w.buttons.get_children():
 		if b is Button and b.text == label:
@@ -91,7 +97,9 @@ func run():
 	press("跟上兔子")
 	await frames(8)
 	await use_at(324,"查看路牌")
+	check(undo_disabled())
 	w._act(0)
+	check(not undo_disabled())
 	press("左右翻面")
 	check(w.game.state[0]==3)
 	press("撤销")
@@ -109,6 +117,7 @@ func run():
 			w.journal.toggle()
 			check(w.journal.tasks["第二趟雪橇"].completed and not w.journal.tasks["第三趟雪橇"].completed)
 			w.journal.toggle()
+		check(undo_disabled())
 		var route=w.game.route()
 		check(route.size()==[3,6,12][round_index])
 		if round_index==2: check(route[0]>=4)
@@ -117,7 +126,7 @@ func run():
 		check("从这里" in w.feedback)
 		w._select(route[0]/4)
 		w._act(route[0]%4)
-		check(w.game.history.size()==1)
+		check(w.game.history.size()==1 and not undo_disabled())
 		press("重来")
 		for move in route:
 			w._select(move/4)

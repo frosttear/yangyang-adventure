@@ -182,7 +182,7 @@ func _refresh() -> void:
 		ending_shown.emit()
 		_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
 		ClearScreen.spoken(buttons,art.textures,"小老鼠","小老鼠「明年换我躲，你们找！」",Vector2(401,480),26)
-		_button("回到标题",Rect2(36,449,180,64),_title,true)
+		_ending_back()
 		return
 	if stage in [S.FLASH,S.COMPARE,S.TRACE,S.CRANK]:
 		_comparison()
@@ -297,7 +297,8 @@ func _comparison() -> void:
 	else:
 		for i in 2: _photo(i==1,Rect2(22+626*i,92,606,404))
 	if stage==S.TRACE:
-		_row(["退一步","拉纸角"],_undo,371)
+		_button("退一步",Rect2(868,371,179,59),_undo.bind(0)).disabled = paths[bits].is_empty()
+		_button("拉纸角",Rect2(1053,371,179,59),_undo.bind(1))
 		if paths[bits].size()==5: _row(["取下描图片"],_verify_trace,448)
 	elif stage==S.CRANK:
 		_row(["看原图" if after else "看变化"],_flip,358)

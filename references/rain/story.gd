@@ -266,6 +266,11 @@ func run():
 	var lane = story.walk
 	assert(lane._action()=="翻看叶背" and lane.interact_button.visible)
 	assert(lane.interact_button.position.y>lane.cat.position.y+30)
+	assert(lane.controls.action_available)
+	var sentence := "Gakki「"+"雨点落在铜斗里，".repeat(7)+"听见了吗？」"
+	lane._layout_text(sentence)
+	assert(lane.hud_rows.size()>1 and "".join(lane.hud_rows)==sentence)
+	assert(18+lane.hud_width < lane.map_button.position.x)
 	var departure: float = lane.gakki_departure
 	assert(departure>=0)
 	await frames(370)
