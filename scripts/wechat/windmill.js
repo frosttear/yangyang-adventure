@@ -1,8 +1,9 @@
-// The subpackage is downloaded once. Keep image buffers only until their
-// individual consumers release them, never copy the entire pack into MEMFS.
-function installWindmill(sdk, api) {
-  let pack;
+// Offsets refer to uncompressed entries in the exact art.zip shipped by build.py.
+// Runtimes without range reads keep one archive in JS, never in the WASM FS.
+function installWindmill(sdk, api, index) {
+  const filePath = "windmill/art.zip";
   const reads = new Map();
+  let pack, archive;
   function request(phase, start, cleanup) {
     const result = {state: "loading", phase};
     const begin = Date.now();
@@ -17,8 +18,7 @@ function installWindmill(sdk, api) {
     const success = response => {
       if (result.state !== "loading") return;
       if (phase === "read") {
-        if (!response || !response.data || !response.data.byteLength) return fail("empty image");
-        result.data = response.data;
+        result.data = response;
       } else {
         console.log("[Windmill] download ms", Date.now() - begin);
       }
@@ -26,24 +26,55 @@ function installWindmill(sdk, api) {
       result.state = "ready";
       cleanup();
     };
-    try { start({success, fail}); } catch (e) { fail(e); }
+    try { start({success, fail, pending: () => result.state === "loading"}); }
+    catch (e) { fail(e); }
     return result;
   }
   sdk.loadWindmill = function () {
     if (!pack || pack.state === "failed") {
-      pack = request("download", callbacks => api.loadSubpackage({
-        name: "windmill", ...callbacks
+      pack = request("download", ({success, fail}) => api.loadSubpackage({
+        name: "windmill", success, fail
       }), () => {});
     }
     return pack;
   };
   sdk.readWindmill = function (path) {
-    if (!/^windmill\/[a-z_]+\.webp$/.test(path)) return {state: "failed"};
+    if (!Object.prototype.hasOwnProperty.call(index, path)) return {state: "failed"};
     if (reads.has(path)) return reads.get(path);
-    const image = request("read", callbacks => api.getFileSystemManager().readFile({
-      filePath: path, ...callbacks
-    }), () => reads.delete(path));
+    const [position, length] = index[path];
+    const image = request("read", ({success, fail, pending}) => {
+      function accept(data) {
+        if (!data) return false;
+        const whole = data.byteLength === index.archiveSize;
+        if (!whole && data.byteLength !== length) return false;
+        const bytes = new Uint8Array(data, whole ? position : 0, 12);
+        if (bytes[0] !== 82 || bytes[1] !== 73 || bytes[2] !== 70 || bytes[3] !== 70 ||
+            bytes[8] !== 87 || bytes[9] !== 69 || bytes[10] !== 66 || bytes[11] !== 80) return false;
+        if (whole) archive = data;
+        success(whole ? data.slice(position, position + length) : data);
+        return true;
+      }
+      if (archive && accept(archive)) return;
+      const fs = api.getFileSystemManager();
+      const fullRead = () => {
+        if (!pending()) return;
+        try {
+          fs.readFile({filePath, fail, success(res) {
+            if (pending() && !accept(res.data)) fail("unexpected art.zip contents for " + path);
+          }});
+        } catch (e) { fail(e); }
+      };
+      try {
+        fs.readFile({filePath, position, length, fail: fullRead, success(res) {
+          if (pending() && !accept(res.data)) fullRead();
+        }});
+      } catch (e) { fullRead(); }
+    }, () => reads.delete(path));
     if (image.state === "loading") reads.set(path, image);
     return image;
+  };
+  sdk.invalidateWindmill = function () {
+    pack = null;
+    archive = null;
   };
 }

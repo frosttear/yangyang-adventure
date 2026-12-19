@@ -129,4 +129,4 @@ XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s references/windmil
 XDG_DATA_HOME=$(mktemp -d) godot --headless -s references/wechat_resume.gd
 ```
 
-游戏启动只需要主包及 engine。第二关的 12 张 WebP 分别放在 windmill 分包中。微信整体下载分包，游戏按需读取单张图片。集市结局、已有第二关存档时的主菜单空闲预加载、续玩及场景回顾共用下载状态。下载失败可重试，单图失败仅需重读缺失图片。设置 YY_TEST_WX_ART 后，测试会使用刚构建的图片，未设置则使用仓库原图。验证时清除分包缓存并保留存档，检查弱网下直读第二关、重试和回到标题。
+游戏启动只需要主包及 engine。第二关的 12 张 WebP 存放在 windmill/art.zip，优先按区间读取。若不支持区间读取，JS 将缓存整个 ZIP，仍逐张向 Godot 传图。更新时请完整解压到新目录，确保 js/loader.js 中的索引与 ZIP 一致。集市结局、已有第二关存档时的主菜单空闲预加载、续玩及场景回顾共用下载状态。失败后重试会重新请求分包，保留已解码图片。设置 YY_TEST_WX_ART 后，测试会使用刚构建的图片，未设置则使用仓库原图。验证时清除分包缓存并保留存档，检查弱网下直读第二关、重试和回到标题。

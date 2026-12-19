@@ -13,8 +13,8 @@ const api = {
     return {readFile: request => reads.push(request)};
   }
 };
-vm.runInNewContext(script + '\ninstallWindmill(sdk, api);', {
-  sdk, api, Uint8Array, setTimeout: f => { timer = f; }, clearTimeout() {},
+vm.runInNewContext(script + '\ninstallWindmill(sdk, api, index);', {
+  sdk, api, index: {"windmill/places.webp":[40,16],"windmill/map.webp":[88,16],archiveSize:140}, Uint8Array, setTimeout: f => { timer = f; }, clearTimeout() {},
   console: {warn() {}, log() {}}
 });
 const first = sdk.loadWindmill();
@@ -39,20 +39,40 @@ const image = 'windmill/places.webp';
 const waiting = sdk.readWindmill(image);
 assert.equal(waiting, sdk.readWindmill(image));
 assert.equal(reads.length, 1);
-assert.equal(reads[0].filePath, image);
-reads[0].fail({errMsg: 'offline'});
+assert.equal(reads[0].filePath, 'windmill/art.zip');
+assert.equal(reads[0].position, 40);
+assert.equal(reads[0].length, 16);
+reads[0].fail({errMsg: 'no range reads'});
+assert.equal(reads[1].position, undefined);
+reads[1].fail({errMsg: 'offline'});
 assert.equal(waiting.state, 'failed');
+sdk.invalidateWindmill();
+assert.notEqual(sdk.loadWindmill(), last);
+requests[3].success();
 const delayed = sdk.readWindmill(image);
 timer();
 assert.equal(delayed.state, 'failed');
 const recovered = sdk.readWindmill(image);
-const bytes = new Uint8Array([82,73,70,70]);
-reads[1].success({data: bytes.buffer});
+const bytes = new Uint8Array(Buffer.from("RIFF1234WEBPabcd"));
+reads[2].success({data: bytes.buffer});
 assert.equal(recovered.state, 'loading');
 assert.equal(recovered, sdk.readWindmill(image));
-reads[2].success({data: bytes.buffer});
+reads[3].success({data: bytes.buffer});
 assert.equal(recovered.state, 'ready');
 assert.equal(recovered.data, bytes.buffer);
-assert.notEqual(sdk.readWindmill(image), recovered);
-assert.equal(requests.length, 3);
+const whole = new Uint8Array(140);
+whole.set(bytes, 40);
+whole.set(bytes, 88);
+whole[103] = 55;
+const fallback = sdk.readWindmill(image);
+reads[4].success({data: new ArrayBuffer(8)});
+reads[5].success({data: whole.buffer});
+assert.equal(fallback.state, 'ready');
+assert.deepEqual(new Uint8Array(fallback.data), bytes);
+assert.equal(new Uint8Array(sdk.readWindmill('windmill/map.webp').data)[15],55);
+assert.equal(reads.length, 6);
+sdk.invalidateWindmill();
+const ignoredRange = sdk.readWindmill(image);
+reads[6].success({data: whole.buffer});
+assert.deepEqual(new Uint8Array(ignoredRange.data), bytes);
 console.log('WECHAT PACKAGE PASS');

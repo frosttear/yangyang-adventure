@@ -68,6 +68,7 @@ func _charge_decode(frame: int, elapsed_us: int) -> void:
 
 func _art_failure(code: String, path: String) -> Texture2D:
 	windmill_error = code
+	if sdk != null and code in ["W03", "W04", "W06", "W07"]: sdk.invalidateWindmill()
 	push_warning("[Windmill] %s %s" % [code, path])
 	return null
 

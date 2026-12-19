@@ -74,7 +74,7 @@ def build(work):
     source = loader.read_text()
     # Report real milestones. Only the download exposes byte progress.
     for before, after in [
-        (hook, hook + "\n" + bridge + "\ninstallWindmill(godotSdk, _api);"),
+        (hook, hook + "\n" + bridge + "\ninstallWindmill(godotSdk, _api, __WINDMILL_INDEX__);"),
         ("engine.init(executable),", "engine.init(executable).then(() => this._prepared('engine')),"),
         ("engine.preloadFile(mainPack, mainPack),",
          "engine.preloadFile(mainPack, mainPack).then(() => this._prepared('pack')),"),
@@ -130,12 +130,31 @@ def build(work):
     source_art = ROOT / "assets/windmill"
     pack_art = work / "pack_art.gd"
     shutil.copy(ROOT / "scripts/wechat/pack_art.gd.txt", pack_art)
-    godot("--script", str(pack_art), "--", str(source_art), str(folder))
-    for image in source_art.glob("*.webp"):
-        if not (folder / image.name).exists():
-            shutil.copy(image, folder)
-    if len(list(folder.glob("*.webp"))) != 12:
-        raise ValueError("Incomplete windmill art")
+    scaled = work / "mobile"
+    scaled.mkdir()
+    godot("--script", str(pack_art), "--", str(source_art), str(scaled))
+    archive = folder / "art.zip"
+    index = {}
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as art:
+        for image in sorted(source_art.glob("*.webp")):
+            mobile = scaled / image.name
+            data = (mobile if mobile.exists() else image).read_bytes()
+            art.writestr(image.name, data)
+            # ZIP_STORED writes the payload immediately before the next entry.
+            index["windmill/" + image.name] = [art.fp.tell() - len(data), len(data)]
+    with zipfile.ZipFile(archive) as art, archive.open("rb") as raw:
+        if len(index) != 12:
+            raise ValueError("Incomplete windmill art")
+        for path, (offset, size) in index.items():
+            raw.seek(offset)
+            if raw.read(size) != art.read(Path(path).name):
+                raise ValueError(f"Invalid image range: {path}")
+    index["archiveSize"] = archive.stat().st_size
+    loader = output / "js/loader.js"
+    source = loader.read_text()
+    if source.count("__WINDMILL_INDEX__") != 1:
+        raise ValueError("Missing windmill archive index")
+    loader.write_text(source.replace("__WINDMILL_INDEX__", json.dumps(index)))
     config = output / "game.json"
     game = json.loads(config.read_text())
     game["subpackages"].append({"root": "windmill/", "name": "windmill"})
