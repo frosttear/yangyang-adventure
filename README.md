@@ -106,10 +106,12 @@ EdgeOne 产物以 gzip 形式发布引擎，由浏览器流式解压。引擎和
 使用 Godot 4.7.2、Python 3 和 Git。在仓库根目录运行以下命令。
 
 ```sh
-GODOT=godot WX_APPID=你的小游戏AppID python3 scripts/wechat/build.py
+GODOT=godot python3 scripts/wechat/build.py
 ```
 
-未设置 WX_APPID 时使用 touristappid 占位。首次构建从 GitHub 下载 [godot_for_minigame](https://github.com/AnranS/godot_for_minigame) v0.3.4 和 4.7.2 r2 模板并核对 SHA-256。可将脚本指定的两个原始 ZIP 放到 build/wechat-tools 或 YY_WX_CACHE 指定目录离线构建。
+在仓库根目录的 `.local` 文件中单独写一行 `WX_APPID=你的小游戏AppID`，无需引号。该文件由 Git 忽略，换机器后需重新配置。构建时优先读取环境变量 `WX_APPID`，其次读取 `.local`，均为空时使用 `touristappid`。只需 AppID，请勿填写 AppSecret。
+
+首次构建从 GitHub 下载 [godot_for_minigame](https://github.com/AnranS/godot_for_minigame) v0.3.4 和 4.7.2 r2 模板并核对 SHA-256。可将脚本指定的两个原始 ZIP 放到 build/wechat-tools 或 YY_WX_CACHE 指定目录离线构建。
 
 微信开发者工具选择小游戏，导入 build/wechat。此目录每次构建都会重建，修改请保留在源码中。横屏测试首关通关后进入第二关、重启续玩、重玩保护及两关的结局回顾。存档使用微信本地存储，与 Web 版独立。
 

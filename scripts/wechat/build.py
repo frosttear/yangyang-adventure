@@ -5,7 +5,21 @@ Path = pathlib.Path
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = Path(os.environ.get("YY_WX_CACHE", ROOT / "build/wechat-tools")).resolve()
 GODOT = os.environ.get("GODOT", "godot")
-APPID = os.environ.get("WX_APPID", "touristappid")
+
+
+def resolve_appid(config):
+    override = os.environ.get("WX_APPID", "").strip()
+    if override:
+        return override
+    if config.is_file():
+        for line in config.read_text(encoding="utf-8").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == "WX_APPID" and value.strip():
+                return value.strip()
+    return "touristappid"
+
+
+APPID = resolve_appid(ROOT / ".local")
 PLUGIN = ("v0.3.4", "godot_mini_game_v0.3.4.zip",
           "66e8a1e2bd0992e96da2fa81b3d335c1be92243cbd14dae65182634355573e9b")
 ENGINE = ("template-4.7.2-stable-emsdk-4.0.3-2d-full-release-abi-1-r2",

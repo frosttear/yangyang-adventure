@@ -2,3 +2,5 @@
 /references/photos/**/*.import
 /build/
 /build-commit.txt
+.local
+__pycache__/
