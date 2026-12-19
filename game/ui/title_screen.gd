@@ -230,7 +230,7 @@ func _render_picker() -> void:
 	_picker_label(page,"重玩不会覆盖存档。可在任务日志中退出。",Rect2(10,height-58,width-20,58),
 		25 if portrait else 22,paper).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	var scroll := ScrollContainer.new()
+	var scroll := preload("res://game/ui/chapter_scroll.gd").new()
 	chapter_scroll = scroll
 	page.add_child(scroll)
 	scroll.position.y = top
@@ -238,9 +238,7 @@ func _render_picker() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	scroll.scroll_deadzone = 10
-	var list := Control.new()
-	list.mouse_filter = Control.MOUSE_FILTER_PASS
-	scroll.add_child(list)
+	var list := scroll.content
 	var y := 0
 	var target := back
 	for i in replay_entries.size():
@@ -274,7 +272,7 @@ func _render_picker() -> void:
 			target = button
 		if i == 0 or slot%columns == columns-1 or i == replay_entries.size()-1:
 			y += stride
-	list.custom_minimum_size = Vector2(width-30,y)
+	scroll.set_content_size(Vector2(width-30,y))
 	_fit_popup(page)
 	target.grab_focus()
 	scroll.set_deferred("scroll_vertical",roundi(offset*maxi(0,y-int(scroll.size.y))))
