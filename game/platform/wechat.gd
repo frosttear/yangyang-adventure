@@ -47,21 +47,38 @@ func copy_code(value: String, done: Callable) -> void:
 
 # Spread decoding over frames. The scene owns the textures, not the global SDK.
 var last_decode := -1
+var windmill_error := ""
+
+func _art_failure(code: String, path: String) -> Texture2D:
+	windmill_error = code
+	if path.ends_with("places.webp") or code in ["W06","W07"]: push_warning("[Windmill] %s %s" % [code, path])
+	if sdk != null: sdk.invalidateWindmill()
+	return null
 
 func texture(host: Node, path: String) -> Texture2D:
 	if not path.begins_with("windmill/"):
 		return super.texture(host, path)
-	if sdk == null: return null
+	if sdk == null: return _art_failure("W01", path)
 	var request = sdk.loadWindmill()
 	var tree := host.get_tree()
 	while request.state == "loading" or last_decode == Engine.get_process_frames():
 		await tree.process_frame
 		if not is_instance_valid(host) or not host.is_inside_tree(): return null
-	if request.state != "ready": return null
+	if request.state != "ready":
+		var code: String = {"download":"W02", "read":"W03", "copy":"W04"}.get(str(request.phase),"W01")
+		return _art_failure(code, path)
 	last_decode = Engine.get_process_frames()
-	var buffer = sdk.windmillBytes(path)
-	if buffer == null: return null
-	var bytes: PackedByteArray = buffer if buffer is PackedByteArray else JavaScriptBridge.js_buffer_to_packed_byte_array(buffer)
+	var archive := ZIPReader.new()
+	if archive.open(str(request.archive)) != OK: return _art_failure("W05", path)
+	var bytes := archive.read_file(path.get_file())
+	archive.close()
+	if bytes.is_empty(): return _art_failure("W06", path)
 	var image := Image.new()
-	if image.load_webp_from_buffer(bytes) != OK: return null
+	if image.load_webp_from_buffer(bytes) != OK: return _art_failure("W07", path)
 	return ImageTexture.create_from_image(image)
+
+func loading_failure(level_name: String) -> String:
+	var phase := "资源文件"
+	if windmill_error == "W02": phase = "下载"
+	if windmill_error == "W07": phase = "图片解码"
+	return "%s加载失败（%s · %s），请重试" % [level_name,phase,windmill_error]

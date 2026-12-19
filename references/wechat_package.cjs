@@ -5,11 +5,12 @@ const vm = require('node:vm');
 const script = fs.readFileSync('scripts/wechat/windmill.js','utf8');
 const requests = [];
 let timer;
-const sdk = {};
+const reads = [], copies = [];
+const sdk = {engine: {copyToFS(path, bytes) { copies.push([path, bytes]); }}};
 const api = {
   loadSubpackage(options) { requests.push(options); },
   getFileSystemManager() {
-    return {readFileSync: path => fs.readFileSync('assets/' + path)};
+    return {readFile: request => reads.push(request)};
   }
 };
 vm.runInNewContext(script + '\ninstallWindmill(sdk, api);', {
@@ -30,10 +31,17 @@ const last = sdk.loadWindmill();
 requests[1].success();
 assert.equal(last.state, 'loading');
 requests[2].success();
-assert.equal(last.state, 'ready');
-assert.equal(sdk.loadWindmill(), last);
-assert.equal(sdk.windmillBytes('../other.webp'), null);
-for (const file of fs.readdirSync('assets/windmill').filter(f => f.endsWith('.webp'))) {
-  assert.deepEqual(Buffer.from(sdk.windmillBytes('windmill/' + file)), fs.readFileSync('assets/windmill/' + file));
-}
+assert.equal(last.phase, 'read');
+assert.equal(reads[0].filePath, 'windmill/art.zip');
+reads[0].fail({errMsg: 'offline'});
+assert.equal(last.state, 'failed');
+const recovered = sdk.loadWindmill();
+requests[3].success();
+const zip = new Uint8Array([80,75,3,4]);
+reads[1].success({data: zip.buffer});
+assert.equal(recovered.state, 'ready');
+assert.equal(sdk.loadWindmill(), recovered);
+assert.deepEqual(copies, [['/tmp/windmill.zip',zip]]);
+sdk.invalidateWindmill();
+assert.notEqual(sdk.loadWindmill(), recovered);
 console.log('WECHAT PACKAGE PASS');

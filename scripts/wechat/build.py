@@ -93,8 +93,11 @@ def build(work):
     folder = output / "windmill"
     folder.mkdir()
     (folder / "game.js").touch()
-    for image in (ROOT / "assets/windmill").glob("*.webp"):
-        shutil.copy(image, folder)
+    with zipfile.ZipFile(folder / "art.zip", "w", zipfile.ZIP_STORED) as art:
+        for image in sorted((ROOT / "assets/windmill").glob("*.webp")):
+            art.write(image, image.name)
+        if len(art.namelist()) != 12:
+            raise ValueError("Incomplete windmill art")
     config = output / "game.json"
     game = json.loads(config.read_text())
     game["subpackages"].append({"root": "windmill/", "name": "windmill"})

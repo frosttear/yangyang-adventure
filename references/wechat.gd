@@ -7,7 +7,18 @@ class Storage:
 	var records := {}
 	var state := "ready"
 	func loadWindmill(): return self
-	func windmillBytes(path): return FileAccess.get_file_as_bytes("res://assets/" + path)
+	var phase := "download"
+	var archive := "user://wechat-test.zip"
+	var invalidated := false
+	func invalidateWindmill(): invalidated = true
+	func _init():
+		var zip := ZIPPacker.new()
+		zip.open(archive)
+		for key in preload("res://game/levels/windmill/windmill_art.gd").NAMES:
+			zip.start_file(key + ".webp")
+			zip.write_file(FileAccess.get_file_as_bytes("res://assets/windmill/" + key + ".webp"))
+			zip.close_file()
+		zip.close()
 	var full := false
 	func storageGet(key, fallback): return records.get(key, fallback)
 	func storageSet(key, value):
@@ -60,7 +71,7 @@ func run() -> void:
 	root.add_child(town)
 	await process_frame
 	var book = town.opening_layer.get_child(0).get_child(0)
-	assert(book.busy and "加载失败" in book.loading)
+	assert(book.busy and "W02" in book.loading and wx.sdk.invalidated)
 	assert(Save.load_windmill() == Vector2i(16,3))
 	wx.sdk.state = "ready"
 	for button in book.buttons.get_children():

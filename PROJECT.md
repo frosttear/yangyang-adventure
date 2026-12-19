@@ -250,3 +250,5 @@ Web 加载页随机轮播八关场景，每轮每关一次，跨轮避免连续�
 ### 微信启动画面
 
 微信导出脚本在固定版本的模板中接入 scripts/wechat/story_loader.js。主包预览图 scripts/wechat/previews/0–7.jpg 与 web/loading_shell.html 场景表同序，按原比例缩至宽 1000 像素，与网页共用 web/icons/loading-walk.png 五帧行走图。更新场景时同步更新预览。启动只请求 engine，下载占 75%，引擎初始化占 15%，项目读取占 9%，存档恢复完成计最后 1%。启动画布交还 Godot 前停止轮播和动画。菜单进入集市的加载画面另由 market_loading.gd 负责。
+
+微信第二关分包使用 windmill/art.zip，微信异步读取后通过引擎 copyToFS 写入临时目录，Godot 逐帧解码。重试保留成功的贴图并重新请求缺失资源。错误码 W01 表示桥接不可用，W02 下载失败，W03 文件读取失败，W04 写入引擎文件系统失败，W05 无法打开压缩包，W06 缺少图片，W07 解码失败。

@@ -125,4 +125,4 @@ node references/wechat_package.cjs
 XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s references/windmill/regression.gd -- --wechat
 ```
 
-游戏启动只需要主包及 engine。第二关 12 张 WebP 单独放在 windmill 分包。首次播放集市结局时开始请求，续玩和场景回顾共享同一下载状态，失败可重试。验证时清除分包缓存并保留存档，检查弱网下直读第二关、重试和回到标题。
+游戏启动只需要主包及 engine。第二关 12 张 WebP 存入 windmill 分包的 art.zip，通过微信异步文件接口载入。首次播放集市结局时开始请求，续玩和场景回顾共享同一下载状态，失败可重试。验证时清除分包缓存并保留存档，检查弱网下直读第二关、重试和回到标题。

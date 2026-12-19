@@ -109,7 +109,8 @@ func _load_art(detail: Vector2i) -> void:
 		queue_redraw()
 		await art.updated
 	if art.textures.size() < art.names.size():
-		loading = level_name + "加载失败，请检查网络后重试"
+		loading = preload("res://game/platform/platform.gd").current.loading_failure(level_name)
+		queue_redraw()
 		_button("重试", Rect2(455,314,175,65), _load_art.bind(detail), true)
 		_button("回到标题", Rect2(650,314,175,65), _title)
 		return
