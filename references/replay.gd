@@ -100,6 +100,17 @@ func run():
 	await scene_changed
 	assert(not current_scene.replaying)
 	assert(current_scene.opening_layer.get_child(0).get_child(0).wish == 2)
+	journal = current_scene.opening_layer.get_child(0).get_child(0).journal
+	journal.toggle()
+	assert(journal.header.get_child(1).text == "返回主菜单")
+	journal.header.get_child(1).pressed.emit()
+	assert(journal.confirm.visible and paused)
+	journal.confirm.get_child(-1).pressed.emit()
+	assert(journal.header.visible and paused)
+	journal.header.get_child(1).pressed.emit()
+	journal.confirm.get_child(0).pressed.emit()
+	await scene_changed
+	assert(not paused and FileAccess.get_file_as_bytes(Save.SAVE_PATH) == before)
 	current_scene.queue_free()
 	await process_frame
 	for existing in [true, false]:

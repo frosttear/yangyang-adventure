@@ -76,14 +76,24 @@ func _ready() -> void:
 	body.add_child(confirm)
 	confirm.hide()
 	var trial := not preload("res://game/core/chapter_save.gd").trial.is_empty()
-	if replaying or trial:
-		header.add_child(_action("退出体验" if trial else "退出重玩", _confirm_exit.bind(true), true))
-		confirm.add_theme_constant_override("separation", 36)
-		var question := _label("退出体验？原存档不变。" if trial else "退出重玩？本次进度不会保存。", 24, INK)
-		question.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		confirm.add_child(_action("确认退出", _leave, true))
-		confirm.add_child(question)
-		confirm.add_child(_action("继续体验" if trial else "继续重玩", _confirm_exit.bind(false)))
+	var exit_text := "返回主菜单"
+	var message := "返回主菜单？未保存的进度会丢失。"
+	var resume_text := "继续冒险"
+	if trial:
+		exit_text = "退出体验"
+		message = "退出体验？原存档不变。"
+		resume_text = "继续体验"
+	elif replaying:
+		exit_text = "退出重玩"
+		message = "退出重玩？本次进度不会保存。"
+		resume_text = "继续重玩"
+	header.add_child(_action(exit_text, _confirm_exit.bind(true), true))
+	confirm.add_theme_constant_override("separation", 36)
+	var question := _label(message, 24, INK)
+	question.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	confirm.add_child(_action("确认退出", _leave, true))
+	confirm.add_child(question)
+	confirm.add_child(_action(resume_text, _confirm_exit.bind(false)))
 	header.add_child(_action("关闭", toggle))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 18)
