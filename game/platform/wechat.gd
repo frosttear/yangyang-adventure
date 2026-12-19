@@ -10,7 +10,7 @@ func has_touch() -> bool:
 func compact_controls(_window: Window) -> bool:
 	return true
 
-func title_view(window: Window, logical_size: Vector2i) -> void:
+func title_view(window: Window, logical_size: Vector2i, _home := false) -> void:
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	window.content_scale_size = logical_size
 
