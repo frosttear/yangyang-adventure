@@ -319,11 +319,11 @@ func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := 
 	if starting: return
 	starting = true
 	var loading: MarketLoading
-	if Platform.current is Platform.WeChat and checkpoint <= ChapterSave.Checkpoint.MARKET_LIT:
+	if Platform.current is Platform.WeChat:
 		loading = MarketLoading.new()
 		get_tree().root.add_child(loading)
 		get_viewport().gui_release_focus()
-		await loading.prepare()
+		await loading.prepare(checkpoint == ChapterSave.Checkpoint.WINDMILL)
 	Platform.current.game_view(get_window(), 548, 548, false)
 	var street := (load(STREET) as PackedScene).instantiate()
 	street.checkpoint = checkpoint

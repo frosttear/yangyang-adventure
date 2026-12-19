@@ -9,6 +9,7 @@ const FRAMES := [
 	preload("res://assets/characters/walk_3.png"),
 	preload("res://assets/characters/walk_4.png"),
 ]
+var label := Label.new()
 var fill := ColorRect.new()
 var cat := TextureRect.new()
 # Keep the cache warm until the new scene has acquired its own references.
@@ -38,7 +39,6 @@ func _ready() -> void:
 	shade.add_child(card)
 	card.size = Vector2(500,220)
 	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_KEEP_SIZE)
-	var label := Label.new()
 	label.text = "正在加载石板集市…"
 	label.add_theme_font_override("font", FONT)
 	label.add_theme_font_size_override("font_size", 30)
@@ -67,10 +67,15 @@ func _progress(ratio: float) -> void:
 	cat.texture = FRAMES[int(ratio * 25) % FRAMES.size()]
 
 
-func prepare() -> void:
+func prepare(windmill: bool) -> void:
+	if windmill:
+		label.text = "正在准备第二关…"
 	# The single-threaded WebAssembly player must present before synchronous loads.
 	await get_tree().process_frame
 	await get_tree().process_frame
+	# Both chapters instantiate the shared street scene before opening the book.
+	if windmill:
+		preload("res://game/platform/platform.gd").current.prefetch_windmill()
 	var paths := PackedStringArray()
 	for folder in ["characters/", "market/", "market/delivery/"]:
 		var directory := "res://assets/" + str(folder)

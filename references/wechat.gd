@@ -6,7 +6,10 @@ const Save := preload("res://game/core/chapter_save.gd")
 class Storage:
 	var records := {}
 	var state := "ready"
-	func loadWindmill(_prefetch := false): return self
+	var prefetched := false
+	func loadWindmill(prefetch := false):
+		if prefetch: prefetched = true
+		return self
 	var phase := "download"
 	var archive := "user://wechat-test.zip"
 	var invalidated := false
@@ -63,12 +66,17 @@ func run() -> void:
 	assert(gallery.cards.size() == 2 and gallery.pictures.size() == 2)
 	gallery.closed.emit()
 	await process_frame
-	title.queue_free()
-	await process_frame
+	current_scene = title
 	wx.sdk.state = "failed"
-	var town = load("res://game/levels/market/market_scene.tscn").instantiate()
-	town.checkpoint = Save.load_checkpoint()
-	root.add_child(town)
+	assert(title.title_buttons[0].text == "继续游戏")
+	title.title_buttons[0].pressed.emit()
+	assert(root.has_node("MarketLoading") and current_scene == title)
+	assert("第二关" in root.get_node("MarketLoading").label.text)
+	await process_frame
+	assert(current_scene == title and not wx.sdk.prefetched)
+	await scene_changed
+	assert(wx.sdk.prefetched)
+	var town = current_scene
 	await process_frame
 	var book = town.opening_layer.get_child(0).get_child(0)
 	assert(book.busy and "W02" in book.loading and wx.sdk.invalidated)
