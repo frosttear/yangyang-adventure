@@ -54,12 +54,79 @@
 		#status-percent { font-variant-numeric: tabular-nums; }
 		#status-progress { width: 100%; height: 10px; margin-top: 8px; accent-color: #805734; }
 		#status-notice { margin: 8px 0 0; overflow-wrap: anywhere; }
+		@font-face {
+			font-family: Yangyang;
+			src: url("title-logo.ttf") format("truetype");
+			font-display: swap;
+		}
+		#slides { position: absolute; inset: 0; overflow: hidden; }
+		#loading-title, #postmark, #scene-name { display: none; }
+		#status-percent { flex-shrink: 0; }
+		/* Use the upright safe area, even when the installed game's stage is rotated. */
+		#safe-frame.portrait #status {
+			background: radial-gradient(ellipse at 50% 38%, #fff9e9, #f9e6bf 85%, #edce9b);
+			grid-template-rows: 19% minmax(0, 1fr) 14% auto;
+			place-items: center;
+			box-sizing: border-box;
+			padding: 0 0 clamp(18px, 6vh, 68px);
+		}
+		.portrait #loading-title {
+			display: flex; font: clamp(28px, min(13vw, 7vh), 76px)/1 Yangyang, sans-serif;
+			-webkit-text-stroke: .065em #583739;
+			paint-order: stroke fill; text-shadow: 0 .07em #754d39;
+		}
+		#loading-title span:nth-child(1) { color: #ffda7c; transform: translateY(.22em) rotate(-11deg); }
+		#loading-title span:nth-child(2) { color: #ffba72; transform: translateY(.04em) rotate(-5deg); }
+		#loading-title span:nth-child(3) { color: #ff9a85; }
+		#loading-title span:nth-child(4) { color: #a9e5d0; transform: translateY(.04em) rotate(5deg); }
+		#loading-title span:nth-child(5) { color: #c8e9a0; transform: translateY(.22em) rotate(11deg); }
+		.portrait #slides {
+			position: relative; grid-area: 2 / 1; width: min(87%, 570px); height: 100%;
+			box-sizing: border-box; background: #edcf9f;
+			border-radius: 48% 48% 18px 18px / 34% 34% 18px 18px;
+			border: 5px solid #fff7e0; box-shadow: 0 0 0 2px #b58751, 0 6px 12px #693c1c29;
+		}
+		.portrait .story-scene { object-position: var(--focus) 50%; }
+		.portrait #postmark {
+			display: block; grid-area: 2 / 1; align-self: end; z-index: 1;
+			width: clamp(44px, min(19vw, 10vh), 104px); aspect-ratio: 1;
+			transform: translateY(38%); border-radius: 50%; border: 4px solid #fff5da;
+			background: #f0c87f url("icons/yangyang-180.png") center/cover;
+			box-shadow: 0 0 0 2px #b58751, 0 4px 8px #663b1d33;
+		}
+		.portrait #scene-name {
+			display: flex; align-items: center; gap: 12px; padding-top: 4vh;
+			font-size: clamp(14px, 4vw, 21px); letter-spacing: .1em; color: #71462e;
+		}
+		.portrait #scene-name::before, .portrait #scene-name::after {
+			content: ""; width: 9vw; height: 1px; background: #c49864;
+		}
+		.portrait #status-panel {
+			width: min(87%, 480px); margin: 0; border-radius: 16px;
+			padding: 14px 16px; background: #fff9ea; color: #563620;
+			font-size: clamp(13px, 3.8vw, 18px); box-shadow: 0 3px 6px #68391925;
+		}
+		.portrait #status-progress { display: block; margin-top: 12px; accent-color: #397568; }
+		.portrait #status-progress[hidden] { display: none; }
+		#status-notice { max-height: 24vh; overflow: auto; touch-action: pan-y; }
 	</style>
 	$GODOT_HEAD_INCLUDE
 </head>
 <body>
 	<div id="safe-frame"><div id="screen"><div id="stage"><canvas id="canvas">此浏览器无法显示游戏画面。</canvas></div>
+	<div id="recovery" hidden role="alertdialog" aria-labelledby="recovery-title" aria-describedby="recovery-info">
+		<div id="recovery-panel">
+			<strong id="recovery-title">游戏画面中断了</strong>
+			<p id="recovery-info">请重新加载游戏。若已有存档，可在主菜单选择「继续游戏」。未保存的进度会丢失。</p>
+			<button id="reload" type="button">重新加载</button>
+		</div>
+	</div>
+	</div>
 	<div id="status">
+		<div id="loading-title" aria-label="羊羊大冒险"><span>羊</span><span>羊</span><span>大</span><span>冒</span><span>险</span></div>
+		<div id="slides"></div>
+		<div id="postmark" aria-hidden="true"></div>
+		<div id="scene-name"></div>
 		<div id="status-panel">
 			<div id="status-line">
 				<span id="status-label" role="status">准备进入羊羊的童话世界</span>
@@ -70,14 +137,7 @@
 			<noscript>请启用 JavaScript 后刷新页面。</noscript>
 		</div>
 	</div>
-	<div id="recovery" hidden role="alertdialog" aria-labelledby="recovery-title" aria-describedby="recovery-info">
-		<div id="recovery-panel">
-			<strong id="recovery-title">游戏画面中断了</strong>
-			<p id="recovery-info">请重新加载游戏。若已有存档，可在主菜单选择「继续游戏」。未保存的进度会丢失。</p>
-			<button id="reload" type="button">重新加载</button>
-		</div>
 	</div>
-	</div></div>
 	<script>
 		const safeFrame = document.querySelector('#safe-frame');
 		const gameScreen = document.querySelector('#screen');
@@ -85,6 +145,7 @@
 		let sideways = false;
 		function orientGame() {
 			const w = safeFrame.clientWidth, h = safeFrame.clientHeight;
+			safeFrame.classList.toggle('portrait', h > w);
 			sideways = (installed.matches || navigator.standalone === true)
 				&& navigator.maxTouchPoints > 0 && w < h;
 			gameScreen.style.width = (sideways ? h : w) + 'px';
@@ -97,9 +158,19 @@
 		installed.addEventListener('change', orientGame);
 		// Begin before the engine script arrives. Reuse the chapter art cache.
 		const stopStorySlides = (() => {
-			const scenes = ['loading.webp', 'windmill/river.webp', 'snow/slope.webp',
-				'workshop/ws_hall.webp', 'tide/reef.webp', 'garden/garden_gate.webp', 'rain/rain_lane.webp', 'first_snow/snow_courtyard.webp'];
-			const status = document.getElementById('status');
+			// Portrait crops are centered on a landmark in each panoramic background.
+			const scenes = [
+				['loading.webp', '石板集市', 50],
+				['windmill/river.webp', '照片外的朋友', 18],
+				['snow/slope.webp', '寄给明年的我', 95],
+				['workshop/ws_hall.webp', '门外的第五只爪', 50],
+				['tide/reef.webp', '潮汐窗', 0],
+				['garden/garden_gate.webp', '积木花园', 13],
+				['rain/rain_lane.webp', '雨夜里的脚步声', 100],
+				['first_snow/snow_courtyard.webp', '初雪，轮到我躲了', 96],
+			];
+			const slides = document.getElementById('slides');
+			const caption = document.getElementById('scene-name');
 			let deck = [], last = '', current, timer, stopped = false;
 			function advance() {
 				if (stopped) return;
@@ -111,7 +182,8 @@
 					}
 					if (deck[deck.length - 1] === last) deck.unshift(deck.pop());
 				}
-				const file = deck.pop();
+				const scene = deck.pop();
+				const [file, name, focus] = scene;
 				const version = document.querySelector('meta[name="' + file.split('/').pop() + '"]');
 				const next = new Image();
 				next.alt = '';
@@ -121,8 +193,10 @@
 					if (stopped) return;
 					const previous = current;
 					current = next;
-					last = file;
-					status.insertBefore(next, status.querySelector('#status-panel'));
+					last = scene;
+					next.style.setProperty('--focus', focus + '%');
+					slides.append(next);
+					caption.textContent = name;
 					if (previous) {
 						next.style.animation = 'arrive 800ms ease-out';
 						setTimeout(() => previous.remove(), 850);
