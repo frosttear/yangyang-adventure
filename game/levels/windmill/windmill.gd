@@ -164,13 +164,10 @@ func _refresh() -> void:
 			_row(["试拍","摆铜猫","挪快门"], _act, 284)
 			_button("上发条", Rect2(868,355,364,59), _act.bind(3), true)
 		S.END:
-			ClearScreen.stamp(buttons, "第二关 cleared")
 			ending_shown.emit()
-			_button("进入下一关", Rect2(1020,450,222,65), next_level.emit, true)
-			ClearScreen.spoken(buttons, art.textures, "水獭", "水獭轻轻地说\n「洗五张吧。\n  这回，我也要一张。」", Vector2(1000, 185), 23)
+			_ending_controls("第二关 cleared",next_level.emit,"水獭轻轻地说\n「洗五张吧。\n这回，我也要一张。」","水獭")
 			if game.flags & Puzzle.TEST_PHOTO:
-				_button("试拍照", Rect2(38,342,194,58), _show_album.bind(2))
-			_ending_back()
+				_button("试拍照",Rect2(1007,264,240,60),_show_album.bind(2))
 	if s in HINTS:
 		_tool_row(_tools,427,not game.history.is_empty() or game.selected >= 0,"问兮兮")
 
@@ -504,10 +501,11 @@ func _ending() -> void:
 	var image: Texture2D = art.textures["new"]
 	draw_texture_rect_region(image, Rect2(0,0,1280,548),Rect2(0,0,1448,620),Color("#534035"))
 	draw_rect(Rect2(0,0,1280,548),Color("#2a1512a0"))
-	_panel(Rect2(286,12,708,524),PAPER,8)
-	draw_texture_rect(image,Rect2(296,16,688,516),false)
+	draw_rect(Rect2(974,0,306,548),Color("#35251c"))
+	_panel(Rect2(133,12,708,524),PAPER,8)
+	draw_texture_rect(image,Rect2(143,16,688,516),false)
 	if game.flags & Puzzle.LAMPS:
-		for x in [1058,1198]:
+		for x in [64,910]:
 			draw_line(Vector2(x,0),Vector2(x,76),GOLD,3)
 			draw_circle(Vector2(x,94),46,Color("#ffbf3540"))
 			draw_circle(Vector2(x,94),32,Color("#ffd66060"))

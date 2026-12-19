@@ -92,11 +92,8 @@ func _refresh() -> void:
 		if notes: _button("收起笔记",Rect2(520,425,240,64),_notebook,true)
 		return
 	if s == S.END:
-		ClearScreen.stamp(buttons,"第三关 cleared")
 		ending_shown.emit()
-		_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
-		ClearScreen.caption(buttons,WISHES[wish],Vector2(320,477),25)
-		_ending_back()
+		_ending_controls("第三关 cleared",next_level.emit,WISHES[wish])
 	elif s in STORY:
 		_button(STORY[s][3],Rect2(815,411,340,68),_next,true)
 	elif s in [S.RECIPIENT,S.WRITE]:
@@ -214,7 +211,7 @@ func _draw() -> void:
 	var s := game.stage
 	var chapter := 0 if s < S.POND else (1 if s < S.DOOR else (2 if s < S.DESK else 3))
 	if s == S.END:
-		draw_texture_rect(art.textures["winterletter"],Rect2(0,0,1280,548),false)
+		_ending_picture(art.textures["winterletter"])
 		return
 	var picture := "slope" if s <= S.DOOR else "posthouse"
 	draw_texture_rect(art.textures[picture],Rect2(-182,0,1644,548),false)

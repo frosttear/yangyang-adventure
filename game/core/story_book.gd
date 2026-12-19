@@ -167,8 +167,16 @@ func _tool_row(action: Callable, y: int, can_undo: bool, hint := "") -> void:
 	if not hint.is_empty():
 		_button(hint,Rect2(868+width*2,y,width-6,59),action.bind(2),true)
 
-func _ending_back() -> void:
-	_button("回到标题",Rect2(30,454,190,62),_title)
+func _ending_controls(title: String, proceed: Callable, message: String, speaker := "") -> void:
+	ClearScreen.stamp(buttons,title,Vector2(1010,30))
+	ClearScreen.spoken(buttons,art.textures,speaker,message,Vector2(1007,108 if speaker.is_empty() else 148),22)
+	_button("进入下一关",Rect2(1007,342,240,70),proceed,true)
+	_button("回到标题",Rect2(1007,432,240,70),_title)
+
+func _ending_picture(image: Texture2D) -> void:
+	draw_rect(Rect2(0,0,1280,548),Color("#35251c"))
+	var fit := image.get_size() * minf(974.0/image.get_width(),548.0/image.get_height())
+	draw_texture_rect(image,Rect2((Vector2(974,548)-fit)/2,fit),false)
 
 func _title() -> void:
 	get_tree().change_scene_to_file("res://game/ui/title_screen.tscn")

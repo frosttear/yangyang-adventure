@@ -69,9 +69,7 @@ func _enter(at: int,data := 0) -> void:
 			_pages("一起回家")
 		S.END:
 			ending_shown.emit()
-			_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
-			ClearScreen.stamp(buttons,"第七关 cleared")
-			_ending_back()
+			_ending_controls("第七关 cleared",next_level.emit,"Gakki「这瓣画歪了，我擦了重画吧。」\n仔仔「别擦！一看就知道是你画的。」")
 		S.TEST,S.DRY,S.JAR,S.FLOWERS:
 			rig = Rig.new()
 			add_child(rig)
@@ -142,7 +140,9 @@ func _draw() -> void:
 	var key := "rain_reveal"
 	if stage==S.INTRO: key = "rain_lane"
 	elif stage==S.RETURN: key = "rain_end"
-	elif stage==S.END: key = "rain_morning"
+	elif stage==S.END:
+		_ending_picture(art.textures.rain_morning)
+		return
 	draw_texture_rect(art.textures[key],Rect2(-182,0,1644,548) if stage==S.INTRO else Rect2(153,0,974,548),false)
 	if stage==S.RETURN and page==0:
 		_water_route()
@@ -153,11 +153,6 @@ func _draw() -> void:
 		draw_set_transform(Vector2(590,245),-1.36)
 		draw_texture_rect_region(art.textures.rain_props,Rect2(-144,-18,258,36),R.POLES)
 		draw_set_transform(Vector2.ZERO)
-	if stage==S.END:
-		_panel(Rect2(320,418,640,116),Color("#fff1cff2"))
-		_label("Gakki「这瓣画歪了，我擦了重画吧。」",Vector2(320,462),640,25,TEAL)
-		_label("仔仔「别擦！一看就知道是你画的。」",Vector2(320,510),640,25)
-		return
 	_panel(Rect2(32,412,969,121),Color("#fff1cff5"))
 	_label(lines[page][0],Vector2(46,459),932,24,TEAL)
 	_label(lines[page][1],Vector2(46,502),932,24)
