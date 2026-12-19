@@ -34,12 +34,21 @@
 			position: absolute; width: 100%; height: 100%; object-fit: cover;
 			object-position: 50% 54%;
 		}
-		#status-panel {
+		#status-panel, #recovery-panel {
 			z-index: 1; box-sizing: border-box; width: min(440px, calc(100% - 32px));
 			margin-bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px), 6vh);
 			padding: 13px 18px 15px; color: #3f2b20;
 			background: #fff3dcf2; border: 1px solid #ab8662; border-radius: 10px;
 			box-shadow: 0 5px 20px #30211740;
+		}
+		#recovery:not([hidden]) {
+			position: absolute; inset: 0; display: grid; place-items: center; background: #38291f;
+		}
+		#recovery-panel { margin: 0; text-align: center; }
+		#recovery-panel p { line-height: 1.6; margin: 10px 0 16px; }
+		#reload {
+			font: inherit; color: #50301b; background: #efb467; border: 2px solid #99582f;
+			border-radius: 14px; padding: 11px 32px; cursor: pointer;
 		}
 		#status-line { display: flex; justify-content: space-between; gap: 12px; }
 		#status-percent { font-variant-numeric: tabular-nums; }
@@ -59,6 +68,13 @@
 			<progress id="status-progress" aria-label="加载进度"></progress>
 			<p id="status-notice" hidden></p>
 			<noscript>请启用 JavaScript 后刷新页面。</noscript>
+		</div>
+	</div>
+	<div id="recovery" hidden role="alertdialog" aria-labelledby="recovery-title" aria-describedby="recovery-info">
+		<div id="recovery-panel">
+			<strong id="recovery-title">游戏画面中断了</strong>
+			<p id="recovery-info">请重新加载游戏。若已有存档，可在主菜单选择「继续游戏」。未保存的进度会丢失。</p>
+			<button id="reload" type="button">重新加载</button>
 		</div>
 	</div>
 	</div></div>
@@ -161,6 +177,19 @@
 			const frame = gameScreen;
 			const canvas = document.querySelector('#canvas');
 			const stage = document.querySelector('#stage');
+			const recovery = document.querySelector('#recovery');
+			const reload = document.querySelector('#reload');
+			reload.addEventListener('click', () => location.reload());
+			// Handle loss before Godot opens its blocking alert. The canvas can no longer draw UI.
+			canvas.addEventListener('webglcontextlost', event => {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				stopStorySlides();
+				status.remove();
+				stage.inert = true;
+				recovery.hidden = false;
+				reload.focus();
+			}, { capture: true });
 			// Godot normalizes client coordinates against the transformed canvas rect.
 			// Invert the quarter turn in normalized space, including the clipped strip.
 			function remapInput(event) {
@@ -199,9 +228,11 @@
 				stage.style.height = (fill ? h : Math.min(h, w / aspect)) + 'px';
 			};
 			function fitCanvas() {
+				if (document.hidden || !recovery.hidden) return;
 				orientGame();
 				if (sceneAspect) canvas.fitScene(sceneAspect, stretch, walking);
-				const ratio = window.devicePixelRatio || 1;
+				const dpr = window.devicePixelRatio || 1;
+				const ratio = navigator.maxTouchPoints > 0 ? Math.min(dpr, 2) : dpr;
 				const width = Math.max(1, Math.round(frame.clientWidth * ratio));
 				const height = Math.max(1, Math.round(frame.clientHeight * ratio));
 				if (canvas.width !== width) canvas.width = width;
@@ -210,6 +241,7 @@
 			fitCanvas();
 			new ResizeObserver(fitCanvas).observe(frame);
 			window.addEventListener('resize', fitCanvas);
+			document.addEventListener('visibilitychange', fitCanvas);
 			const engine = new Engine($GODOT_CONFIG);
 			engine.startGame({
 				onProgress(current, total) {
