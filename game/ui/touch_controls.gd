@@ -24,6 +24,11 @@ var movement_finger := -1
 var movement_offset := Vector2.ZERO
 var movement_center := MOVE_CENTER
 var interaction_button: Button
+var action_available := false:
+	set(value):
+		if action_available == value: return
+		action_available = value
+		queue_redraw()
 var running := false
 var action_fingers: Dictionary[int, int] = {}
 
@@ -103,11 +108,15 @@ func _emit_movement() -> void:
 	movement_changed.emit(signf(x) * strength, running)
 
 
+func _drop_ready() -> bool:
+	return movement_offset.y >= 0.48 and absf(movement_offset.x) <= 0.62
+
+
 func _press_action(action: StringName) -> void:
 	if action == &"speed":
 		running = not running
 		_emit_movement()
-	elif action == &"jump" and movement_offset.y >= 0.48 and absf(movement_offset.x) <= 0.62:
+	elif action == &"jump" and _drop_ready():
 		action_requested.emit(&"drop")
 	else:
 		action_requested.emit(action)
@@ -171,21 +180,30 @@ func _draw() -> void:
 	_draw_caption(pad_center + Vector2(-48, 0), "←", 19)
 	_draw_caption(pad_center + Vector2(48, 0), "→", 19)
 	_draw_caption(pad_center + Vector2(0, 48), "↓", 19)
-	draw_circle(pad_center + movement_offset * 43, 25, Color("#a97d55"), true, -1, true)
+	var knob := pad_center + movement_offset * 43
+	draw_circle(knob, 25, Color("#f4b969" if movement_finger >= 0 else "#c49360"), true, -1, true)
+	draw_arc(knob,25,0,TAU,48,Color("#ffdfab"),2,true)
 	if movement_finger == -1:
 		_draw_caption(Vector2(350 / _control_scale(), ACTION_Y), "↓ ＋ 跳跃  下跳", 22)
-	var labels := ["日志", "奔跑" if running else "走路", "行动", "跳跃"]
+	var labels := ["日志", "奔跑" if running else "走路", "行动", "下跳" if _drop_ready() else "跳跃"]
 	for i in ACTIONS.size():
 		if i == 0 and not journal_available:
 			continue
 		var center := _action_center(i)
-		var active := i in action_fingers.values() or (ACTIONS[i] == &"speed" and running)
-		var fill := Color("#a97d55") if active else Color("#594332dd")
+		var pressed := i in action_fingers.values()
+		var ready := (ACTIONS[i] == &"context" and action_available) or (ACTIONS[i] == &"jump" and _drop_ready())
+		var fill := Color("#594332")
+		if ACTIONS[i] == &"speed" and running: fill = Color("#397568")
+		if ready: fill = Color("#f4b969")
+		if pressed: fill = Color("#d79247" if ready else "#805337")
 		draw_circle(center, ACTION_RADIUS, fill, true, -1, true)
-		draw_arc(center, ACTION_RADIUS, 0, TAU, 64, Color("#b99b78"), 2, true)
-		_draw_caption(center, labels[i])
+		draw_arc(center, ACTION_RADIUS, 0, TAU, 64, Color("#ffe5ae" if ready else "#c99f76"), 3, true)
+		_draw_caption(center + Vector2(0,3 if pressed else 0), labels[i],32,Color("#4c2b14" if ready else "#fff4dd"))
 
 
-func _draw_caption(center: Vector2, caption: String, size := 32) -> void:
+func _draw_caption(center: Vector2, caption: String, size := 32, ink := Color("#fff4dd")) -> void:
 	var width := FONT.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	draw_string(FONT, center + Vector2(-width / 2, size * 0.32), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("#fff4dd"))
+	draw_string(FONT, center + Vector2(-width / 2, size * 0.32), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
+
+func present_hud(heading: String, goal: String, speech: String, action: String) -> bool:
+	return is_visible_in_tree() and get_window().size.aspect() < 1.0 and Platform.current.walking_hud(heading,goal,speech,action)

@@ -42,6 +42,7 @@ func open(count: int) -> void:
 	color = Color("#221811ec")
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(album)
+	preload("res://game/ui/page_motion.gd").reveal(album)
 	title_label = _text(album,"场景回顾",Rect2(0,0,174,65),34,PAPER)
 	var note := "通关后，结局会收藏在这里。" if count==0 else "已收藏  %d / 8     ·     回顾不会改变冒险进度" % count
 	note_label = _text(album,note,Rect2(190,0,660,65),23,PAPER,HORIZONTAL_ALIGNMENT_LEFT)
@@ -73,8 +74,6 @@ func _placeholder(card: Button) -> void:
 func _load_card(i: int) -> void:
 	var card := cards[i]
 	card.disabled = true
-	var caption := card.get_node("Caption") as Label
-	caption.add_theme_color_override("font_color", INK)
 	card.text = "加载中…"
 	var key: String = Camera.END_KEYS[i+1]
 	if i==0:
@@ -86,7 +85,6 @@ func _load_card(i: int) -> void:
 		if i+1==Camera.Level.GARDEN: dock = art.textures.get("garden_end")
 		if art.textures.has(key): pictures[i] = art.textures[key]
 	card.disabled = false
-	caption.add_theme_color_override("font_color", PAPER)
 	if not pictures.has(i):
 		card.text = "点击重试"
 		return
@@ -216,13 +214,13 @@ func _layout_viewer() -> void:
 	var portrait := viewport.y > viewport.x
 	var design_size := viewport if portrait else Vector2(1280,548)
 	viewer.size = design_size
-	viewer_back.position = Vector2(20,design_size.y-88) if portrait else Vector2(25,461)
-	viewer_back.size = Vector2(190,66) if portrait else Vector2(170,66)
-	viewer_replay.position = Vector2(510,design_size.y-88) if portrait else Vector2(1085,461)
-	viewer_replay.size = Vector2(190,66) if portrait else Vector2(170,66)
+	viewer_back.position = Vector2(20,design_size.y-88) if portrait else Vector2(1007,335)
+	viewer_back.size = Vector2(190,66) if portrait else Vector2(240,66)
+	viewer_replay.position = Vector2(510,design_size.y-88) if portrait else Vector2(1007,155 if is_instance_valid(viewer_credits) else 245)
+	viewer_replay.size = Vector2(190,66) if portrait else Vector2(240,66)
 	if is_instance_valid(viewer_credits):
-		viewer_credits.position = Vector2(245,design_size.y-88) if portrait else Vector2(521,461)
-		viewer_credits.size = Vector2(250,66) if portrait else Vector2(238,66)
+		viewer_credits.position = Vector2(245,design_size.y-88) if portrait else Vector2(1007,245)
+		viewer_credits.size = Vector2(250,66) if portrait else Vector2(240,66)
 	_fit_centered(viewer,design_size)
 
 func _resize() -> void:

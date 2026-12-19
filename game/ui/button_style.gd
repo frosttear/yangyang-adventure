@@ -38,5 +38,11 @@ static func paint(button: Button, palette: Array, clear := false, padding := 0) 
 			style.shadow_size = 3
 		if padding > 0:
 			style.set_content_margin_all(padding)
+		if not clear and states[i] == "pressed":
+			# Shift the face and the caption without changing layout or hit bounds.
+			style.expand_margin_top = -2
+			style.expand_margin_bottom = 2
+			style.content_margin_top = maxi(2,padding)+2
+			style.content_margin_bottom = maxi(2,padding)-2
 		button.add_theme_stylebox_override(states[i], style)
 	button.add_theme_stylebox_override("hover_pressed", button.get_theme_stylebox("pressed"))

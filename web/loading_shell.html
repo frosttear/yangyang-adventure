@@ -22,7 +22,28 @@
 			inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
 				env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 		}
+		@media (orientation: landscape) {
+			#safe-frame.home { inset: 0; }
+		}
+		#safe-frame.home.sideways { inset: 0; }
 		#screen { position: absolute; inset: 0; display: grid; place-items: center; }
+		.walk-info { display: none; }
+		#screen.portrait-walk { background: radial-gradient(ellipse at center, #624332, #302219); }
+		.portrait-walk .walk-info {
+			display: grid; align-content: center; gap: 10px; position: absolute; left: 6%; right: 6%;
+			height: calc((100% - var(--play-height)) / 2); text-align: center; pointer-events: none;
+			color: #fff1d3; line-height: 1.55; font-size: clamp(16px,4.5vw,20px);
+		}
+		#walk-task { top: 0; }
+		#walk-talk { bottom: 0; }
+		#walk-heading { color: #f5c381; font-size: 1.15em; }
+		#walk-goal, #walk-speech:not(:empty) {
+			padding: 12px 16px; border-radius: 16px; background: #fff1d3; color: #513324;
+			border: 2px solid #d4a76c; box-shadow: 0 4px 0 #26160f66;
+		}
+		#walk-goal { color: #20584e; font-weight: 600; }
+		#walk-speech:empty { display: none; }
+		#walk-action { font-size: 0.92em; color: #ffcf88; }
 		#stage { width: 100%; height: 100%; overflow: hidden; overflow: clip; }
 		#canvas {
 			display: block; width: 100%; height: 100%; outline: none; touch-action: none;
@@ -34,23 +55,101 @@
 			position: absolute; width: 100%; height: 100%; object-fit: cover;
 			object-position: 50% 54%;
 		}
-		#status-panel {
+		#status-panel, #recovery-panel {
 			z-index: 1; box-sizing: border-box; width: min(440px, calc(100% - 32px));
 			margin-bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px), 6vh);
 			padding: 13px 18px 15px; color: #3f2b20;
 			background: #fff3dcf2; border: 1px solid #ab8662; border-radius: 10px;
 			box-shadow: 0 5px 20px #30211740;
 		}
+		#recovery:not([hidden]) {
+			position: absolute; inset: 0; display: grid; place-items: center; background: #38291f;
+		}
+		#recovery-panel { margin: 0; text-align: center; }
+		#recovery-panel p { line-height: 1.6; margin: 10px 0 16px; }
+		#reload {
+			font: inherit; color: #50301b; background: #efb467; border: 2px solid #99582f;
+			border-radius: 14px; padding: 11px 32px; cursor: pointer;
+		}
 		#status-line { display: flex; justify-content: space-between; gap: 12px; }
 		#status-percent { font-variant-numeric: tabular-nums; }
 		#status-progress { width: 100%; height: 10px; margin-top: 8px; accent-color: #805734; }
 		#status-notice { margin: 8px 0 0; overflow-wrap: anywhere; }
+		@font-face {
+			font-family: Yangyang;
+			src: url("title-logo.ttf") format("truetype");
+			font-display: swap;
+		}
+		#slides { position: absolute; inset: 0; overflow: hidden; }
+		#loading-title, #postmark, #scene-name { display: none; }
+		#status-percent { flex-shrink: 0; }
+		/* Use the upright safe area, even when the installed game's stage is rotated. */
+		#safe-frame.portrait #status {
+			background: radial-gradient(ellipse at 50% 38%, #fff9e9, #f9e6bf 85%, #edce9b);
+			grid-template-rows: 19% minmax(0, 1fr) 14% auto;
+			place-items: center;
+			box-sizing: border-box;
+			padding: 0 0 clamp(18px, 6vh, 68px);
+		}
+		.portrait #loading-title {
+			display: flex; font: clamp(28px, min(13vw, 7vh), 76px)/1 Yangyang, sans-serif;
+			-webkit-text-stroke: .065em #583739;
+			paint-order: stroke fill; text-shadow: 0 .07em #754d39;
+		}
+		#loading-title span:nth-child(1) { color: #ffda7c; transform: translateY(.22em) rotate(-11deg); }
+		#loading-title span:nth-child(2) { color: #ffba72; transform: translateY(.04em) rotate(-5deg); }
+		#loading-title span:nth-child(3) { color: #ff9a85; }
+		#loading-title span:nth-child(4) { color: #a9e5d0; transform: translateY(.04em) rotate(5deg); }
+		#loading-title span:nth-child(5) { color: #c8e9a0; transform: translateY(.22em) rotate(11deg); }
+		.portrait #slides {
+			position: relative; grid-area: 2 / 1; width: min(87%, 570px); height: 100%;
+			box-sizing: border-box; background: #edcf9f;
+			border-radius: 48% 48% 18px 18px / 34% 34% 18px 18px;
+			border: 5px solid #fff7e0; box-shadow: 0 0 0 2px #b58751, 0 6px 12px #693c1c29;
+		}
+		.portrait .story-scene { object-position: var(--focus) 50%; }
+		.portrait #postmark {
+			display: block; grid-area: 2 / 1; align-self: end; z-index: 1;
+			width: clamp(44px, min(19vw, 10vh), 104px); aspect-ratio: 1;
+			transform: translateY(38%); border-radius: 50%; border: 4px solid #fff5da;
+			background: #f0c87f url("icons/yangyang-180.png") center/cover;
+			box-shadow: 0 0 0 2px #b58751, 0 4px 8px #663b1d33;
+		}
+		.portrait #scene-name {
+			display: flex; align-items: center; gap: 12px; padding-top: 4vh;
+			font-size: clamp(14px, 4vw, 21px); letter-spacing: .1em; color: #71462e;
+		}
+		.portrait #scene-name::before, .portrait #scene-name::after {
+			content: ""; width: 9vw; height: 1px; background: #c49864;
+		}
+		.portrait #status-panel {
+			width: min(87%, 480px); margin: 0; border-radius: 16px;
+			padding: 14px 16px; background: #fff9ea; color: #563620;
+			font-size: clamp(13px, 3.8vw, 18px); box-shadow: 0 3px 6px #68391925;
+		}
+		.portrait #status-progress { display: block; margin-top: 12px; accent-color: #397568; }
+		.portrait #status-progress[hidden] { display: none; }
+		#status-notice { max-height: 24vh; overflow: auto; touch-action: pan-y; }
 	</style>
 	$GODOT_HEAD_INCLUDE
 </head>
 <body>
 	<div id="safe-frame"><div id="screen"><div id="stage"><canvas id="canvas">此浏览器无法显示游戏画面。</canvas></div>
+	<div id="walk-task" class="walk-info"><strong id="walk-heading"></strong><div id="walk-goal"></div></div>
+	<div id="walk-talk" class="walk-info" aria-live="polite"><div id="walk-speech"></div><div id="walk-action"></div></div>
+	<div id="recovery" hidden role="alertdialog" aria-labelledby="recovery-title" aria-describedby="recovery-info">
+		<div id="recovery-panel">
+			<strong id="recovery-title">游戏画面中断了</strong>
+			<p id="recovery-info">请重新加载游戏。若已有存档，可在主菜单选择「继续游戏」。未保存的进度会丢失。</p>
+			<button id="reload" type="button">重新加载</button>
+		</div>
+	</div>
+	</div>
 	<div id="status">
+		<div id="loading-title" aria-label="羊羊大冒险"><span>羊</span><span>羊</span><span>大</span><span>冒</span><span>险</span></div>
+		<div id="slides"></div>
+		<div id="postmark" aria-hidden="true"></div>
+		<div id="scene-name"></div>
 		<div id="status-panel">
 			<div id="status-line">
 				<span id="status-label" role="status">准备进入羊羊的童话世界</span>
@@ -61,7 +160,7 @@
 			<noscript>请启用 JavaScript 后刷新页面。</noscript>
 		</div>
 	</div>
-	</div></div>
+	</div>
 	<script>
 		const safeFrame = document.querySelector('#safe-frame');
 		const gameScreen = document.querySelector('#screen');
@@ -69,8 +168,10 @@
 		let sideways = false;
 		function orientGame() {
 			const w = safeFrame.clientWidth, h = safeFrame.clientHeight;
+			safeFrame.classList.toggle('portrait', h > w);
 			sideways = (installed.matches || navigator.standalone === true)
 				&& navigator.maxTouchPoints > 0 && w < h;
+			safeFrame.classList.toggle("sideways",sideways);
 			gameScreen.style.width = (sideways ? h : w) + 'px';
 			gameScreen.style.height = (sideways ? w : h) + 'px';
 			gameScreen.style.transformOrigin = 'top left';
@@ -81,9 +182,19 @@
 		installed.addEventListener('change', orientGame);
 		// Begin before the engine script arrives. Reuse the chapter art cache.
 		const stopStorySlides = (() => {
-			const scenes = ['loading.webp', 'windmill/river.webp', 'snow/slope.webp',
-				'workshop/ws_hall.webp', 'tide/reef.webp', 'garden/garden_gate.webp', 'rain/rain_lane.webp', 'first_snow/snow_courtyard.webp'];
-			const status = document.getElementById('status');
+			// Portrait crops are centered on a landmark in each panoramic background.
+			const scenes = [
+				['loading.webp', '石板集市', 50],
+				['windmill/river.webp', '照片外的朋友', 18],
+				['snow/slope.webp', '寄给明年的我', 95],
+				['workshop/ws_hall.webp', '门外的第五只爪', 50],
+				['tide/reef.webp', '潮汐窗', 0],
+				['garden/garden_gate.webp', '积木花园', 13],
+				['rain/rain_lane.webp', '雨夜里的脚步声', 100],
+				['first_snow/snow_courtyard.webp', '初雪，轮到我躲了', 96],
+			];
+			const slides = document.getElementById('slides');
+			const caption = document.getElementById('scene-name');
 			let deck = [], last = '', current, timer, stopped = false;
 			function advance() {
 				if (stopped) return;
@@ -95,7 +206,8 @@
 					}
 					if (deck[deck.length - 1] === last) deck.unshift(deck.pop());
 				}
-				const file = deck.pop();
+				const scene = deck.pop();
+				const [file, name, focus] = scene;
 				const version = document.querySelector('meta[name="' + file.split('/').pop() + '"]');
 				const next = new Image();
 				next.alt = '';
@@ -105,8 +217,10 @@
 					if (stopped) return;
 					const previous = current;
 					current = next;
-					last = file;
-					status.insertBefore(next, status.querySelector('#status-panel'));
+					last = scene;
+					next.style.setProperty('--focus', focus + '%');
+					slides.append(next);
+					caption.textContent = name;
 					if (previous) {
 						next.style.animation = 'arrive 800ms ease-out';
 						setTimeout(() => previous.remove(), 850);
@@ -161,6 +275,19 @@
 			const frame = gameScreen;
 			const canvas = document.querySelector('#canvas');
 			const stage = document.querySelector('#stage');
+			const recovery = document.querySelector('#recovery');
+			const reload = document.querySelector('#reload');
+			reload.addEventListener('click', () => location.reload());
+			// Handle loss before Godot opens its blocking alert. The canvas can no longer draw UI.
+			canvas.addEventListener('webglcontextlost', event => {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				stopStorySlides();
+				status.remove();
+				stage.inert = true;
+				recovery.hidden = false;
+				reload.focus();
+			}, { capture: true });
 			// Godot normalizes client coordinates against the transformed canvas rect.
 			// Invert the quarter turn in normalized space, including the clipped strip.
 			function remapInput(event) {
@@ -186,22 +313,36 @@
 			}
 			for (const type of ['touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','mousemove'])
 				window.addEventListener(type, remapInput, {capture:true, passive:true});
-			let sceneAspect = 0, stretch = 1, walking = false;
-			canvas.fitScene = (aspect, scale, controls) => {
+			let sceneAspect = 0, stretch = 1, walking = false, home = false;
+			canvas.walkingHud = (heading, goal, speech, action) => {
+				document.querySelector('#walk-heading').textContent = heading;
+				document.querySelector('#walk-goal').textContent = goal;
+				document.querySelector('#walk-speech').textContent = speech;
+				document.querySelector('#walk-action').textContent = action ? '点「行动」' + action : '拖动左侧摇杆移动，靠近伙伴或物品时点「行动」';
+			};
+			canvas.fitScene = (aspect, scale, controls, title = false) => {
+				home = title;
+				safeFrame.classList.toggle('home',home);
 				walking = controls;
 				stretch = scale;
 				sceneAspect = aspect;
 				const w = frame.clientWidth;
 				const h = frame.clientHeight;
-				const fill = (walking && w > h) || aspect < 1;
+				const fill = home || (walking && w > h) || aspect < 1;
 				stage.style.width = (fill ? w : Math.min(w, h * aspect)) + 'px';
 				canvas.style.height = (stretch * 100) + "%";
-				stage.style.height = (fill ? h : Math.min(h, w / aspect)) + 'px';
+				const playHeight = fill ? h : Math.min(h, w / aspect);
+				stage.style.height = playHeight + 'px';
+				canvas.portraitWalk = walking && h > w && h - playHeight >= 380;
+				frame.classList.toggle('portrait-walk', canvas.portraitWalk);
+				frame.style.setProperty('--play-height', playHeight + 'px');
 			};
 			function fitCanvas() {
+				if (document.hidden || !recovery.hidden) return;
 				orientGame();
-				if (sceneAspect) canvas.fitScene(sceneAspect, stretch, walking);
-				const ratio = window.devicePixelRatio || 1;
+				if (sceneAspect) canvas.fitScene(sceneAspect, stretch, walking, home);
+				const dpr = window.devicePixelRatio || 1;
+				const ratio = navigator.maxTouchPoints > 0 ? Math.min(dpr, 2) : dpr;
 				const width = Math.max(1, Math.round(frame.clientWidth * ratio));
 				const height = Math.max(1, Math.round(frame.clientHeight * ratio));
 				if (canvas.width !== width) canvas.width = width;
@@ -210,6 +351,7 @@
 			fitCanvas();
 			new ResizeObserver(fitCanvas).observe(frame);
 			window.addEventListener('resize', fitCanvas);
+			document.addEventListener('visibilitychange', fitCanvas);
 			const engine = new Engine($GODOT_CONFIG);
 			engine.startGame({
 				onProgress(current, total) {

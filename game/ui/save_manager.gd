@@ -14,7 +14,9 @@ var local := {}
 var notice: Label
 var exchange := Platform.create()
 var page := ""
-var font_boost := 1.0
+var portrait := false
+var preview_code := ""
+var code_field: LineEdit
 
 func open(menu: Control,button: Button) -> void:
 	title = menu
@@ -35,8 +37,19 @@ func open(menu: Control,button: Button) -> void:
 func _fit_card() -> void:
 	if not is_inside_tree() or not is_instance_valid(card): return
 	var viewport := Vector2(get_window().content_scale_size)
-	var fit := minf(1.0,minf((viewport.x-24)/1000.0,(viewport.y-24)/514.0))
-	font_boost = minf(1.35,1.0/fit)
+	var changed := portrait != (viewport.y > viewport.x)
+	portrait = viewport.y > viewport.x
+	card.size = Vector2(660,900) if portrait else Vector2(1000,514)
+	var fit := minf(1.0,minf((viewport.x-24)/card.size.x,(viewport.y-24)/card.size.y))
+	# Rebuild only the view. Rotation must not trigger clipboard or file operations.
+	if changed and page != "":
+		var message := notice.text
+		match page:
+			"存档管理": _home()
+			"历史备份": _history()
+			"导入预览": _preview(preview_code)
+			"复制存档码","粘贴存档码": _code_page(code_field.text,page=="复制存档码")
+		notice.text = message
 	card.pivot_offset = Vector2.ZERO
 	card.scale = Vector2.ONE*fit
 	card.position = (viewport-card.size*fit)/2
@@ -58,10 +71,12 @@ func _text(value: String,y: int,pt := 27) -> Label:
 	label.text = value
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_override("font",FONT)
-	label.add_theme_font_size_override("font_size",roundi(pt*font_boost))
+	label.add_theme_font_size_override("font_size",pt+4 if portrait else pt)
 	label.add_theme_color_override("font_color",INK)
 	label.position = Vector2(10,y)
-	label.size.x = 980
+	label.size.x = card.size.x-40
+	label.position.x = 20
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(label)
 	return label
 
@@ -69,9 +84,9 @@ func _button(caption: String,x: int,y: int,w: int,action: Callable,disabled := f
 	var b: Button = title._menu_button(caption,y)
 	b.reparent(card,false)
 	b.position = Vector2(x,y)
-	b.size = Vector2(w,65)
+	b.size = Vector2(w,80 if portrait else 65)
 	b.disabled = disabled
-	b.add_theme_font_size_override("font_size",roundi(26*font_boost))
+	b.add_theme_font_size_override("font_size",30 if portrait else 26)
 	b.pressed.connect(action)
 	return b
 
@@ -80,32 +95,51 @@ func _begin(name_text: String) -> void:
 	for item in card.get_children():
 		card.remove_child(item)
 		item.queue_free()
-	_text(page,18,34).add_theme_color_override("font_color",TEAL)
-	notice = _text("",455,22)
+	var heading := _text(page,32 if portrait else 20,34)
+	heading.add_theme_color_override("font_color",TEAL)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	heading.position.x = 36
+	heading.size.x = 360
+	notice = _text("",792 if portrait else 455,22)
+	preload("res://game/ui/page_motion.gd").reveal(card)
+
+func _back(caption: String,action: Callable) -> void:
+	_button(caption,404 if portrait else 740,20 if portrait else 14,224,action).grab_focus()
 
 func _home() -> void:
 	_begin("存档管理")
-	_text(Transfer.describe(local),82)
-	_text("已解锁结局　%d / 8" % Transfer.Memories.sync(),128,23)
-	if exchange.supports_files():
-		_button("导出文件",90,187,390,_export,not local)
-		_button("导入文件",520,187,390,_import_file)
-	else:
-		_text("使用存档码在设备间转移进度。",195,24)
-	_button("复制存档码",90,275,390,_copy,not local)
-	_button("粘贴存档码",520,275,390,_paste)
-	_button("历史备份",305,363,390,_history,Transfer.history().is_empty())
-	_button("返回主菜单",740,16,240,_close).grab_focus()
-	if exchange.supports_files(): notice.text = "换设备时，在新设备导入文件或粘贴存档码。"
+	_back("返回主菜单",_close)
+	var files := exchange.supports_files()
+	var summary := _text(Transfer.describe(local),145 if portrait else 83,30)
+	summary.add_theme_color_override("font_color",TEAL)
+	_text("已解锁结局　%d / 8" % Transfer.Memories.sync(),209 if portrait else 129,23)
+	for exporting in [true,false]:
+		var x := 34 if portrait else (72 if exporting else 524)
+		var y := (300 if exporting else 490) if portrait else 180
+		var heading := _text("备份进度" if exporting else "导入进度",y,24)
+		heading.position.x = x
+		heading.size.x = 592 if portrait else 404
+		heading.add_theme_color_override("font_color",TEAL)
+		var w := 282 if portrait and files else (592 if portrait else 404)
+		if files:
+			_button("导出文件" if exporting else "导入文件",x,y+(56 if portrait else 46),w,
+				_export if exporting else _import_file,exporting and not local)
+		var code_x := x+310 if portrait and files else x
+		var code_y := y+56 if portrait else y+(124 if files else 46)
+		_button("复制存档码" if exporting else "粘贴存档码",code_x,code_y,w,
+			_copy if exporting else _paste,exporting and not local)
+	_button("历史备份",34 if portrait else 298,676 if portrait else 380,592 if portrait else 404,_history,Transfer.history().is_empty())
+	notice.text = "换设备时，在新设备上导入文件或粘贴存档码。" if files else "使用存档码在设备间转移进度。"
 
 func _history() -> void:
 	_begin("历史备份")
+	_back("返回",_home)
 	var rows := Transfer.history()
 	for i in rows.size():
 		var row: Dictionary = rows[i]
-		var caption := str(row.time)+"　"+Transfer.describe(Transfer.parse(row.code))
-		_button(caption,38,76+70*i,924,_preview.bind(row.code))
-	_button("返回",350,432,300,_home).grab_focus()
+		var caption := str(row.time)+("\n" if portrait else "　")+Transfer.describe(Transfer.parse(row.code))
+		var button := _button(caption,34,132+146*i if portrait else 92+80*i,592 if portrait else 932,_preview.bind(row.code))
+		if portrait: button.size.y = 124
 
 func _preview(value: String) -> void:
 	var record := Transfer.parse(value)
@@ -113,17 +147,18 @@ func _preview(value: String) -> void:
 		_home()
 		notice.text = "存档无效或版本不支持，请检查文件或完整的存档码。"
 		return
+	preview_code = value
 	_begin("导入预览")
-	_text("当前　"+Transfer.describe(local),92)
-	_text("导入　"+Transfer.describe(record),155).add_theme_color_override("font_color",TEAL)
-	_text("导入的结局　%d / 8　　冬日心愿　%s" % [record.ends,"已写下" if record.wish>=0 else "未写下"],211,23)
-	_text("临时体验可从日志退出，回到标题后不保留体验进度。",276,23)
-	_text("替换会保留已解锁结局，并备份原存档，最多保留五份。",317,23)
-	_button("临时体验",48,380,280,_try.bind(record))
-	var replace := _button("替换存档" if local else "导入存档",360,380,280,_replace.bind(record))
+	_back("取消",_home)
+	_text("当前　"+Transfer.describe(local),135 if portrait else 92)
+	_text("导入　"+Transfer.describe(record),207 if portrait else 155).add_theme_color_override("font_color",TEAL)
+	_text("导入的结局　%d / 8　　冬日心愿　%s" % [record.ends,"已写下" if record.wish>=0 else "未写下"],279 if portrait else 211,23)
+	_text("从日志退出临时体验，\n回到主菜单后不保留体验进度。" if portrait else "临时体验可从日志退出，回到标题后不保留体验进度。",378 if portrait else 267,23)
+	_text("替换会保留已解锁结局，\n并备份原存档，最多保留五份。" if portrait else "替换会保留已解锁结局，并备份原存档，最多保留五份。",481 if portrait else 315,23)
+	_button("临时体验",34 if portrait else 120,640 if portrait else 375,282 if portrait else 350,_try.bind(record))
+	var replace := _button("替换存档" if local else "导入存档",344 if portrait else 530,640 if portrait else 375,282 if portrait else 350,_replace.bind(record))
 	var styles := preload("res://game/ui/button_style.gd")
 	styles.paint(replace, styles.CLAY if local else styles.HONEY)
-	_button("取消",672,380,280,_home).grab_focus()
 
 func _try(record: Dictionary) -> void:
 	Save.trial = record.duplicate(true)
@@ -137,37 +172,34 @@ func _replace(record: Dictionary) -> void:
 
 func _copy() -> void:
 	var value := Transfer.code(local)
-	_begin("复制存档码")
-	_text("在另一台设备上选择「粘贴存档码」。",108)
-	var field := _field(value)
-	field.editable = false
-	field.select_all()
-	_button("返回",350,360,300,_home)
+	_code_page(value,true)
 	notice.text = "如未自动复制，请选中上方存档码手动复制。"
 	exchange.copy_code(value, _copied)
 
 func _copied(success: bool) -> void:
 	if page=="复制存档码" and success: notice.text = "存档码已复制。"
 
-func _field(value: String) -> LineEdit:
-	var field := LineEdit.new()
-	field.position = Vector2(53,200)
-	field.size = Vector2(894,74)
-	field.add_theme_font_size_override("font_size",25)
-	field.max_length = Transfer.LIMIT
-	field.text = value
-	card.add_child(field)
-	field.grab_focus()
-	return field
+func _code_page(value: String,copying: bool) -> void:
+	_begin("复制存档码" if copying else "粘贴存档码")
+	_back("返回" if copying else "取消",_home)
+	_text("在另一台设备上选择「粘贴存档码」。" if copying else "请粘贴以 YYA1 开头的完整存档码。",200 if portrait else 110)
+	code_field = LineEdit.new()
+	code_field.position = Vector2(34,320 if portrait else 200)
+	code_field.size = Vector2(card.size.x-68,92 if portrait else 74)
+	code_field.add_theme_font_size_override("font_size",30 if portrait else 25)
+	code_field.max_length = Transfer.LIMIT
+	code_field.text = value
+	code_field.editable = not copying
+	card.add_child(code_field)
+	code_field.grab_focus()
+	if copying:
+		code_field.select_all()
+	else:
+		code_field.text_submitted.connect(_preview)
+		_button("查看预览",34 if portrait else 350,490 if portrait else 340,592 if portrait else 300,func(): _preview(code_field.text))
 
 func _paste() -> void:
-	if exchange.request_code(_preview): return
-	_begin("粘贴存档码")
-	_text("请粘贴以 YYA1 开头的完整存档码。",110)
-	var field := _field("")
-	field.text_submitted.connect(_preview)
-	_button("查看预览",175,340,300,func(): _preview(field.text))
-	_button("取消",525,340,300,_home)
+	if not exchange.request_code(_preview): _code_page("",false)
 
 func _export() -> void:
 	var data := Transfer.export_json(local)

@@ -60,13 +60,19 @@ static func paint(canvas: CanvasItem, images: Dictionary, text: String, at: Vect
 		var height := FONT.get_height(pt)
 		for part in row.split("　"):
 			if not inline_reply: x = at.x
-			var portrait := face(speaker(part),images)
+			var who := speaker(part)
+			var portrait := face(who,images)
 			var words := part
 			if not portrait.is_empty():
 				var d := pt*1.44
 				badge(canvas,portrait,Vector2(x+d/2,y-pt*0.38),d)
 				if inline_reply:
 					x += pt*1.8
+					if color.get_luminance() < 0.2:
+						var name_width := FONT.get_string_size(who,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
+						canvas.draw_string(FONT,Vector2(x,y),who,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,Color("#286358",color.a))
+						x += name_width
+						words = part.substr(who.length())
 				else:
 					# Only the first line needs room for the portrait.
 					words = "　　"+part
@@ -74,7 +80,7 @@ static func paint(canvas: CanvasItem, images: Dictionary, text: String, at: Vect
 			var flags := TextServer.BREAK_MANDATORY|TextServer.BREAK_GRAPHEME_BOUND
 			canvas.draw_multiline_string(FONT,Vector2(x,y),words,HORIZONTAL_ALIGNMENT_LEFT,w,pt,-1,color,flags)
 			if inline_reply:
-				x += FONT.get_string_size(part+"　",HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
+				x += FONT.get_string_size(words+"　",HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
 			else:
 				y += maxf(height,FONT.get_multiline_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,w,pt,-1,flags).y)
 		if inline_reply: y += height

@@ -54,6 +54,8 @@ func run():
 		assert(not camera.finished and camera.level==i+1)
 		if i==5: assert(camera.dock!=null)
 		camera.finish()
+		for item in camera.reveal:
+			assert(not camera.photo.get_global_rect().intersects(item.get_global_rect()))
 		await click("再看一次")
 		camera = gallery.viewer.get_node("EndingCamera")
 		assert(not camera.finished)

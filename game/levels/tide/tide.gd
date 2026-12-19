@@ -62,10 +62,8 @@ func _enter(at: int,data := 0) -> void:
 		bits &= 63
 		if bits==63: _clean_done()
 	elif stage==S.END:
-		ClearScreen.stamp(buttons,"第五关 cleared")
 		ending_shown.emit()
-		_button("进入下一关",Rect2(1035,452,222,62),next_level.emit,true)
-		_button("回到标题",Rect2(35,453,182,62),_title,true)
+		_ending_controls("第五关 cleared",next_level.emit,"妹妹敲了两下。哥哥也回了两下。水獭按下快门。")
 	else:
 		walk = Walk.new()
 		add_child(walk)
@@ -233,9 +231,7 @@ func _draw() -> void:
 			_label("妹妹「最小的那只吓得直往回缩，我哪敢走啊。」",Vector2(420,363),720)
 		S.ALIGN: _draw_alignment()
 		S.END:
-			draw_texture_rect(art.textures.tide_end,Rect2(153,0,974,548),false)
-			_panel(Rect2(254,469,773,58),Color("#352617e0"))
-			_label("妹妹敲了两下。哥哥也回了两下。水獭按下快门。",Vector2(254,507),773,24,PAPER)
+			_ending_picture(art.textures.tide_end)
 
 func _draw_alignment() -> void:
 	_backdrop("pool")

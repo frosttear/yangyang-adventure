@@ -178,11 +178,8 @@ func _refresh() -> void:
 		return
 	if walk: return
 	if stage==S.END:
-		ClearScreen.stamp(buttons,"第四关 cleared")
 		ending_shown.emit()
-		_button("进入下一关",Rect2(1020,450,222,65),next_level.emit,true)
-		ClearScreen.spoken(buttons,art.textures,"小老鼠","小老鼠「明年换我躲，你们找！」",Vector2(401,480),26)
-		_button("回到标题",Rect2(36,449,180,64),_title,true)
+		_ending_controls("第四关 cleared",next_level.emit,"小老鼠「明年换我躲，你们找！」","小老鼠")
 		return
 	if stage in [S.FLASH,S.COMPARE,S.TRACE,S.CRANK]:
 		_comparison()
@@ -297,7 +294,8 @@ func _comparison() -> void:
 	else:
 		for i in 2: _photo(i==1,Rect2(22+626*i,92,606,404))
 	if stage==S.TRACE:
-		_row(["退一步","拉纸角"],_undo,371)
+		_button("退一步",Rect2(868,371,179,59),_undo.bind(0)).disabled = paths[bits].is_empty()
+		_button("拉纸角",Rect2(1053,371,179,59),_undo.bind(1))
 		if paths[bits].size()==5: _row(["取下描图片"],_verify_trace,448)
 	elif stage==S.CRANK:
 		_row(["看原图" if after else "看变化"],_flip,358)
@@ -413,7 +411,7 @@ func _draw() -> void:
 		return
 	if walk and not notes: return
 	if stage==S.END:
-		draw_texture_rect(art.textures.workshop_end,Rect2(0,0,1280,548),false)
+		_ending_picture(art.textures.workshop_end)
 		return
 	var bg := "ws_props" if stage==S.CAST else ("ws_projection" if stage in [S.CRANK,S.TRACE,S.COMPARE] else "ws_hall")
 	draw_texture_rect(art.textures[bg],Rect2(-182,0,1644,548),false)

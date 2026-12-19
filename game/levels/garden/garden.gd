@@ -34,10 +34,8 @@ func _enter(at: int,data := 0) -> void:
 		S.REUNION: _button("回花园门口",Rect2(829,416,250,64),_enter.bind(S.LAUNCH),true)
 		S.PHOTO: _button("看看船舱",Rect2(1007,458,240,62),_enter.bind(S.END),true)
 		S.END:
-			ClearScreen.stamp(buttons,"第六关 cleared")
 			ending_shown.emit()
-			_button("进入下一关",Rect2(1015,455,235,62),next_level.emit,true)
-			_button("回到标题",Rect2(28,455,184,62),_title,true)
+			_ending_controls("第六关 cleared",next_level.emit,"枫叶「三颗葵花籽！仔仔，就种这儿？」\n仔仔「嗯，三棵挨一块儿。等花开了，老远就能认出咱们的码头。」")
 		_:
 			walk = Walk.new()
 			add_child(walk)
@@ -111,8 +109,10 @@ func _draw() -> void:
 			"枫叶「催你快点。再磨蹭，仔仔的船可就开了。」"]
 		for i in lines.size(): _label(lines[i],Vector2(180,193+45*i),920,24)
 	else:
-		var end := stage==S.END
-		draw_texture_rect(art.textures["seed_closeup" if end else "garden_end"],Rect2(153,0,974,548),false)
+		if stage==S.END:
+			_ending_picture(art.textures.seed_closeup)
+			return
+		draw_texture_rect(art.textures.garden_end,Rect2(153,0,974,548),false)
 		_panel(Rect2(246,437,732,97),Color("#fff1cff0"))
-		_label("枫叶「三颗葵花籽！仔仔，就种这儿？」" if end else "小船轻轻碰上码头。水面上挤着三张笑脸。",Vector2(246,473),732)
-		_label("仔仔「嗯，三棵挨一块儿。等花开了，老远就能认出咱们的码头。」" if end else "仔仔「这回都追上啦！旗子底下藏了点好东西。」",Vector2(246,512),732,24,TEAL)
+		_label("小船轻轻碰上码头。水面上挤着三张笑脸。",Vector2(246,473),732)
+		_label("仔仔「这回都追上啦！旗子底下藏了点好东西。」",Vector2(246,512),732,24,TEAL)

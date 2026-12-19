@@ -16,8 +16,8 @@ static func current() -> Dictionary:
 static func describe(record: Dictionary) -> String:
 	if not record: return "暂无存档"
 	var chapters := Save.chapters_for(record.raw)
-	var level := maxi(1,record.raw[1]-Save.Checkpoint.WINDMILL+2)
-	return "第 %d 关　%s" % [level,chapters.back().title]
+	var chapter: Dictionary = chapters.back()
+	return "%s　%s" % [chapter.code,chapter.name]
 
 # The checksum catches transcription errors. All decoded fields are still untrusted.
 static func code(record: Dictionary) -> String:

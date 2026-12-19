@@ -11,7 +11,7 @@ func game_view(window: Window, visible_height: int, _backing_height: int, _walki
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	window.content_scale_size = Vector2i(1280, visible_height)
 
-func title_view(window: Window, logical_size: Vector2i) -> void:
+func title_view(window: Window, logical_size: Vector2i, _home := false) -> void:
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
 	window.content_scale_size = logical_size
 
@@ -63,4 +63,7 @@ func export_file(_host: Node, _filename: String, _data: String, _done: Callable)
 
 # Return false to use the game's editable text field.
 func request_code(_done: Callable) -> bool:
+	return false
+
+func walking_hud(_heading: String, _goal: String, _speech: String, _action: String) -> bool:
 	return false

@@ -1,4 +1,5 @@
 extends Node2D
+const Hud := preload("res://game/ui/hud_style.gd")
 const Faces := preload("res://game/ui/dialogue_faces.gd")
 
 signal reached(stage: int)
@@ -24,6 +25,7 @@ var heading := ""
 var world_width := WIDTH
 # Insets to the painted floor edges. The cat collider only covers the paws.
 var wall_insets := Vector2i(72,72)
+var external_hud := false
 var speech := ""
 var conversation := ""
 var countdown := 0.0
@@ -31,6 +33,11 @@ var elapsed := 0.0
 var map_label := "水路图"
 var map_button := Button.new()
 var interact_button := Button.new()
+var task_style := Hud.paper(true)
+var key_style := Hud.paper()
+var hud_copy := ""
+var hud_rows := PackedStringArray()
+var hud_width := 0.0
 
 func setup(at: int, images: Dictionary, saved_flags: int) -> void:
 	stage = at
@@ -73,7 +80,7 @@ func _button(b: Button, title: String, area: Rect2, callback: Callable) -> void:
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font",FONT)
 	b.add_theme_font_size_override("font_size",23)
-	preload("res://game/ui/button_style.gd").apply(b, true)
+	preload("res://game/ui/button_style.gd").apply(b, b == interact_button)
 	b.pressed.connect(callback)
 	add_child(b)
 
@@ -176,6 +183,8 @@ func _update_view() -> void:
 	world.position.x = -offset_x
 	var action := _action()
 	interact_button.visible = not action.is_empty()
+	controls.action_available = interact_button.visible
+	external_hud = controls.present_hud(heading,objective,speech if countdown > 0 else "",action)
 	interact_button.text = action if controls.visible else "E  " + action
 
 func _say(line: String) -> void:
@@ -185,27 +194,50 @@ func _say(line: String) -> void:
 		conversation = line
 		countdown = 7.5
 
+# Keep the map and journal clear even when a conversation fills several lines.
+func _layout_text(line: String) -> void:
+	var copy := heading+"\n"+line
+	if hud_copy == copy: return
+	hud_copy = copy
+	hud_rows.clear()
+	hud_width = maxf(320,FONT.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+44)
+	for row in line.split("\n"):
+		while Faces.width(row,textures,23)>828:
+			var end := mini(35,row.length()-1)
+			while end>1 and Faces.width(row.left(end),textures,23)>828:
+				end -= 1
+			# Prefer a complete phrase over a single dangling punctuation mark.
+			for i in range(end-1,end/2,-1):
+				if row[i] in "，。！？；、" and row[i+1]!="」":
+					end = i+1
+					break
+			hud_rows.append(row.left(end))
+			row = row.substr(end)
+		hud_rows.append(row)
+	for row in hud_rows:
+		hud_width = maxf(hud_width,Faces.width(row,textures,23)+44)
+
+
 func _draw() -> void:
 	draw_set_transform(world.position)
 	_paint_bank()
 	draw_set_transform(Vector2.ZERO)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#fff1d9f5")
-	style.set_corner_radius_all(14)
-	var line: String = speech if countdown > 0 else objective
-	var rows := line.split("\n")
-	var w := maxf(390,FONT.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+40)
-	for row in rows: w = maxf(w,Faces.width(row,textures,23)+40)
-	draw_style_box(style,Rect2(18,14,w,84+38*(rows.size()-1)))
-	var prompt_y := 102+38*(rows.size()-1)
+	if external_hud:
+		interact_button.position.y = 110
+		return
+	_layout_text(speech if countdown > 0 else objective)
+	var card := Rect2(18,14,hud_width,86+38*(hud_rows.size()-1))
+	draw_style_box(task_style,card)
+	var prompt_y := card.end.y+10
 	# On high platforms the cat stands behind the usual prompt position.
 	if cat.position.y>=prompt_y-10 and cat.position.y-76<prompt_y+interact_button.size.y:
 		prompt_y = int(cat.position.y)+50
 	interact_button.position.y = prompt_y
-	draw_string(FONT,Vector2(36,45),heading,HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#265450"))
-	for i in rows.size():
-		if Faces.paint(self,textures,rows[i],Vector2(36,78+38*i),w-36,23,INK): continue
-		draw_string(FONT,Vector2(36,78+38*i),rows[i],HORIZONTAL_ALIGNMENT_LEFT,-1,23,INK)
+	draw_string(FONT,Vector2(40,45),heading,HORIZONTAL_ALIGNMENT_LEFT,-1,23,Hud.TEAL)
+	for i in hud_rows.size():
+		var at := Vector2(40,80+38*i)
+		if Faces.paint(self,textures,hud_rows[i],at,hud_width-40,23,INK): continue
+		draw_string(FONT,at,hud_rows[i],HORIZONTAL_ALIGNMENT_LEFT,-1,23,INK)
 	if not controls.visible:
-		draw_style_box(style,Rect2(18,499,508,41))
+		draw_style_box(key_style,Rect2(18,499,508,41))
 		draw_string(FONT,Vector2(31,527),"A / D 移动    Shift 跑    空格 跳    E 互动    J 日志",HORIZONTAL_ALIGNMENT_LEFT,-1,20,INK)

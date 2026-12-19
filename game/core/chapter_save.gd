@@ -125,6 +125,10 @@ static func book_chapter(level: Checkpoint, stage: int) -> int:
 	return -1
 
 
+# Display numbers only. The prologue has its own slot before 1-1.
+static func chapter_code(index: int) -> String:
+	return "序章" if index == 0 else "%d-%d" % [1+(index-1)/4,1+(index-1)%4]
+
 static func replay_chapters() -> Array[Dictionary]:
 	return chapters_for(bytes())
 
@@ -159,5 +163,6 @@ static func chapters_for(raw: PackedByteArray) -> Array[Dictionary]:
 		var detail := Vector2i(starts[i - 5], 0) if i >= 5 else Vector2i.ZERO
 		if level==Checkpoint.RAIN: detail.y = Rain.initial(detail.x)
 		if level==Checkpoint.GARDEN: detail.y = Garden.initial(detail.x)
-		entries.append({"title": titles[i], "checkpoint": level, "detail": detail})
+		entries.append({"title": titles[i], "code": chapter_code(i), "name": titles[i].get_slice(" · ",1),
+			"checkpoint": level, "detail": detail})
 	return entries

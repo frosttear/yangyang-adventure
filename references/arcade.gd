@@ -13,6 +13,17 @@ func _initialize() -> void:
 func run() -> void:
 	seed(1127)
 	assert(G.unlocked()==0)
+	var empty := Arcade.new()
+	root.add_child(empty)
+	assert(empty.testing)
+	empty._tab(false)
+	var try_button := empty.buttons.get_child(-1) as Button
+	assert(try_button.text=="去试玩" and not try_button.disabled)
+	try_button.pressed.emit()
+	assert(empty.testing)
+	empty.queue_free()
+	await process_frame
+	assert(not FileAccess.file_exists(Save.SAVE_PATH))
 	Save.save_checkpoint(Save.Checkpoint.LETTER_DELIVERED)
 	assert(G.unlocked()==1)
 	Save.save_checkpoint(Save.Checkpoint.WINDMILL,Vector2i(G.Mill.Stage.PHOTO,0))

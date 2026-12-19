@@ -3,6 +3,8 @@ extends Control
 signal opening
 signal visibility_toggled(open: bool)
 
+const Styles := preload("res://game/ui/button_style.gd")
+const Motion := preload("res://game/ui/page_motion.gd")
 const INK := Color("#35251d")
 const MUTED_INK := Color("#786047")
 
@@ -43,6 +45,7 @@ func _ready() -> void:
 
 	open_button.text = "任务日志  J"
 	_style_button(open_button)
+	open_button.add_theme_font_size_override("font_size",22)
 	open_button.focus_mode = Control.FOCUS_NONE
 	open_button.position = Vector2(1089, 15)
 	open_button.size = Vector2(172, 57)
@@ -74,11 +77,11 @@ func _ready() -> void:
 	confirm.hide()
 	var trial := not preload("res://game/core/chapter_save.gd").trial.is_empty()
 	if replaying or trial:
-		header.add_child(_action("退出体验" if trial else "退出重玩", _confirm_exit.bind(true)))
+		header.add_child(_action("退出体验" if trial else "退出重玩", _confirm_exit.bind(true), true))
 		confirm.add_theme_constant_override("separation", 36)
 		var question := _label("退出体验？原存档不变。" if trial else "退出重玩？本次进度不会保存。", 24, INK)
 		question.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		confirm.add_child(_action("确认退出", _leave))
+		confirm.add_child(_action("确认退出", _leave, true))
 		confirm.add_child(question)
 		confirm.add_child(_action("继续体验" if trial else "继续重玩", _confirm_exit.bind(false)))
 	header.add_child(_action("关闭", toggle))
@@ -91,11 +94,11 @@ func _ready() -> void:
 	overlay.hide()
 
 
-func _action(caption: String, action: Callable) -> Button:
+func _action(caption: String, action: Callable, danger := false) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.custom_minimum_size = Vector2(142, 58)
-	_style_button(button)
+	_style_button(button,danger)
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(action)
 	return button
@@ -168,6 +171,7 @@ func toggle() -> void:
 	if not overlay.visible:
 		opening.emit()
 	overlay.visible = not overlay.visible
+	if overlay.visible: Motion.reveal(overlay)
 	_confirm_exit(false)
 	set_strip_visible(strip_visible)
 	get_tree().paused = overlay.visible
@@ -187,12 +191,16 @@ func _refresh_if_open() -> void:
 	for task in [intro] + tasks.values():
 		var list: VBoxContainer = completed_list if task.completed else active_list
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _paper(Color("#fff4dd"), 10))
+		var sheet := _paper(Color("#f8edd7" if task.completed else "#fff8e8"), 10)
+		if not task.completed:
+			sheet.border_color = Color("#3b786b")
+			sheet.border_width_left = 6
+		card.add_theme_stylebox_override("panel", sheet)
 		list.add_child(card)
 		var text := VBoxContainer.new()
 		card.add_child(text)
-		text.add_child(_label(task.title, 26, INK))
-		var summary := _label(task.progress, 24 if task.completed else 22, MUTED_INK)
+		text.add_child(_label(task.title, 26, INK if task.completed else Color("#225b59")))
+		var summary := _label(task.progress, 24 if task.completed else 22, MUTED_INK if task.completed else INK)
 		text.add_child(summary)
 		if task.completed:
 			summary.add_theme_constant_override("line_spacing", 5)
@@ -213,9 +221,12 @@ func _refresh_if_open() -> void:
 
 func _show_page(index: int) -> void:
 	var total := completed_list.get_child_count()
+	var previous := page
 	page = clampi(index, 0, total-1)
 	for i in total:
 		completed_list.get_child(i).visible = i == page
+	if page != previous:
+		Motion.reveal(completed_list.get_child(page), 0.5)
 	page_number.text = "%d / %d" % [page+1,total]
 	previous_page.disabled = page == 0
 	next_page.disabled = page == total-1
@@ -266,14 +277,17 @@ func _section(parent: HBoxContainer, title: String, history := false) -> VBoxCon
 			button.custom_minimum_size = Vector2(178,68)
 			button.add_theme_font_size_override("font_size",24)
 		return pages
-	var scroll := ScrollContainer.new()
+	var scroll := preload("res://game/ui/elastic_scroll.gd").new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 8)
-	scroll.add_child(list)
+	scroll.content.add_child(list)
+	list.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	list.minimum_size_changed.connect(func():
+		scroll.set_content_size(Vector2(0,list.get_combined_minimum_size().y)))
 	return list
 
 
@@ -286,8 +300,8 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 	return label
 
 
-func _style_button(button: Button) -> void:
-	preload("res://game/ui/button_style.gd").apply(button, false, false, 9)
+func _style_button(button: Button, danger := false) -> void:
+	Styles.paint(button, Styles.CLAY if danger else Styles.PAPER, false, 9)
 	button.add_theme_font_size_override("font_size", 20)
 
 

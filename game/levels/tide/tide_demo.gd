@@ -18,8 +18,8 @@ var falls := {}
 var motion := 1.0
 const TITLES := ["雾里的浮标","一拨两响","留给回程的光"]
 const ENDINGS := ["雾里亮起了第一枚浮标。","礁石间露出一排脚印。","来路和回路都亮了！小螃蟹举起了钳子。"]
-const COLORS := ["#ffcf67","#80d8d1","#b7b7fa","#ff9f90","#a3d581","#f8aaca"]
-const GLYPHS := "☀◆月✿★♥"
+const TILES := ["sun","diamond","moon","flower","star","heart"]
+const TILE_REGION := Rect2(23,23,146,146)
 const GRID := Rect2(102,18,512,512)
 var level := 0
 var board := ""
@@ -440,7 +440,7 @@ func _refresh() -> void:
 	if not campaign:
 		var tabs := ["轻松","进阶","挑战"]
 		for i in 3:
-			_button(tabs[i],Rect2(719+i*170,109,160,58),_start.bind(i),level==i)
+			_choice(tabs[i],Rect2(719+i*170,109,160,58),_start.bind(i),level==i)
 	if busy:
 		for child in buttons.get_children():
 			if child.text=="回合集": continue
@@ -464,20 +464,8 @@ func _refresh() -> void:
 	queue_redraw()
 
 func _gem(index: int, rect: Rect2, lit: bool, alpha := 1.0) -> void:
-	if campaign:
-		var tex: Texture2D = art.textures[["sun","diamond","moon","flower","star","heart"][index]]
-		draw_texture_rect_region(tex,rect,Rect2(23,23,146,146),Color(1,1,1,alpha if lit else alpha*0.58))
-		return
-	var color := Color(COLORS[index],alpha)
-	_panel(rect,color if lit else PAPER,10)
-	var c := rect.get_center()
-	var ink := Color("#203654") if lit else Color("#86765d")
-	ink.a = alpha
-	if index==2:
-		draw_circle(c,18,ink,true,-1,true)
-		draw_circle(c+Vector2(8,-5),15,color if lit else PAPER,true,-1,true)
-	else:
-		_label(GLYPHS[index],rect.position+Vector2(0,rect.size.y*0.5+13),rect.size.x,36,ink)
+	var tex: Texture2D = art.textures[TILES[index]]
+	draw_texture_rect_region(tex,rect,TILE_REGION,Color(1,1,1,alpha if lit else alpha*0.58))
 
 func _center(i: int) -> Vector2:
 	return GRID.position+Vector2(i%8,i/8)*64+Vector2(32,32)
@@ -544,10 +532,9 @@ func _draw_board() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(0,0,1280,548),Color("#142d43"))
-	if campaign:
-		draw_texture_rect(art.textures.tower,Rect2(0,0,1280,548),false)
-		draw_rect(Rect2(0,0,1280,548),Color("#112741a0"))
-		draw_texture_rect(art.textures.brass,GRID.grow(70),false)
+	draw_texture_rect(art.textures.tower,Rect2(0,0,1280,548),false)
+	draw_rect(Rect2(0,0,1280,548),Color("#112741a0"))
+	draw_texture_rect(art.textures.brass,GRID.grow(70),false)
 	_panel(GRID.grow(6),Color("#366076"),12)
 	if preview: _draw_preview()
 	else: _draw_board()

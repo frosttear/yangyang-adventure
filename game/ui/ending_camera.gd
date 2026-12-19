@@ -39,6 +39,7 @@ var dock: Texture2D
 var story_layer: ColorRect
 var time := 0.0
 var finished := false
+const SIDEBAR := 306.0
 var photo := TextureRect.new()
 var air := Control.new()
 var reveal: Array[Control] = []
@@ -146,8 +147,13 @@ func _compose() -> void:
 	# Keep the frame inside the painting while travelling, then reveal the margins.
 	var half := size/(2*fit*zoom)
 	target = target.clamp(half,Vector2.ONE-half)
-	photo.size = fit*lerpf(zoom,1,pull)
-	photo.position = size/2-photo.size*target.lerp(Vector2(0.5,0.5),pull)
+	# Landscape viewers with controls reserve the right column as the shot settles.
+	var frame := size
+	if not reveal.is_empty() and size.x > size.y:
+		frame.x -= SIDEBAR
+	var final_fit := Vector2(aspect,1)*minf(frame.y,frame.x/aspect)
+	photo.size = (fit*zoom).lerp(final_fit,pull)
+	photo.position = size.lerp(frame,pull)/2-photo.size*target.lerp(Vector2(0.5,0.5),pull)
 	air.queue_redraw()
 
 func _glow(at: Vector2,r: float,phase: float) -> void:

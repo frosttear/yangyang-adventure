@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 site=${1:?Web output directory required}
+cp assets/ui/title-logo.ttf "$site/"
 mkdir -p "$site/icons"
 cp web/icons/*.png "$site/icons/"
 cp web/manifest.webmanifest "$site/"
