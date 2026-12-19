@@ -11,7 +11,7 @@ func game_view(window: Window, visible_height: int, _backing_height: int, _walki
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	window.content_scale_size = Vector2i(1280, visible_height)
 
-func title_view(window: Window, logical_size: Vector2i) -> void:
+func title_view(window: Window, logical_size: Vector2i, _home := false) -> void:
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
 	window.content_scale_size = logical_size
 

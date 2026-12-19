@@ -19,9 +19,9 @@ func game_view(window: Window, visible_height: int, backing_height: int, walking
 	window.content_scale_size = Vector2i(1280, backing_height)
 	_sync(window, visible_height, walking)
 
-func title_view(window: Window, logical_size: Vector2i) -> void:
+func title_view(window: Window, logical_size: Vector2i, home := false) -> void:
 	super.title_view(window, logical_size)
-	_sync(window, logical_size.y, false)
+	_sync(window, logical_size.y, false, home)
 
 var hud_canvas
 var last_hud := []
@@ -34,10 +34,10 @@ func walking_hud(heading: String, goal: String, speech: String, action: String) 
 		last_hud = content
 	return true
 
-func _sync(window: Window, height: int, walking: bool) -> void:
+func _sync(window: Window, height: int, walking: bool, home := false) -> void:
 	var canvas = JavaScriptBridge.get_interface("document").getElementById("canvas")
 	hud_canvas = canvas if walking else null
-	canvas.fitScene(float(window.content_scale_size.x)/height, float(window.content_scale_size.y)/height, walking)
+	canvas.fitScene(float(window.content_scale_size.x)/height, float(window.content_scale_size.y)/height, walking, home)
 
 func request_code(done: Callable) -> bool:
 	var value = JavaScriptBridge.get_interface("window").prompt("粘贴完整的 YYA1 存档码","")

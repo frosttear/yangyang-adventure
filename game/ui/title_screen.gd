@@ -27,6 +27,7 @@ func _ready() -> void:
 	get_window().size_changed.connect(_layout_touch_title, CONNECT_DEFERRED)
 	get_window().size_changed.connect(_resize_popup, CONNECT_DEFERRED)
 	var art := TextureRect.new()
+	art.name = "TitleArt"
 	art.texture = preload("res://assets/ui/title.webp")
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -301,43 +302,52 @@ func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := 
 
 func _layout_touch_title() -> void:
 	if not is_inside_tree(): return
-	TouchControls.fit_touch_title(get_window())
-	var portrait := get_window().size.y > get_window().size.x
+	var window := get_window()
+	var portrait := window.size.y > window.size.x
+	if portrait:
+		TouchControls.fit_touch_title(window)
+	else:
+		var aspect := maxf(1.0,window.size.aspect())
+		var height := maxi(600,roundi(960/aspect))
+		Platform.current.title_view(window,Vector2i(roundi(height*aspect),height),true)
 	portrait_title = portrait
 	var logo := get_node_or_null("TitleLogo") as Control
 	if not logo or title_buttons.is_empty(): return
 	var viewport := Vector2(get_window().content_scale_size)
 	var footer := get_node("BuildVersion") as Label
-	var center := viewport.x / 2 if portrait else 385.0
-	var width := viewport.x * 0.80 if portrait else 510.0
-	var top := 226.0 if title_buttons.size() == 6 else 264.0
-	if portrait:
-		var total := 82 + (title_buttons.size()-1)*92
-		top = minf(viewport.y - footer.get_combined_minimum_size().y - 36 - total, viewport.y*0.42)
-		logo.size = Vector2(viewport.x-72,165)
-		logo.position = Vector2(36,minf(viewport.y*0.13,top-195))
-	else:
-		logo.size = Vector2(516,144)
-		logo.position = Vector2(127,top-162)
+	# On panoramic screens show a little more roof beneath the cat.
+	var art := get_node("TitleArt") as TextureRect
+	art.offset_top = -clampf((viewport.x-viewport.y*2.5)*0.18,0,viewport.y*0.15)
+	if not portrait:
+		_layout_landscape(logo,viewport)
+		return
+	var total := 82 + (title_buttons.size()-1)*92
+	var top := minf(viewport.y - footer.get_combined_minimum_size().y - 36 - total, viewport.y*0.42)
+	logo.size = Vector2(viewport.x-72,165)
+	logo.position = Vector2(36,minf(viewport.y*0.13,top-195))
 	for i in title_buttons.size():
 		var button := title_buttons[i]
-		var last := i == title_buttons.size()-1
-		var x := center
-		var y := top
-		var w := width
-		var h := 82.0 if portrait else 74.0
-		if i > 0:
-			h = 76.0 if portrait else 64.0
-			if portrait:
-				y += 98 + (i-1)*92
-			else:
-				w = 245
-				if not last or i%2 == 0:
-					x += -132.5 if i%2 else 132.5
-				y += 90 + floorf((i-1)/2.0)*76
-		button.add_theme_font_size_override("font_size", 33 if i == 0 else 29)
-		button.size = Vector2(w,h)
-		button.position = Vector2(x-w/2,y)
+		button.add_theme_font_size_override("font_size",33 if i==0 else 29)
+		button.size = Vector2(viewport.x*0.8,82 if i==0 else 76)
+		button.position = Vector2(viewport.x*0.1,top if i==0 else top+98+(i-1)*92)
+
+
+func _layout_landscape(logo: Control, viewport: Vector2) -> void:
+	var width := clampf(viewport.x*0.44,490,608)
+	var center := maxf(width/2+48,viewport.x*0.295)
+	var top := viewport.y/2-48
+	logo.size = Vector2(width,150)
+	logo.position = Vector2(center-width/2,top-182)
+	# With no save, the only start action occupies both columns.
+	var single := title_buttons.size()==5
+	for i in title_buttons.size():
+		var button := title_buttons[i]
+		var slot := i+int(single)
+		var full := single and i==0
+		var column := (width-18)/2
+		button.add_theme_font_size_override("font_size",32 if slot<2 else 29)
+		button.size = Vector2(width if full else column,80 if slot<2 else 72)
+		button.position = Vector2(center-width/2+(0 if full else slot%2*(column+18)),top+floori(slot/2.0)*88+(8 if slot>=2 else 0))
 
 
 func _button_style(color: Color) -> StyleBoxFlat:

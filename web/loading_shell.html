@@ -22,6 +22,10 @@
 			inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
 				env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 		}
+		@media (orientation: landscape) {
+			#safe-frame.home { inset: 0; }
+		}
+		#safe-frame.home.sideways { inset: 0; }
 		#screen { position: absolute; inset: 0; display: grid; place-items: center; }
 		.walk-info { display: none; }
 		#screen.portrait-walk { background: radial-gradient(ellipse at center, #624332, #302219); }
@@ -167,6 +171,7 @@
 			safeFrame.classList.toggle('portrait', h > w);
 			sideways = (installed.matches || navigator.standalone === true)
 				&& navigator.maxTouchPoints > 0 && w < h;
+			safeFrame.classList.toggle("sideways",sideways);
 			gameScreen.style.width = (sideways ? h : w) + 'px';
 			gameScreen.style.height = (sideways ? w : h) + 'px';
 			gameScreen.style.transformOrigin = 'top left';
@@ -308,20 +313,22 @@
 			}
 			for (const type of ['touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','mousemove'])
 				window.addEventListener(type, remapInput, {capture:true, passive:true});
-			let sceneAspect = 0, stretch = 1, walking = false;
+			let sceneAspect = 0, stretch = 1, walking = false, home = false;
 			canvas.walkingHud = (heading, goal, speech, action) => {
 				document.querySelector('#walk-heading').textContent = heading;
 				document.querySelector('#walk-goal').textContent = goal;
 				document.querySelector('#walk-speech').textContent = speech;
 				document.querySelector('#walk-action').textContent = action ? '点「行动」' + action : '拖动左侧摇杆移动，靠近伙伴或物品时点「行动」';
 			};
-			canvas.fitScene = (aspect, scale, controls) => {
+			canvas.fitScene = (aspect, scale, controls, title = false) => {
+				home = title;
+				safeFrame.classList.toggle('home',home);
 				walking = controls;
 				stretch = scale;
 				sceneAspect = aspect;
 				const w = frame.clientWidth;
 				const h = frame.clientHeight;
-				const fill = (walking && w > h) || aspect < 1;
+				const fill = home || (walking && w > h) || aspect < 1;
 				stage.style.width = (fill ? w : Math.min(w, h * aspect)) + 'px';
 				canvas.style.height = (stretch * 100) + "%";
 				const playHeight = fill ? h : Math.min(h, w / aspect);
@@ -333,7 +340,7 @@
 			function fitCanvas() {
 				if (document.hidden || !recovery.hidden) return;
 				orientGame();
-				if (sceneAspect) canvas.fitScene(sceneAspect, stretch, walking);
+				if (sceneAspect) canvas.fitScene(sceneAspect, stretch, walking, home);
 				const dpr = window.devicePixelRatio || 1;
 				const ratio = navigator.maxTouchPoints > 0 ? Math.min(dpr, 2) : dpr;
 				const width = Math.max(1, Math.round(frame.clientWidth * ratio));

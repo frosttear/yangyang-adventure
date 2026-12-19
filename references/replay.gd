@@ -23,6 +23,14 @@ func run():
 	current_scene = title
 	var start := menu_button(title,"新的开始")
 	var resume := menu_button(title,"继续游戏")
+	if not title.portrait_title:
+		assert(title.title_buttons.size()==6)
+		for i in 3:
+			var left: Rect2 = title.title_buttons[2*i].get_rect()
+			var right: Rect2 = title.title_buttons[2*i+1].get_rect()
+			assert(left.position.y==right.position.y and left.end.x<right.position.x)
+			assert(left.size==right.size and left.position.x==resume.position.x)
+			assert(right.position.x==start.position.x)
 	for escape in [false, true]:
 		start.pressed.emit()
 		assert(title.cancel_start.has_focus() and not start.visible)
