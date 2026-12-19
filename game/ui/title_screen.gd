@@ -8,7 +8,7 @@ const ChapterSave := preload("res://game/core/chapter_save.gd")
 const TouchControls := preload("res://game/ui/touch_controls.gd")
 const FONT := preload("res://assets/ui/town-ui.otf")
 const MarketLoading := preload("res://game/ui/market_loading.gd")
-const STREET := preload("res://game/levels/market/market_scene.tscn")
+const STREET := "res://game/levels/market/market_scene.tscn"
 
 
 var starting := false
@@ -325,7 +325,7 @@ func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := 
 		get_viewport().gui_release_focus()
 		await loading.prepare()
 	Platform.current.game_view(get_window(), 548, 548, false)
-	var street := STREET.instantiate()
+	var street := (load(STREET) as PackedScene).instantiate()
 	street.checkpoint = checkpoint
 	street.replaying = replay
 	street.replay_detail = detail

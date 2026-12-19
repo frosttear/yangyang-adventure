@@ -590,8 +590,11 @@ func _show_market_ending_illustration() -> void:
 	next.position = Vector2(1007,255)
 	next.size = Vector2(240,70)
 	shade.add_child(next)
-	EndingCamera.mount(shade,preload("res://assets/market/market-ending.webp"),EndingCamera.Level.MARKET,next)
-	if not Platform.market_only:
+	var camera := EndingCamera.mount(shade,preload("res://assets/market/market-ending.webp"),EndingCamera.Level.MARKET,next)
+	if Platform.windmill_demo and Platform.current is Platform.WeChat:
+		Platform.current.prefetch_windmill()
+		camera.settled.connect(second_art.start.bind(self), CONNECT_ONE_SHOT)
+	elif not Platform.market_only:
 		second_art.start(self)
 
 

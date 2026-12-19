@@ -66,7 +66,12 @@ func run():
 	await process_frame
 	town._show_market_ending_illustration()
 	var ending = town.opening_layer.find_child("EndingCamera",true,false)
-	await frames(550)
+	if demo:
+		await frames(120)
+		check(town.second_art.textures.is_empty() and town.second_art.pending == 0)
+		await frames(460)
+	else:
+		await frames(550)
 	check(ending.finished)
 	await render_stage()
 	var proceed = town.opening_layer.find_children("*","Button",true,false)[0]

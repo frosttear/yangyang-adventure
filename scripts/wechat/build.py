@@ -37,14 +37,15 @@ def build(work):
     bridge = (ROOT / "scripts/wechat/windmill.js").read_text()
     story = (ROOT / "scripts/wechat/story_loader.js").read_text()
     source = loader.read_text()
-    # Download = 75%, engine and project initialization = 24%, restore = 1%.
+    # Report real milestones. Only the download exposes byte progress.
     for before, after in [
         (hook, hook + "\n" + bridge + "\ninstallWindmill(godotSdk, _api);"),
-        ("engine.init(executable),", "engine.init(executable).then(() => { this.percent += 15; }),"),
+        ("engine.init(executable),", "engine.init(executable).then(() => this._prepared('engine')),"),
         ("engine.preloadFile(mainPack, mainPack),",
-         "engine.preloadFile(mainPack, mainPack).then(() => { this.percent += 9; }),"),
+         "engine.preloadFile(mainPack, mainPack).then(() => this._prepared('pack')),"),
         ("      this._cleanupLoadingSurface();\n      // Restoring",
-         "      this.percent = 100;\n      this._drawLoading();\n      this._cleanupLoadingSurface();\n      // Restoring"),
+         "      await this._presentHandoff();\n      this._assertNotDisposed();\n"
+         "      this._cleanupLoadingSurface();\n      // Restoring"),
         ("export default Loader;", story),
     ]:
         if source.count(before) != 1:

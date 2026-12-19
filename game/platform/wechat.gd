@@ -55,6 +55,9 @@ func _art_failure(code: String, path: String) -> Texture2D:
 	if sdk != null: sdk.invalidateWindmill()
 	return null
 
+func prefetch_windmill() -> void:
+	if sdk != null: sdk.loadWindmill(true)
+
 func texture(host: Node, path: String) -> Texture2D:
 	if not path.begins_with("windmill/"):
 		return super.texture(host, path)

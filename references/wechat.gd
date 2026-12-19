@@ -6,7 +6,7 @@ const Save := preload("res://game/core/chapter_save.gd")
 class Storage:
 	var records := {}
 	var state := "ready"
-	func loadWindmill(): return self
+	func loadWindmill(_prefetch := false): return self
 	var phase := "download"
 	var archive := "user://wechat-test.zip"
 	var invalidated := false

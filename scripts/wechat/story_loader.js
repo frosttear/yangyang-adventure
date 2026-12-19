@@ -3,7 +3,9 @@ class StoryLoader extends Loader {
   constructor() {
     super();
     this.deck = [];
-    this.percent = 0;
+    this.phase = 1;
+    this.download = 0;
+    this.prepared = new Set();
     this.last = -1;
     this.walk = _api.createImage();
     this.walk.src = "images/loading-walk.png";
@@ -43,12 +45,36 @@ class StoryLoader extends Loader {
       const task = _api.loadSubpackage({name: "engine", success: resolve, fail: reject});
       if (task && typeof task.onProgressUpdate === "function") {
         task.onProgressUpdate(({progress}) => {
-          if (Number.isFinite(progress)) this.percent = Math.max(this.percent, Math.min(75, progress * .75));
+          if (this.phase === 1 && Number.isFinite(progress)) this.download = Math.max(this.download, Math.min(100, progress));
         });
       }
     });
-    this.percent = 75;
+    this.phase = 2;
     this._drawLoading();
+  }
+
+  _prepared(part) {
+    this.prepared.add(part);
+    if (this.prepared.size === 2) this.phase = 3;
+    this._drawLoading();
+  }
+
+  async _presentHandoff() {
+    // Present the final message before synchronous callMain takes the GL context.
+    this.phase = 4;
+    this._drawLoading();
+    await new Promise(resolve => setTimeout(resolve, 32));
+  }
+
+  _status() {
+    if (this.phase === 1) return ["准备进入羊羊的童话世界", this.download / 200];
+    if (this.phase === 2) {
+      if (this.prepared.has("engine")) return ["正在读取游戏资源", .65];
+      if (this.prepared.has("pack")) return ["正在启动游戏引擎", .65];
+      return ["正在准备游戏资源", .5];
+    }
+    if (this.phase === 3) return ["正在恢复本地数据", .8];
+    return ["正在打开主菜单", .9];
   }
 
   // The base loader calls this before download and before engine initialization.
@@ -92,8 +118,8 @@ class StoryLoader extends Loader {
     ctx.fill();
     ctx.strokeStyle = "#ab8662";
     ctx.stroke();
-    const progress = Math.floor(this.percent);
-    const distance = (width - 48) * progress / 100;
+    const [message, fraction] = this._status();
+    const distance = (width - 48) * fraction;
     ctx.fillStyle = "#e0c49a";
     ctx.fillRect(24, 49, width - 48, 8);
     ctx.fillStyle = "#24665e";
@@ -105,9 +131,9 @@ class StoryLoader extends Loader {
     ctx.fillStyle = "#3f2b20";
     ctx.font = "16px sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(progress === 100 ? "正在进入羊羊的童话世界" : "准备进入羊羊的童话世界", 18, 85);
+    ctx.fillText(message, 18, 85);
     ctx.textAlign = "right";
-    ctx.fillText(progress + "%", width - 18, 85);
+    ctx.fillText(this.phase + " / 4", width - 18, 85);
     ctx.restore();
     this._blit();
   }
