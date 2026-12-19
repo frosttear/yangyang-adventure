@@ -94,8 +94,8 @@ func _home() -> void:
 		_text("使用存档码在设备间转移进度。",195,24)
 	_button("复制存档码",90,275,390,_copy,not local)
 	_button("粘贴存档码",520,275,390,_paste)
-	_button("历史备份",90,363,390,_history,Transfer.history().is_empty())
-	_button("返回主菜单",520,363,390,_close).grab_focus()
+	_button("历史备份",305,363,390,_history,Transfer.history().is_empty())
+	_button("返回主菜单",740,16,240,_close).grab_focus()
 	if exchange.supports_files(): notice.text = "换设备时，在新设备导入文件或粘贴存档码。"
 
 func _history() -> void:
@@ -120,7 +120,9 @@ func _preview(value: String) -> void:
 	_text("临时体验可从日志退出，回到标题后不保留体验进度。",276,23)
 	_text("替换会保留已解锁结局，并备份原存档，最多保留五份。",317,23)
 	_button("临时体验",48,380,280,_try.bind(record))
-	_button("替换存档" if local else "导入存档",360,380,280,_replace.bind(record))
+	var replace := _button("替换存档" if local else "导入存档",360,380,280,_replace.bind(record))
+	var styles := preload("res://game/ui/button_style.gd")
+	styles.paint(replace, styles.CLAY if local else styles.HONEY)
 	_button("取消",672,380,280,_home).grab_focus()
 
 func _try(record: Dictionary) -> void:

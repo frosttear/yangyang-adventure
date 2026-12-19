@@ -2,6 +2,7 @@ extends Control
 
 const Platform := preload("res://game/platform/platform.gd")
 
+const Buttons := preload("res://game/ui/button_style.gd")
 const Logo := preload("res://game/ui/title_logo.gd")
 const ChapterSave := preload("res://game/core/chapter_save.gd")
 const TouchControls := preload("res://game/ui/touch_controls.gd")
@@ -40,23 +41,18 @@ func _ready() -> void:
 	_add_version()
 
 	var checkpoint := ChapterSave.load_checkpoint()
-	var start := _menu_button("新的开始", 291)
-	var resume := _menu_button("加载存档", 382)
+	var start := _menu_button("新的开始")
+	var resume := _menu_button("继续游戏")
 	resume.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	resume.pressed.connect(_start_game.bind(checkpoint))
-	var replay := _menu_button("章节重玩", 291)
-	replay.position.x = 396
+	var replay := _menu_button("章节重玩")
 	replay.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	replay.pressed.connect(_show_chapters)
-	var arcade := _menu_button("小游戏合集", 382)
-	arcade.position.x = 396
+	var arcade := _menu_button("小游戏合集")
 	arcade.pressed.connect(_show_arcade)
 	var memories := preload("res://game/core/memories.gd").sync()
-	var gallery := _menu_button("场景回顾",473)
-	gallery.size = Vector2(255,66)
-	var manage := _menu_button("存档管理",473)
-	manage.position.x = 396
-	manage.size.y = 66
+	var gallery := _menu_button("场景回顾")
+	var manage := _menu_button("存档管理")
 	manage.pressed.connect(func(): preload("res://game/ui/save_manager.gd").new().open(self,manage))
 	gallery.pressed.connect(_show_gallery.bind(gallery,memories))
 	title_buttons = [start,resume,replay,arcade,gallery,manage]
@@ -66,6 +62,9 @@ func _ready() -> void:
 	else:
 		start.pressed.connect(_confirm_start.bind(resume))
 		resume.grab_focus()
+		title_buttons[0] = resume
+		title_buttons[1] = start
+	Buttons.apply(title_buttons[0], true)
 	_layout_touch_title()
 
 
@@ -124,7 +123,7 @@ func _confirm_start(resume: Button) -> void:
 	var confirm := _menu_button("确认重新开始", 208)
 	confirm.reparent(card, false)
 	confirm.position.x = 425
-	confirm.add_theme_stylebox_override("normal", _button_style(Color("#93452e")))
+	Buttons.paint(confirm, Buttons.CLAY)
 	confirm.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
 	responsive_popup = card
 	_fit_popup(card)
@@ -200,7 +199,9 @@ func _show_chapters() -> void:
 		tab.size = Vector2(408,47) if not portrait else Vector2(320,46)
 		tab.toggle_mode = true
 		tab.button_group = tabs
-		tab.add_theme_stylebox_override("pressed", _button_style(Color("#176357")))
+		tab.add_theme_stylebox_override("pressed", _button_style(Color(Buttons.TEAL[0])))
+		for state in ["pressed", "hover_pressed"]:
+			tab.add_theme_color_override("font_"+state+"_color", Color(Buttons.TEAL[3]))
 		tab.add_theme_stylebox_override("hover_pressed", tab.get_theme_stylebox("pressed"))
 		tab.toggled.connect(func(active: bool) -> void:
 			if active:
@@ -237,14 +238,14 @@ func _show_chapters() -> void:
 
 
 
-func _menu_button(label: String, y: float) -> Button:
+func _menu_button(label: String, y := 0.0) -> Button:
 	var start := Button.new()
 	start.text = label
 	start.position = Vector2(119, y)
 	start.size = Vector2(255, 76)
 	start.add_theme_font_override("font", FONT)
 	start.add_theme_font_size_override("font_size", 31)
-	preload("res://game/ui/button_style.gd").apply(start)
+	Buttons.apply(start)
 	add_child(start)
 	return start
 
@@ -264,32 +265,44 @@ func _layout_touch_title() -> void:
 	TouchControls.fit_touch_title(get_window())
 	var portrait := get_window().size.y > get_window().size.x
 	portrait_title = portrait
-	if not portrait_title:
-		var logo := get_node_or_null("TitleLogo") as Control
-		if logo:
-			logo.position = Vector2(127,121)
-			logo.size = Vector2(516,144)
-		for i in title_buttons.size():
-			var b := title_buttons[i]
-			b.position = [Vector2(119,291),Vector2(119,382),Vector2(396,291),Vector2(396,382),Vector2(119,473),Vector2(396,473)][i]
-			b.size = Vector2(255,66)
-		return
-	var virtual_size := get_window().content_scale_size
 	var logo := get_node_or_null("TitleLogo") as Control
-	if logo:
-		logo.size = Vector2(virtual_size.x-72,165)
-		logo.position = Vector2(36,virtual_size.y*0.13)
-	var button_w := virtual_size.x-72
-	var button_h := 66.0
-	var gap := 18.0
-	var total := title_buttons.size()*button_h+(title_buttons.size()-1)*gap
+	if not logo or title_buttons.is_empty(): return
+	var viewport := Vector2(get_window().content_scale_size)
 	var footer := get_node("BuildVersion") as Label
-	var bottom := virtual_size.y - footer.get_combined_minimum_size().y - 36.0
-	var start_y := minf(bottom - total, maxf(virtual_size.y*0.43,(virtual_size.y-total)*0.57))
+	var center := viewport.x / 2 if portrait else 385.0
+	var width := viewport.x * 0.80 if portrait else 510.0
+	var top := 226.0
+	if portrait:
+		var total := 82 + (title_buttons.size()-1)*92
+		top = minf(viewport.y - footer.get_combined_minimum_size().y - 36 - total, viewport.y*0.42)
+		logo.size = Vector2(viewport.x-72,165)
+		logo.position = Vector2(36,minf(viewport.y*0.13,top-195))
+	else:
+		logo.size = Vector2(516,144)
+		logo.position = Vector2(127,top-162)
 	for i in title_buttons.size():
 		var button := title_buttons[i]
-		button.position = Vector2(36,start_y+i*(button_h+gap))
-		button.size = Vector2(button_w,button_h)
+		var last := i == title_buttons.size()-1
+		var x := center
+		var y := top
+		var w := width
+		var h := 82.0 if portrait else 74.0
+		if i > 0:
+			h = 76.0 if portrait else 64.0
+			if portrait:
+				y += 98 + (i-1)*92
+			elif last:
+				y += 244
+			else:
+				w = 245
+				x += -132.5 if i%2 else 132.5
+				y += 90 + floorf((i-1)/2.0)*76
+			if last:
+				w *= 0.62
+				h = 72 if portrait else 56
+		button.add_theme_font_size_override("font_size", 33 if i == 0 else (25 if last else 29))
+		button.size = Vector2(w,h)
+		button.position = Vector2(x-w/2,y)
 
 
 func _button_style(color: Color) -> StyleBoxFlat:
