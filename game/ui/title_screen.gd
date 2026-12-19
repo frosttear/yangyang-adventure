@@ -15,8 +15,9 @@ var portrait_title := false
 var title_buttons: Array[Button] = []
 var responsive_popup: Control
 var chapter_picker: ColorRect
-var chapter_picker_portrait := false
-var chapter_level := -1
+var chapter_scroll: ScrollContainer
+var replay_button: Button
+var replay_entries: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -51,9 +52,9 @@ func _ready() -> void:
 		start.pressed.connect(_confirm_start.bind(resume))
 	else:
 		start.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
-	var replay := _menu_button("章节重玩")
-	replay.disabled = checkpoint == ChapterSave.Checkpoint.NONE
-	replay.pressed.connect(_show_chapters)
+	replay_button = _menu_button("章节重玩")
+	replay_button.disabled = checkpoint == ChapterSave.Checkpoint.NONE
+	replay_button.pressed.connect(_show_chapters)
 	var arcade := _menu_button("小游戏合集")
 	arcade.pressed.connect(_show_arcade)
 	var memories := preload("res://game/core/memories.gd").sync()
@@ -61,7 +62,7 @@ func _ready() -> void:
 	var manage := _menu_button("存档管理")
 	manage.pressed.connect(func(): preload("res://game/ui/save_manager.gd").new().open(self,manage))
 	gallery.pressed.connect(_show_gallery.bind(gallery,memories))
-	title_buttons.append_array([start,replay,arcade,gallery,manage])
+	title_buttons.append_array([start,replay_button,arcade,gallery,manage])
 	title_buttons[0].grab_focus()
 	Buttons.apply(title_buttons[0], true)
 	_layout_touch_title()
@@ -86,7 +87,10 @@ func _add_version() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if cancel_start and event.is_action_pressed("ui_cancel"):
+	if is_instance_valid(chapter_picker) and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_picker_back()
+	elif cancel_start and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		cancel_start.pressed.emit()
 
@@ -153,88 +157,127 @@ func _show_arcade() -> void:
 	get_tree().change_scene_to_node(arcade)
 
 
-func _show_chapters() -> void:
-	if is_instance_valid(chapter_picker):
-		chapter_picker.queue_free()
-	else:
-		chapter_level = -1
-	var picker := ColorRect.new()
-	chapter_picker = picker
-	picker.color = Color("#291e17ee")
-	add_child(picker)
-	picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var page := Control.new()
-	picker.add_child(page)
-	var viewport := Vector2(get_window().content_scale_size)
-	var portrait := viewport.y > viewport.x
-	chapter_picker_portrait = portrait
-	page.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	page.size = Vector2(680,760) if portrait else Vector2(1076,510)
-	var chapters := ChapterSave.replay_chapters()
-	var names := ["第一关　石板集市", "第二关　照片外的朋友", "第三关　寄给明年的我", "第四关　门外的第五只爪", "第五关　潮汐窗", "第六关　积木花园", "第七关　雨夜里的脚步声", "第八关　初雪，轮到我躲了"]
-	var tabs := ButtonGroup.new()
-	var entries: Array[Button] = []
-	for i in chapters.size():
-		var entry := chapters[i]
-		var chapter_group := 0 if i<=4 else 1+(i-5)/4
-		var slot := i if chapter_group==0 else (i-5)%4
-		var button := _menu_button(entry.title,12+(i if i<=4 else (i-1)%4)*83 if not portrait else 226+slot*64)
-		button.reparent(page, false)
-		button.position.x = 456 if not portrait else 18
-		button.size = Vector2(620,70) if not portrait else Vector2(644,58)
-		button.add_theme_font_size_override("font_size",26 if not portrait else 27)
-		button.pressed.connect(_start_game.bind(entry.checkpoint, true, entry.detail))
-		button.hide()
-		entries.append(button)
-	var latest := maxi(0, chapters.size()-2)/4
-	if chapter_level < 0:
-		chapter_level = latest
-	chapter_level = clampi(chapter_level, 0, latest)
-	for level in latest+1:
-		var tab := _menu_button(names[level],10+level*51 if not portrait else 8+(level/2)*52)
-		tab.reparent(page, false)
-		tab.position.x = 0 if not portrait else 10+(level%2)*330
-		tab.add_theme_font_size_override("font_size",26 if not portrait else 24)
-		tab.size = Vector2(408,47) if not portrait else Vector2(320,46)
-		tab.toggle_mode = true
-		tab.button_group = tabs
-		tab.add_theme_stylebox_override("pressed", _button_style(Color(Buttons.TEAL[0])))
-		for state in ["pressed", "hover_pressed"]:
-			tab.add_theme_color_override("font_"+state+"_color", Color(Buttons.TEAL[3]))
-		tab.add_theme_stylebox_override("hover_pressed", tab.get_theme_stylebox("pressed"))
-		tab.toggled.connect(func(active: bool) -> void:
-			if active:
-				chapter_level = level
-			for i in range(0 if level==0 else level*4+1, mini(entries.size(),level*4+5)):
-				entries[i].visible = active)
-		if level == chapter_level:
-			tab.button_pressed = true
-			tab.grab_focus()
-	var back := _menu_button("返回主菜单",425 if not portrait else 686)
-	back.reparent(page, false)
-	back.position.x = 0 if not portrait else 180
-	if portrait: back.size = Vector2(320,58)
-	var note := Label.new()
-	note.text = "重玩不会覆盖存档。可在任务日志中退出。"
-	note.add_theme_font_override("font", FONT)
-	note.add_theme_font_size_override("font_size",23 if not portrait else 22)
-	note.position = Vector2(456,445) if not portrait else Vector2(14,620)
-	if portrait: note.size = Vector2(652,48)
-	page.add_child(note)
-	back.pressed.connect(func() -> void:
-		chapter_level = -1
-		chapter_picker = null
-		picker.queue_free()
-		for child in get_children():
-			if child is Button:
-				child.show()
-		get_children().filter(func(child): return child is Button)[2].grab_focus())
-	for child in get_children():
-		if child is Button:
-			child.hide()
-	responsive_popup = page
-	_fit_popup(page)
+const LEVEL_NAMES := ["第一关　石板集市", "第二关　照片外的朋友", "第三关　寄给明年的我", "第四关　门外的第五只爪",
+	"第五关　潮汐窗", "第六关　积木花园", "第七关　雨夜里的脚步声", "第八关　初雪，轮到我躲了"]
 
+
+func _show_chapters() -> void:
+	replay_entries = ChapterSave.replay_chapters()
+	if replay_entries.is_empty(): return
+	for button in title_buttons:
+		button.hide()
+	chapter_picker = ColorRect.new()
+	chapter_picker.color = Color("#291e17ef")
+	add_child(chapter_picker)
+	chapter_picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_render_picker()
+
+
+func _picker_back() -> void:
+	chapter_picker.queue_free()
+	chapter_picker = null
+	responsive_popup = null
+	replay_entries.clear()
+	for button in title_buttons:
+		button.show()
+	replay_button.grab_focus()
+
+
+func _picker_label(parent: Control, text: String, area: Rect2, size_pt: int, ink: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", FONT)
+	label.add_theme_font_size_override("font_size", size_pt)
+	label.add_theme_color_override("font_color", ink)
+	label.position = area.position
+	label.size = area.size
+	parent.add_child(label)
+	return label
+
+
+func _render_picker() -> void:
+	var index := 0
+	var offset := 0.0
+	if is_instance_valid(responsive_popup):
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus:
+			index = int(focus.get_meta("chapter", -1))
+		var bar := chapter_scroll.get_v_scroll_bar()
+		offset = bar.value / maxf(1,bar.max_value-bar.page)
+		responsive_popup.hide()
+		responsive_popup.queue_free()
+	var viewport := get_window().content_scale_size
+	var portrait := portrait_title
+	var width := 660 if portrait else 1080
+	var height := viewport.y - 40
+	var top := 112 if portrait else 80
+	var columns := 1 if portrait else 2
+	var stride := 96 if portrait else 76
+	var w := 620 if portrait else 506
+	var page := Control.new()
+	responsive_popup = page
+	chapter_picker.add_child(page)
+	page.size = Vector2(width,height)
+	var paper := Color("#fff0d0")
+	_picker_label(page,"章节重玩",Rect2(10,0,300,68),40,paper)
+	var back := _menu_button("返回主菜单")
+	back.reparent(page,false)
+	back.add_theme_font_size_override("font_size",26)
+	back.position = Vector2(width-222,4)
+	back.size = Vector2(210,62)
+	back.pressed.connect(_picker_back)
+	_picker_label(page,"重玩不会覆盖存档。可在任务日志中退出。",Rect2(10,height-58,width-20,58),
+		25 if portrait else 22,paper).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	var scroll := ScrollContainer.new()
+	chapter_scroll = scroll
+	page.add_child(scroll)
+	scroll.position.y = top
+	scroll.size = Vector2(width,height-top-62)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.scroll_deadzone = 10
+	var list := Control.new()
+	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	scroll.add_child(list)
+	var y := 0
+	var target := back
+	for i in replay_entries.size():
+		# The prologue precedes 1-1 and does not count toward the four chapters per level.
+		var level := maxi(0,i-1)/4
+		var slot := 0 if i == 0 else (i-1)%4
+		if i == 0 or (level > 0 and slot == 0):
+			if i > 0:
+				y += 16
+			var heading := 72 if portrait else 56
+			_picker_label(list,LEVEL_NAMES[level],Rect2(12,y,width-40,heading),
+				32 if portrait else 28,Color("#ffcc85"))
+			y += heading
+		var entry := replay_entries[i]
+		var code := "序章" if i == 0 else "%d-%d" % [level+1,slot+1]
+		var title := String(entry.title).get_slice(" · ",1)
+		var button := _menu_button(title)
+		button.reparent(list,false)
+		button.mouse_filter = Control.MOUSE_FILTER_PASS
+		button.set_meta("chapter",i)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.add_theme_font_size_override("font_size",30 if portrait else 26)
+		button.position = Vector2(10+(slot%columns)*(w+26),y)
+		button.size = Vector2(2*w+26 if i == 0 and columns == 2 else w,stride-16)
+		for state in ["normal","hover","pressed"]:
+			button.get_theme_stylebox(state).content_margin_left = 116
+		var number := _picker_label(button,code,Rect2(16,0,80,button.size.y),27,Color("#286557"))
+		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.pressed.connect(_start_game.bind(entry.checkpoint,true,entry.detail))
+		if i == index:
+			target = button
+		if i == 0 or slot%columns == columns-1 or i == replay_entries.size()-1:
+			y += stride
+	list.custom_minimum_size = Vector2(width-30,y)
+	_fit_popup(page)
+	target.grab_focus()
+	scroll.set_deferred("scroll_vertical",roundi(offset*maxi(0,y-int(scroll.size.y))))
 
 
 func _menu_button(label: String, y := 0.0) -> Button:
@@ -325,9 +368,8 @@ func _fit_popup(panel: Control) -> void:
 func _resize_popup() -> void:
 	if not is_inside_tree(): return
 	if is_instance_valid(chapter_picker):
-		var portrait := get_window().size.y > get_window().size.x
-		if portrait != chapter_picker_portrait:
-			_show_chapters()
-			return
+		if responsive_popup.size.y != get_window().content_scale_size.y-40 or (responsive_popup.size.x == 660) != portrait_title:
+			_render_picker()
+		return
 	if is_instance_valid(responsive_popup):
 		_fit_popup(responsive_popup)

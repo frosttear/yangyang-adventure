@@ -2,6 +2,9 @@ extends SceneTree
 const Save = preload("res://game/core/chapter_save.gd")
 func _initialize():
 	call_deferred("run")
+func menu_button(title: Control, caption: String) -> Button:
+	return title.find_children("*", "Button", true, false).filter(func(b): return b.text == caption)[0]
+
 func run():
 	if FileAccess.file_exists(Save.SAVE_PATH):
 		push_error("测试需要独立的空存档目录。")
@@ -18,10 +21,11 @@ func run():
 	var title = load("res://game/ui/title_screen.tscn").instantiate()
 	root.add_child(title)
 	current_scene = title
-	var menu = title.find_children("*", "Button", true, false)
+	var start := menu_button(title,"新的开始")
+	var resume := menu_button(title,"继续游戏")
 	for escape in [false, true]:
-		menu[0].pressed.emit()
-		assert(title.cancel_start.has_focus() and not menu[0].visible)
+		start.pressed.emit()
+		assert(title.cancel_start.has_focus() and not start.visible)
 		if escape:
 			var event := InputEventAction.new()
 			event.action = "ui_cancel"
@@ -30,15 +34,17 @@ func run():
 		else:
 			title.cancel_start.pressed.emit()
 		await process_frame
-		assert(menu[1].has_focus() and menu[0].visible)
+		assert(resume.has_focus() and start.visible)
 		assert(FileAccess.get_file_as_bytes(Save.SAVE_PATH) == before)
-	menu[2].pressed.emit()
-	var buttons = title.find_children("*", "Button", true, false)
-	var snow = buttons.filter(func(b): return b.text.begins_with("第九章"))[0]
-	var first = buttons.filter(func(b): return b.text.begins_with("第一章"))[0]
-	assert(snow.visible and not first.visible)
-	buttons.filter(func(b): return b.text.begins_with("第一关"))[0].button_pressed = true
-	assert(not snow.visible and first.visible)
+	title.replay_button.pressed.emit()
+	await process_frame
+	var entries = title.chapter_scroll.find_children("*","Button",true,false)
+	assert(entries.size() == 13)
+	var first = entries[1]
+	assert(entries[0].get_child(0).text == "序章")
+	assert(first.text == "集市开张" and first.get_child(0).text == "1-1")
+	assert(entries[5].get_child(0).text == "2-1" and entries[12].get_child(0).text == "3-4")
+	assert(entries.all(func(b): return b.is_visible_in_tree()))
 	first.pressed.emit()
 	await scene_changed
 	var town = current_scene
@@ -64,7 +70,7 @@ func run():
 	journal.confirm.get_child(0).pressed.emit()
 	assert(not paused and FileAccess.get_file_as_bytes(Save.SAVE_PATH) == before)
 	await scene_changed
-	current_scene.find_children("*", "Button", true, false)[1].pressed.emit()
+	menu_button(current_scene,"继续游戏").pressed.emit()
 	await scene_changed
 	assert(not current_scene.replaying)
 	assert(current_scene.opening_layer.get_child(0).get_child(0).wish == 2)
@@ -76,7 +82,7 @@ func run():
 		title = load("res://game/ui/title_screen.tscn").instantiate()
 		root.add_child(title)
 		current_scene = title
-		title.find_children("*", "Button", true, false)[0].pressed.emit()
+		menu_button(title,"新的开始").pressed.emit()
 		if existing:
 			title.find_children("*", "Button", true, false).filter(func(b): return b.text=="确认重新开始")[0].pressed.emit()
 		await scene_changed
