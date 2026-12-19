@@ -165,7 +165,7 @@ func _refresh() -> void:
 			_button("上发条", Rect2(868,355,364,59), _act.bind(3), true)
 		S.END:
 			ending_shown.emit()
-			_ending_controls("第二关 cleared",next_level.emit,"水獭轻轻地说\n「洗五张吧。\n这回，我也要一张。」","水獭")
+			_ending_controls("第二关 cleared",Callable() if preload("res://game/platform/platform.gd").windmill_demo else next_level.emit,"水獭轻轻地说\n「洗五张吧。\n这回，我也要一张。」","水獭")
 			if game.flags & Puzzle.TEST_PHOTO:
 				_button("试拍照",Rect2(1007,264,240,60),_show_album.bind(2))
 	if s in HINTS:

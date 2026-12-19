@@ -605,8 +605,9 @@ func _market_title() -> void:
 
 func _start_windmill(detail := Vector2i.ZERO) -> void:
 	var story := preload("res://game/levels/windmill/windmill.gd").new()
-	story.ending_shown.connect(snow_art.start.bind(self))
-	story.next_level.connect(_start_snow)
+	if not Platform.windmill_demo:
+		story.ending_shown.connect(snow_art.start.bind(self))
+		story.next_level.connect(_start_snow)
 	_start_book(story, detail, second_art, ChapterSave.Checkpoint.WINDMILL, story.S.END)
 
 

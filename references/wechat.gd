@@ -5,6 +5,9 @@ const Save := preload("res://game/core/chapter_save.gd")
 
 class Storage:
 	var records := {}
+	var state := "ready"
+	func loadWindmill(): return self
+	func windmillBytes(path): return FileAccess.get_file_as_bytes("res://assets/" + path)
 	var full := false
 	func storageGet(key, fallback): return records.get(key, fallback)
 	func storageSet(key, value):
@@ -35,5 +38,39 @@ func run() -> void:
 	await process_frame
 	assert(title.find_child("EndingCamera",true,false) != null)
 	assert(wx.write(Save.SAVE_PATH, PackedByteArray()) and not wx.exists(Save.SAVE_PATH))
+	title.queue_free()
+	await process_frame
+	Platform.market_only = false
+	Platform.windmill_demo = true
+	assert(wx.write(Save.SAVE_PATH, PackedByteArray([1,6,16,3])))
+	title = load("res://game/ui/title_screen.tscn").instantiate()
+	root.add_child(title)
+	await process_frame
+	title.title_buttons[3].pressed.emit()
+	await process_frame
+	var gallery = title.get_node("SceneGallery")
+	assert(gallery.cards.size() == 2 and gallery.pictures.size() == 2)
+	gallery.closed.emit()
+	await process_frame
+	title.queue_free()
+	await process_frame
+	wx.sdk.state = "failed"
+	var town = load("res://game/levels/market/market_scene.tscn").instantiate()
+	town.checkpoint = Save.load_checkpoint()
+	root.add_child(town)
+	await process_frame
+	var book = town.opening_layer.get_child(0).get_child(0)
+	assert(book.busy and "加载失败" in book.loading)
+	assert(Save.load_windmill() == Vector2i(16,3))
+	wx.sdk.state = "ready"
+	for button in book.buttons.get_children():
+		if button.text == "重试": button.pressed.emit()
+	for i in 20: await process_frame
+	assert(not book.busy and book.game.stage == Save.Wind.END)
+	town.queue_free()
+	await process_frame
+	await create_timer(0.5).timeout
+	OS.delay_msec(200)
+	await process_frame
 	print("WECHAT PASS")
 	quit()

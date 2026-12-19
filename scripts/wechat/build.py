@@ -1,4 +1,4 @@
-"""Build the standalone market edition without changing the Web preset."""
+"""Build the two-level WeChat edition without changing the Web preset."""
 import hashlib, json, os, pathlib, shutil, subprocess, tempfile, urllib.request, zipfile
 
 Path = pathlib.Path
@@ -32,6 +32,12 @@ def build(work):
     extract(ENGINE, project / "addons/godot_mini_game/engine")
     shutil.copy(ROOT / "web/icons/yangyang-192.png",
                 project / "addons/godot_mini_game/templates/common/images/logo.png")
+    loader = project / "addons/godot_mini_game/templates/common/js/loader.js"
+    hook = "const godotSdk = new GodotSDK();"
+    bridge = (ROOT / "scripts/wechat/windmill.js").read_text()
+    if loader.read_text().count(hook) != 1:
+        raise ValueError("Missing SDK installation hook")
+    loader.write_text(loader.read_text().replace(hook, hook + "\n" + bridge + "\ninstallWindmill(godotSdk, _api);"))
     shutil.copytree(ROOT / "game", project / "game")
     for folder in ("shared", "market", "audio", "characters", "ui"):
         shutil.copytree(ROOT / "assets" / folder, project / "assets" / folder)
@@ -40,7 +46,7 @@ def build(work):
             imp.write_text(imp.read_text().replace("compress/mode=0", "compress/mode=1"))
     shutil.copy(ROOT / "project.godot", project)
     preset = (ROOT / "export_presets.cfg").read_text()
-    preset = preset.replace('custom_features=""', 'custom_features="wechat,market_only"')
+    preset = preset.replace('custom_features=""', 'custom_features="wechat,windmill_demo"')
     preset = preset.replace('exclude_filter="', 'exclude_filter="addons/*,')
     preset = preset.replace('html/custom_html_shell="res://web/loading_shell.html"', 'html/custom_html_shell=""')
     (project / "export_presets.cfg").write_text(preset)
@@ -64,8 +70,21 @@ def build(work):
         raise ValueError("Unexpected AppID")
     with zipfile.ZipFile(output / "engine/godot.zip") as package:
         settings = package.read("project.binary")
-        if b"wechat" not in settings or b"market_only" not in settings or package.testzip():
+        if b"wechat" not in settings or b"windmill_demo" not in settings or package.testzip():
             raise ValueError("Invalid WeChat market package")
+        if any(name.startswith("assets/windmill/") for name in package.namelist()):
+            raise ValueError("Windmill art duplicated in startup pack")
+    folder = output / "windmill"
+    folder.mkdir()
+    (folder / "game.js").touch()
+    for image in (ROOT / "assets/windmill").glob("*.webp"):
+        shutil.copy(image, folder)
+    config = output / "game.json"
+    game = json.loads(config.read_text())
+    game["subpackages"].append({"root": "windmill/", "name": "windmill"})
+    config.write_text(json.dumps(game, indent=2) + "\n")
+    if "installWindmill(godotSdk" not in (output / "js/loader.js").read_text():
+        raise ValueError("Missing windmill loader")
     dest = ROOT / "build/wechat"
     if dest.exists():
         if dest.is_symlink() or not (dest / ".godot-mini-game-export.json").is_file():

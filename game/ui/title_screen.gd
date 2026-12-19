@@ -57,7 +57,11 @@ func _ready() -> void:
 	replay_button.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	replay_button.pressed.connect(_show_chapters)
 	var memories := preload("res://game/core/memories.gd").sync()
-	if Platform.market_only:
+	if Platform.windmill_demo:
+		var album := _menu_button("场景回顾")
+		album.pressed.connect(_show_gallery.bind(album,mini(memories,2)))
+		title_buttons.append_array([start,replay_button,album])
+	elif Platform.market_only:
 		var ending := _menu_button("回顾结局")
 		ending.disabled = memories == 0
 		ending.pressed.connect(_market_album)

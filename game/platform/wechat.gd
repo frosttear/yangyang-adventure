@@ -44,3 +44,24 @@ func copy_code(value: String, done: Callable) -> void:
 	if sdk != null: sdk.setClipboard(value)
 	# setClipboard has no completion result. Keep manual copy available.
 	done.call(false)
+
+# Spread decoding over frames. The scene owns the textures, not the global SDK.
+var last_decode := -1
+
+func texture(host: Node, path: String) -> Texture2D:
+	if not path.begins_with("windmill/"):
+		return super.texture(host, path)
+	if sdk == null: return null
+	var request = sdk.loadWindmill()
+	var tree := host.get_tree()
+	while request.state == "loading" or last_decode == Engine.get_process_frames():
+		await tree.process_frame
+		if not is_instance_valid(host) or not host.is_inside_tree(): return null
+	if request.state != "ready": return null
+	last_decode = Engine.get_process_frames()
+	var buffer = sdk.windmillBytes(path)
+	if buffer == null: return null
+	var bytes: PackedByteArray = buffer if buffer is PackedByteArray else JavaScriptBridge.js_buffer_to_packed_byte_array(buffer)
+	var image := Image.new()
+	if image.load_webp_from_buffer(bytes) != OK: return null
+	return ImageTexture.create_from_image(image)

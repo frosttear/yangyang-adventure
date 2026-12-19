@@ -44,10 +44,11 @@ func open(count: int) -> void:
 	add_child(album)
 	preload("res://game/ui/page_motion.gd").reveal(album)
 	title_label = _text(album,"场景回顾",Rect2(0,0,174,65),34,PAPER)
-	var note := "通关后，结局会收藏在这里。" if count==0 else "已收藏  %d / 8     ·     回顾不会改变冒险进度" % count
+	var total := 2 if preload("res://game/platform/platform.gd").windmill_demo else SCENES.size()
+	var note := "通关后，结局会收藏在这里。" if count==0 else "已收藏  %d / %d     ·     回顾不会改变冒险进度" % [count,total]
 	note_label = _text(album,note,Rect2(190,0,660,65),23,PAPER,HORIZONTAL_ALIGNMENT_LEFT)
 	album_back = _button(album,"返回主菜单",Rect2(977,1,212,62),closed.emit)
-	for i in SCENES.size():
+	for i in total:
 		var card := _button(album,"",Rect2(0,0,280,205),_select.bind(i))
 		cards.append(card)
 		card.disabled = i>=count
@@ -199,6 +200,7 @@ func _layout_album() -> void:
 		var card := cards[i]
 		var gap := 15 if portrait_album else 20
 		card.position = Vector2((15 if portrait_album else 10)+(i%columns)*(card_size.x+gap),grid_top+(i/columns)*(card_size.y+gap))
+		if cards.size()==2 and not portrait_album: card.position.x += card_size.x+gap
 		card.size = card_size
 		for child in card.get_children():
 			if child is TextureRect:

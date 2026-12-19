@@ -170,6 +170,9 @@ func _tool_row(action: Callable, y: int, can_undo: bool, hint := "") -> void:
 func _ending_controls(title: String, proceed: Callable, message: String, speaker := "") -> void:
 	ClearScreen.stamp(buttons,title,Vector2(1010,30))
 	ClearScreen.spoken(buttons,art.textures,speaker,message,Vector2(1007,108 if speaker.is_empty() else 148),22)
+	if not proceed.is_valid():
+		_button("回到标题",Rect2(1007,342,240,70),_title,true)
+		return
 	_button("进入下一关",Rect2(1007,342,240,70),proceed,true)
 	_button("回到标题",Rect2(1007,432,240,70),_title)
 

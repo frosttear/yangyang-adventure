@@ -100,7 +100,8 @@ python3 -m http.server 8000 --directory build/web
 关联仓库后，EdgeOne 会在 `main` 更新时运行构建脚本并发布输出目录。脚本默认使用 Godot 4.7.2，自动下载编辑器和缺失的 Web 导出模板。本地可设置 `GODOT_BIN` 使用已安装的同版本编辑器。
 
 EdgeOne 产物以 gzip 形式发布引擎，由浏览器流式解压。引擎和加载脚本按内容哈希命名，可长期缓存。打包时递归检查全部发布文件，任一文件达到 25,000,000 字节即中止构建。
-### 微信小游戏首关版
+
+### 微信小游戏双关测试版
 
 使用 Godot 4.7.2、Python 3 和 Git。在仓库根目录运行以下命令。
 
@@ -110,11 +111,18 @@ GODOT=godot WX_APPID=你的小游戏AppID python3 scripts/wechat/build.py
 
 未设置 WX_APPID 时使用 touristappid 占位。首次构建从 GitHub 下载 [godot_for_minigame](https://github.com/AnranS/godot_for_minigame) v0.3.4 和 4.7.2 r2 模板并核对 SHA-256。可将脚本指定的两个原始 ZIP 放到 build/wechat-tools 或 YY_WX_CACHE 指定目录离线构建。
 
-微信开发者工具选择小游戏，导入 build/wechat。此目录每次构建都会重建，修改请保留在源码中。横屏测试新游戏、章节存档、重启续玩、重玩保护及吃点心后的结局回顾。存档使用微信本地存储，与 Web 版独立。
+微信开发者工具选择小游戏，导入 build/wechat。此目录每次构建都会重建，修改请保留在源码中。横屏测试首关通关后进入第二关、重启续玩、重玩保护及两关的结局回顾。存档使用微信本地存储，与 Web 版独立。
 
 ```sh
 godot --headless -s references/wechat.gd
 XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s references/market/regression.gd -- --market-only
 ```
 
-第一条使用模拟存储。第二条在 Linux 上用独立存档跑首关，可追加 --reverse 验证另一种任务顺序。
+上面两条分别验证模拟存储和旧版首关流程。双关版还需运行以下测试。
+
+```sh
+node references/wechat_package.cjs
+XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s references/windmill/regression.gd -- --wechat
+```
+
+游戏启动只需要主包及 engine。第二关 12 张 WebP 单独放在 windmill 分包。首次播放集市结局时开始请求，续玩和场景回顾共享同一下载状态，失败可重试。验证时清除分包缓存并保留存档，检查弱网下直读第二关、重试和回到标题。
