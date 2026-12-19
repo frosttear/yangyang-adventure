@@ -26,6 +26,9 @@ func run() -> void:
 	for mode in 3:
 		arcade._select_demo(mode)
 		arcade._launch_demo()
+		assert(arcade.demo.art == arcade.tide_art and not arcade.demo.campaign)
+		for key in arcade.Tide.TILES + ["tower","brass"]:
+			assert(arcade.demo.art.textures.has(key))
 		await test_mode(arcade.demo,mode)
 		arcade.demo.finished.emit()
 		await process_frame

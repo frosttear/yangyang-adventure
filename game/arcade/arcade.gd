@@ -5,21 +5,27 @@ const K := Generator.Kind
 # Each demo is a standalone 1280x548 Control that emits finished to return.
 const Tide := preload("res://game/levels/tide/tide_demo.gd")
 const DEMOS := [{
-	"title":"潮汐窗 · 三消",
+	"title":"潮汐窗 · 三消", "icon":"sun",
 	"description":"交换相邻窗片，让三枚相同图案连成一线。按顺序点亮潮标，连消也要算进去。",
 	"scene":Tide
 },{
-	"title":"镜像窗 · 三消",
+	"title":"镜像窗 · 三消", "icon":"diamond",
 	"description":"中线两侧同步交换。选一枚窗片，看对面的金框。试着用一次拨动，让另一侧的图案也连起来。",
 	"scene":Tide, "mode":Tide.Mode.MIRROR
 },{
-	"title":"涨落潮 · 三消",
+	"title":"涨落潮 · 三消", "icon":"moon",
 	"description":"涨潮时窗片上浮，退潮时向下落。每消一波就换向，连消也会换向。留意下一波的箭头。",
 	"scene":Tide, "mode":Tide.Mode.TIDAL
 }]
+const MenuView := preload("res://game/ui/touch_controls.gd")
+const MENU_HEIGHT := 1170.0
+var vertical_menu := false
+var menu_window := Vector2i.ZERO
+var info_offset := Vector2.ZERO
 var testing := false
 var demo_index := 0
 var demo: Control
+var tide_art := Art.new("tide",Tide.TILES+["tower","brass"])
 const NAMES := ["仓库推箱子","三猫合照","木纹路牌","冰面雪橇","旧压印机","汉诺塔","铜斗分水","工坊道岔","景车调度","戏台捉迷藏","无声弹板"]
 const UNLOCK_CHAPTERS := [2,5,9,10,12,21,27,30,30,32,32]
 const UNLOCK_HINTS := ["交信后","拼图时","修路牌时","冰场上","压印时","","","","","",""]
@@ -58,21 +64,59 @@ var preview := false
 var photo_size := Vector2i.ZERO
 
 func _ready() -> void:
-	preload("res://game/ui/touch_controls.gd").fit_game(get_window(),false)
-	size = Vector2(1280,548)
+	get_window().size_changed.connect(_resize_menu,CONNECT_DEFERRED)
 	add_child(sound)
 	add_child(buttons)
-	buttons.size = size
+	_fit_collection()
 	buttons.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(journal)
 	journal.hide()
+	preload("res://game/ui/page_motion.gd").reveal(self)
 	available = Generator.unlocked()
 	testing = available==0
 	art = Art.new("windmill",["old"])
 	art.updated.connect(_refresh)
 	rain_art.updated.connect(_refresh)
 	winter_art.updated.connect(_refresh)
+	tide_art.updated.connect(_tide_updated)
+	if testing: tide_art.start(self)
 	_refresh()
+
+func _tide_updated() -> void:
+	if not tide_art.pending and testing and not demo:
+		_refresh()
+
+func _resize_menu() -> void:
+	if not is_inside_tree() or playing or demo or menu_window == get_window().size: return
+	_fit_collection()
+	_refresh()
+
+
+func _fit_collection() -> void:
+	menu_window = get_window().size
+	vertical_menu = menu_window.y > menu_window.x
+	if not vertical_menu:
+		_fit_board()
+		return
+	MenuView.fit_touch_title(get_window())
+	size = Vector2(get_window().content_scale_size)
+	var fit := minf(1.0,(size.y-24)/MENU_HEIGHT)
+	buttons.size = Vector2(720,MENU_HEIGHT)
+	buttons.scale = Vector2.ONE*fit
+	buttons.position = (size-buttons.size*fit)/2
+	# Move the whole details panel below the grid, including its interactive controls.
+	info_offset = Vector2(35,704)-Vector2(608,114)
+
+
+func _fit_board() -> void:
+	vertical_menu = false
+	info_offset = Vector2.ZERO
+	MenuView.fit_game(get_window(),false)
+	size = Vector2(1280,548)
+	buttons.size = size
+	buttons.scale = Vector2.ONE
+	buttons.position = Vector2.ZERO
+
 
 func _input(event: InputEvent) -> void:
 	if demo: return
@@ -92,6 +136,8 @@ func _input(event: InputEvent) -> void:
 
 func _tab(show_tests: bool) -> void:
 	testing = show_tests
+	if testing: tide_art.start(self)
+	preload("res://game/ui/page_motion.gd").reveal(buttons,0.65)
 	_refresh()
 
 func _select_demo(i: int) -> void:
@@ -100,7 +146,13 @@ func _select_demo(i: int) -> void:
 
 func _launch_demo() -> void:
 	var entry: Dictionary = DEMOS[demo_index]
+	if entry.scene == Tide and tide_art.textures.size() < tide_art.names.size():
+		tide_art.start(self)
+		_refresh()
+		return
+	_fit_board()
 	demo = entry.scene.new()
+	if entry.scene == Tide: demo.set("art",tide_art)
 	if entry.has("mode"): demo.set("mode",entry.mode)
 	buttons.hide()
 	demo.connect("finished",_close_demo,CONNECT_ONE_SHOT)
@@ -109,6 +161,7 @@ func _launch_demo() -> void:
 func _close_demo() -> void:
 	demo.queue_free()
 	demo = null
+	_fit_collection()
 	buttons.show()
 	_refresh()
 
@@ -120,6 +173,7 @@ func _gallery() -> void:
 		buttons.show()
 	_clear_rig()
 	playing = false
+	_fit_collection()
 	preview = false
 	_refresh()
 
@@ -134,6 +188,11 @@ func _difficulty(i: int) -> void:
 	level = i
 	_refresh()
 
+func _begin_play() -> void:
+	if not playing: _fit_board()
+	playing = true
+
+
 func _new_round() -> void:
 	if kind>=available: return
 	if kind>=K.POINTS:
@@ -141,7 +200,7 @@ func _new_round() -> void:
 			winter_art.start(self)
 			_refresh()
 			return
-		playing = true
+		_begin_play()
 		buttons.hide()
 		winter = Winter.new()
 		add_child(winter)
@@ -158,10 +217,10 @@ func _new_round() -> void:
 			rain_art.start(self)
 			_refresh()
 			return
-		playing = true
+		_begin_play()
 		_water_round(level!=1)
 		return
-	playing = true
+	_begin_play()
 	if kind==K.HANOI:
 		initial = Generator.hanoi(level,initial)
 		_restart()
@@ -248,36 +307,110 @@ func _tile_rect(i: int) -> Rect2:
 	var extent := PHOTO_RECT.size / Vector2(photo_size)
 	return Rect2(PHOTO_RECT.position + Vector2(i%photo_size.x,i/photo_size.x)*extent,extent)
 
+func _category(caption: String, x: int, trials: bool) -> void:
+	var selected := testing == trials
+	var area := Rect2(372 if trials else 36,108,312,70) if vertical_menu else Rect2(x,24,210,64)
+	_button(caption,area,_tab.bind(trials))
+	var tab := buttons.get_child(-1) as Button
+	if vertical_menu: tab.add_theme_font_size_override("font_size",29)
+	for state in ["normal","pressed","hover"]:
+		var style := tab.get_theme_stylebox(state) as StyleBoxFlat
+		style.draw_center = false
+		style.shadow_size = 0
+		style.set_border_width_all(0)
+		style.border_width_bottom = 4 if selected or state != "normal" else 1
+		style.border_color = GOLD if selected or state != "normal" else Color("#d7bd98")
+		style.set_corner_radius_all(0)
+	for state in ["","hover_","pressed_","focus_"]:
+		tab.add_theme_color_override("font_"+state+"color", GOLD if selected else PAPER)
+	tab.get_theme_stylebox("focus").border_color = GOLD
+
+
+func _illustrate(button: Button,index: int) -> void:
+	var art_icon := preload("res://game/arcade/menu_art.gd").new(index)
+	button.add_child(art_icon)
+	art_icon.scale = Vector2.ONE * 0.74
+	art_icon.position = Vector2((button.size.x-47)/2,(button.size.y-78)/2-3)
+	for state in ["normal","hover","pressed"]:
+		button.get_theme_stylebox(state).content_margin_top += 39
+
+
+func _demo_icon(button: Button, entry: Dictionary) -> void:
+	var key: String = entry.get("icon","")
+	if not tide_art.textures.has(key): return
+	var tile := AtlasTexture.new()
+	tile.atlas = tide_art.textures[key]
+	tile.region = Tide.TILE_REGION
+	var icon := TextureRect.new()
+	icon.texture = tile
+	icon.mouse_filter = MOUSE_FILTER_IGNORE
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.size = Vector2.ONE * (78 if vertical_menu else 62)
+	icon.position = Vector2(32,(button.size.y-icon.size.y)/2)
+	button.add_child(icon)
+
+
+func _difficulty_picker() -> void:
+	for i in LEVELS.size():
+		_choice(LEVELS[i],Rect2(info_offset+Vector2(866+122*i,317),Vector2(122,59)),_difficulty.bind(i),level==i)
+		var segment := buttons.get_child(-1) as Button
+		for state in ["normal","hover","pressed","focus"]:
+			var style := segment.get_theme_stylebox(state) as StyleBoxFlat
+			style.shadow_size = 0
+			if i > 0:
+				style.corner_radius_top_left = 0
+				style.corner_radius_bottom_left = 0
+			if i < LEVELS.size()-1:
+				style.corner_radius_top_right = 0
+				style.corner_radius_bottom_right = 0
+				if state != "focus": style.border_width_right = 0
+
+
 func _refresh() -> void:
 	for child in buttons.get_children():
 		buttons.remove_child(child)
 		child.queue_free()
 	queue_redraw()
 	if not playing:
-		_button("返回主菜单",Rect2(991,28,224,62),_title)
-		_choice("剧情小游戏",Rect2(420,28,224,62),_tab.bind(false),not testing)
-		_choice("新玩法试玩",Rect2(661,28,224,62),_tab.bind(true),testing)
+		var start_area := Rect2(info_offset+Vector2(868,408),Vector2(364,70))
+		_button("返回主菜单",Rect2(460 if vertical_menu else 991,28,224,62),_title)
+		_category("剧情小游戏",414,false)
+		_category("新玩法试玩",635,true)
 		if testing:
 			for i in DEMOS.size():
-				_choice(DEMOS[i].title,Rect2(70,114+i*79,492,66),_select_demo.bind(i),i==demo_index)
-			_button("开始试玩",Rect2(868,408,364,70),_launch_demo,true)
+				var area := Rect2(36,220+i*154,648,124) if vertical_menu else Rect2(54,116+i*108,510,88)
+				_choice(DEMOS[i].title,area,_select_demo.bind(i),i==demo_index)
+				if vertical_menu: buttons.get_child(-1).add_theme_font_size_override("font_size",30)
+				_demo_icon(buttons.get_child(-1),DEMOS[i])
+			var assets_ready: bool = DEMOS[demo_index].scene != Tide or tide_art.textures.size() == tide_art.names.size()
+			var caption := "开始试玩" if assets_ready else ("加载中" if tide_art.pending else "点击重试")
+			_button(caption,start_area,_launch_demo,true)
+			buttons.get_child(-1).disabled = not assets_ready and tide_art.pending > 0
 			return
 		for i in NAMES.size():
-			var code := preload("res://game/core/chapter_save.gd").chapter_code(UNLOCK_CHAPTERS[i])
+			var code := Generator.Save.chapter_code(UNLOCK_CHAPTERS[i])
 			var text: String = NAMES[i] if i<available else NAMES[i]+"\n"+code+" "+UNLOCK_HINTS[i]+"解锁"
-			_choice(text,Rect2(35+(i%3)*188,114+(i/3)*98,180,86),_choose_kind.bind(i),i==kind and available>0)
+			var area := Rect2(35+(i%3)*188,114+(i/3)*98,180,86)
+			if vertical_menu: area = Rect2(35+(i%3)*222,208+(i/3)*122,206,106)
+			_choice(text,area,_choose_kind.bind(i),i==kind and available>0)
 			var tab := buttons.get_child(-1) as Button
 			tab.disabled = i>=available
-			if tab.disabled: tab.add_theme_font_size_override("font_size",18)
-		if available:
-			_row(LEVELS,_difficulty,317,level)
+			if tab.disabled:
+				tab.add_theme_font_size_override("font_size",21 if vertical_menu else 18)
+			else:
+				if vertical_menu: tab.add_theme_font_size_override("font_size",27)
+				_illustrate(tab,i)
+		if not available:
+			_button("去试玩",start_area,_tab.bind(true),true)
+		else:
+			_difficulty_picker()
 			var label := "开始游戏"
 			if kind==K.PHOTO and art.textures.is_empty(): label = "加载中" if art.pending else "重新加载合照"
 			if kind==K.RAIN and rain_art.textures.size()!=rain_art.names.size():
 				label = "加载中" if rain_art.pending else "重新加载分水棚"
 			if kind>=K.POINTS and winter_art.textures.size()!=winter_art.names.size():
 				label = "加载中" if winter_art.pending else "重新加载戏台"
-			_button(label,Rect2(868,408,364,70),_new_round,true)
+			_button(label,start_area,_new_round,true)
 			if (kind==K.PHOTO and art.pending) or (kind==K.RAIN and rain_art.pending) or (kind>=K.POINTS and winter_art.pending): buttons.get_child(-1).disabled = true
 		return
 	if kind>=K.RAIN: return
@@ -318,10 +451,15 @@ func _photo_board() -> void:
 	if mill.selected>=0: draw_rect(_tile_rect(mill.selected).grow(-3),GOLD,false,6)
 
 func _draw() -> void:
-	draw_texture_rect(preload("res://assets/ui/title.webp"),Rect2(0,0,1280,548),false)
-	draw_rect(Rect2(0,0,1280,548),Color("#261917bb"))
+	var backdrop := preload("res://assets/ui/title.webp")
+	var extent := size
+	if vertical_menu: extent.x = extent.y*backdrop.get_width()/backdrop.get_height()
+	draw_texture_rect(backdrop,Rect2((size-extent)/2,extent),false)
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#261917bb"))
 	if not playing:
-		_label("小游戏合集",Vector2(70,76),320,42,PAPER)
+		draw_set_transform(buttons.position,0,buttons.scale)
+		_label("小游戏合集",Vector2(36 if vertical_menu else 70,76),240 if vertical_menu else 320,42,PAPER)
+		draw_set_transform(buttons.position+info_offset*buttons.scale,0,buttons.scale)
 		_panel(Rect2(608,114,650,382),PAPER)
 		if testing:
 			_text(DEMOS[demo_index].title,646,174,540,34)
@@ -335,8 +473,10 @@ func _draw() -> void:
 			_label("随机初始斗向" if kind==K.RAIN else "每局随机出题",Vector2(622,451),235,22,TEAL)
 		else:
 			_text("从石板集市出发",650,200,555,34)
-			_text("把信交给蓝窗里的小熊，就能解锁第一个小游戏。之后遇到的新玩法也会收进这里。",650,266,525,25)
-		if not testing: _label("独立游玩，不影响剧情存档",Vector2(65,535),500,21,PAPER)
+			_text("在 1-2 把信交给蓝窗里的小熊，\n就能解锁第一个小游戏。",650,266,525,25)
+		draw_set_transform(buttons.position,0,buttons.scale)
+		if not testing:
+			_label("独立游玩，不影响剧情存档",Vector2(110,1140) if vertical_menu else Vector2(65,535),500,23 if vertical_menu else 21,PAPER)
 		return
 	if kind>=K.RAIN: return
 	_panel(Rect2(22,16,810,516),Color("#193b45f5"))
