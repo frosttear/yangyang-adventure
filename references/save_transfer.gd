@@ -17,6 +17,7 @@ func _run() -> void:
 	var incoming := {"raw":PackedByteArray([1,CP.TIDE,Save.Tide.Stage.FIRST,0,4,5]),"ends":4,"wish":2}
 	var code := T.code(incoming)
 	assert(T.parse(code)==incoming)
+	assert(T.describe(incoming).begins_with("5-"))
 	assert(T.parse(T.export_json(incoming))==incoming)
 	for bad in ["",code+"f",code.replace("YYA1","YYA2"),"{}","x".repeat(4097)]:
 		assert(not T.parse(bad))
@@ -26,6 +27,7 @@ func _run() -> void:
 	assert(Save.load_moves()==PackedByteArray([4,5]) and Save.wish()==2)
 	assert(T.history().is_empty())
 	var early := {"raw":PackedByteArray([1,CP.PROLOGUE]),"ends":0,"wish":-1}
+	assert(T.describe(early)=="1-1　集市开张")
 	Save.trial = early.duplicate(true)
 	assert(Save.wish()==-1)
 	assert(Save.save_checkpoint(CP.SNOW,Vector2i(Save.Snow.END,1)))

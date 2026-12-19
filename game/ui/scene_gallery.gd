@@ -73,8 +73,6 @@ func _placeholder(card: Button) -> void:
 func _load_card(i: int) -> void:
 	var card := cards[i]
 	card.disabled = true
-	var caption := card.get_node("Caption") as Label
-	caption.add_theme_color_override("font_color", INK)
 	card.text = "加载中…"
 	var key: String = Camera.END_KEYS[i+1]
 	if i==0:
@@ -86,7 +84,6 @@ func _load_card(i: int) -> void:
 		if i+1==Camera.Level.GARDEN: dock = art.textures.get("garden_end")
 		if art.textures.has(key): pictures[i] = art.textures[key]
 	card.disabled = false
-	caption.add_theme_color_override("font_color", PAPER)
 	if not pictures.has(i):
 		card.text = "点击重试"
 		return

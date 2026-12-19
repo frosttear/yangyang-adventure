@@ -253,9 +253,7 @@ func _render_picker() -> void:
 				32 if portrait else 28,Color("#ffcc85"))
 			y += heading
 		var entry := replay_entries[i]
-		var code := "序章" if i == 0 else "%d-%d" % [level+1,slot+1]
-		var title := String(entry.title).get_slice(" · ",1)
-		var button := _menu_button(title)
+		var button := _menu_button(entry.name)
 		button.reparent(list,false)
 		button.mouse_filter = Control.MOUSE_FILTER_PASS
 		button.set_meta("chapter",i)
@@ -265,7 +263,7 @@ func _render_picker() -> void:
 		button.size = Vector2(2*w+26 if i == 0 and columns == 2 else w,stride-16)
 		for state in ["normal","hover","pressed"]:
 			button.get_theme_stylebox(state).content_margin_left = 116
-		var number := _picker_label(button,code,Rect2(16,0,80,button.size.y),27,Color("#286557"))
+		var number := _picker_label(button,entry.code,Rect2(16,0,80,button.size.y),27,Color("#286557"))
 		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.pressed.connect(_start_game.bind(entry.checkpoint,true,entry.detail))
 		if i == index:

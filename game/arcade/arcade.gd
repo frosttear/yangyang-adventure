@@ -21,7 +21,8 @@ var testing := false
 var demo_index := 0
 var demo: Control
 const NAMES := ["仓库推箱子","三猫合照","木纹路牌","冰面雪橇","旧压印机","汉诺塔","铜斗分水","工坊道岔","景车调度","戏台捉迷藏","无声弹板"]
-const LOCKS := ["第二章交信后","第五章拼图时","第九章修路牌时","第十章冰场上","第十二章压印时","第二十一章","第二十七章","第三十章","第三十章","第三十二章","第三十二章"]
+const UNLOCK_CHAPTERS := [2,5,9,10,12,21,27,30,30,32,32]
+const UNLOCK_HINTS := ["交信后","拼图时","修路牌时","冰场上","压印时","","","","","",""]
 const LEVELS := ["轻松","进阶","挑战"]
 const RULES := [
 	"用方向键移动羊羊，把每只木箱推到圆环上。箱子只能推，不能拉。",
@@ -262,7 +263,8 @@ func _refresh() -> void:
 			_button("开始试玩",Rect2(868,408,364,70),_launch_demo,true)
 			return
 		for i in NAMES.size():
-			var text: String = NAMES[i] if i<available else NAMES[i]+"\n"+LOCKS[i]+"解锁"
+			var code := preload("res://game/core/chapter_save.gd").chapter_code(UNLOCK_CHAPTERS[i])
+			var text: String = NAMES[i] if i<available else NAMES[i]+"\n"+code+" "+UNLOCK_HINTS[i]+"解锁"
 			_choice(text,Rect2(35+(i%3)*188,114+(i/3)*98,180,86),_choose_kind.bind(i),i==kind and available>0)
 			var tab := buttons.get_child(-1) as Button
 			tab.disabled = i>=available
