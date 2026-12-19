@@ -27,6 +27,7 @@ var second_art := preload("res://game/levels/windmill/windmill_art.gd").new()
 var hud_theme := Theme.new()
 
 var started_ms := 0
+var initial_loading: CanvasLayer
 
 # A direct book resume does not need the market's actors, HUD or physics.
 func _ready() -> void:
@@ -126,21 +127,21 @@ func _start_windmill(detail := Vector2i.ZERO) -> void:
 
 
 func _start_snow(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/snow/snow.gd").new()
+	var story: Control = load("res://game/levels/snow/snow.gd").new()
 	story.ending_shown.connect(workshop_art.start.bind(self))
 	story.next_level.connect(_start_workshop)
 	_start_book(story, detail, snow_art, ChapterSave.Checkpoint.SNOW, story.S.END)
 
 
 func _start_workshop(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/workshop/workshop.gd").new()
+	var story: Control = load("res://game/levels/workshop/workshop.gd").new()
 	story.ending_shown.connect(tide_art.start.bind(self))
 	story.next_level.connect(_start_tide)
 	_start_book(story, detail, workshop_art, ChapterSave.Checkpoint.WORKSHOP, story.S.END)
 
 
 func _start_tide(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/tide/tide.gd").new()
+	var story: Control = load("res://game/levels/tide/tide.gd").new()
 	story.ending_shown.connect(garden_art.start.bind(self))
 	story.next_level.connect(_start_garden)
 	if not replaying: story.moves = ChapterSave.load_moves()
@@ -148,7 +149,7 @@ func _start_tide(detail := Vector2i.ZERO) -> void:
 
 
 func _start_garden(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/garden/garden.gd").new()
+	var story: Control = load("res://game/levels/garden/garden.gd").new()
 	story.ending_shown.connect(rain_art.start.bind(self))
 	story.next_level.connect(_start_rain)
 	story.music = music
@@ -156,13 +157,13 @@ func _start_garden(detail := Vector2i.ZERO) -> void:
 
 
 func _start_rain(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/rain/rain.gd").new()
+	var story: Control = load("res://game/levels/rain/rain.gd").new()
 	story.ending_shown.connect(first_snow_art.start.bind(self))
 	story.next_level.connect(_start_first_snow)
 	_start_book(story, detail, rain_art, ChapterSave.Checkpoint.RAIN, story.S.END)
 
 func _start_first_snow(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/first_snow/first_snow.gd").new()
+	var story: Control = load("res://game/levels/first_snow/first_snow.gd").new()
 	_start_book(story, detail, first_snow_art, ChapterSave.Checkpoint.FIRST_SNOW, story.S.END)
 
 
@@ -199,6 +200,10 @@ func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: Chapt
 	if started_ms:
 		print("[Windmill] scene ready ms=", Time.get_ticks_msec() - started_ms)
 		story.started_ms = started_ms
+	if initial_loading:
+		story.loading_progress.connect(initial_loading.show_progress)
+		story.loading_finished.connect(initial_loading.finish, CONNECT_ONE_SHOT)
+		initial_loading = null
 	_place_save_notice(8 + maxi(0, get_window().content_scale_size.y - TouchControls.SCENE_HEIGHT))
 	story.journal.replaying = replaying
 	story.begin(detail, art)

@@ -39,6 +39,27 @@ def extract(release, dest):
         archive.extractall(dest)
 
 
+# Long-edge bounds for small props only. Never rescale character sheets,
+# scenery or puzzle artwork with image-space coordinates.
+MARKET_LIMITS = {
+    "crate": 320, "awning": 512, "sill": 384, "pull": 384,
+    "rope_tight": 503, "rope_loose": 512,
+    "scarf_hung": 376, "scarf_falling": 432, "scarf_ground": 431,
+}
+
+
+def configure_imports(project):
+    market = project / "assets/market"
+    for imp in (project / "assets").rglob("*.import"):
+        if not imp.name.endswith((".png.import", ".webp.import", ".jpg.import")):
+            continue
+        settings = imp.read_text().replace("compress/mode=0", "compress/mode=1")
+        key = imp.name.removesuffix(".png.import")
+        if imp.parent == market and key in MARKET_LIMITS:
+            settings = settings.replace("process/size_limit=0", f"process/size_limit={MARKET_LIMITS[key]}")
+        imp.write_text(settings)
+
+
 def build(work):
     project = work / "source"
     output = work / "wechat"
@@ -69,9 +90,7 @@ def build(work):
     shutil.copytree(ROOT / "game", project / "game")
     for folder in ("shared", "market", "audio", "characters", "ui"):
         shutil.copytree(ROOT / "assets" / folder, project / "assets" / folder)
-    for imp in (project / "assets").rglob("*.import"):
-        if imp.name.endswith((".png.import", ".webp.import", ".jpg.import")):
-            imp.write_text(imp.read_text().replace("compress/mode=0", "compress/mode=1"))
+    configure_imports(project)
     shutil.copy(ROOT / "project.godot", project)
     preset = (ROOT / "export_presets.cfg").read_text()
     preset = preset.replace('custom_features=""', 'custom_features="wechat,windmill_demo"')

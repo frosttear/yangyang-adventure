@@ -82,6 +82,8 @@ func run() -> void:
 	var book = town.opening_layer.get_child(0).get_child(0)
 	assert(book.busy and "W02" in book.loading and wx.sdk.invalidated)
 	assert(Save.load_windmill() == Vector2i(16,3))
+	await create_timer(0.35).timeout
+	assert(not root.has_node("MarketLoading"))
 	wx.sdk.state = "ready"
 	for button in book.buttons.get_children():
 		if button.text == "重试": button.pressed.emit()
@@ -89,7 +91,8 @@ func run() -> void:
 	assert(not book.busy and book.game.stage == Save.Wind.END)
 	assert(book.art.textures.size() == 4 and book.art.textures.has("new"))
 	var archive = wx.windmill_zip
-	assert(archive != null)
+	assert(archive != null and wx.common_textures.size() == 2)
+	assert(await wx.texture(book, "windmill/cast.webp") == book.art.textures["cast"])
 	town.queue_free()
 	await process_frame
 	await create_timer(0.5).timeout
@@ -101,6 +104,7 @@ func run() -> void:
 	title.title_buttons[0].pressed.emit()
 	assert(root.has_node("MarketLoading") and current_scene == title)
 	await scene_changed
+	assert(wx.common_textures.is_empty())
 	assert(current_scene.show_opening and root.has_node("MarketLoading"))
 	await create_timer(0.4).timeout
 	assert(not root.has_node("MarketLoading"))

@@ -78,7 +78,10 @@ func run():
 	check(proceed.text == "进入下一关" and proceed.position.x > 900)
 	check(town.opening_layer.find_children("*","Label",true,false)[0].text == "第一关 cleared")
 	check(Save.load_checkpoint() == Save.Checkpoint.MARKET_LIT)
-	check(town.second_art.textures.size() == town.second_art.NAMES.size())
+	if demo:
+		check(town.second_art.textures.size() == 5 and not town.second_art.textures.has("beacon"))
+	else:
+		check(town.second_art.textures.size() == town.second_art.NAMES.size())
 	proceed.pressed.emit()
 	w=town.opening_layer.get_child(0).get_child(0)
 	await render_stage()

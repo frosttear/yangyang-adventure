@@ -73,7 +73,7 @@ func _ready() -> void:
 		arcade.pressed.connect(_show_arcade)
 		var gallery := _menu_button("场景回顾")
 		var manage := _menu_button("存档管理")
-		manage.pressed.connect(func(): preload("res://game/ui/save_manager.gd").new().open(self,manage))
+		manage.pressed.connect(func(): load("res://game/ui/save_manager.gd").new().open(self,manage))
 		gallery.pressed.connect(_show_gallery.bind(gallery,memories))
 		title_buttons.append_array([start,replay_button,arcade,gallery,manage])
 	title_buttons[0].grab_focus()
@@ -163,13 +163,13 @@ func _market_album() -> void:
 	back.reparent(layer,false)
 	back.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM,Control.PRESET_MODE_KEEP_SIZE,18)
 	back.pressed.connect(layer.queue_free)
-	camera.mount(layer,preload("res://assets/market/market-ending.webp"),camera.Level.MARKET,back)
+	camera.mount(layer,load("res://assets/market/market-ending.webp"),camera.Level.MARKET,back)
 
 
 func _show_gallery(entry: Button,count: int) -> void:
 	var menu := get_children().filter(func(child): return child is Button)
 	for item in menu: item.hide()
-	var album := preload("res://game/ui/scene_gallery.gd").new()
+	var album: Control = load("res://game/ui/scene_gallery.gd").new()
 	add_child(album)
 	album.closed.connect(func() -> void:
 		album.queue_free()
@@ -179,7 +179,7 @@ func _show_gallery(entry: Button,count: int) -> void:
 
 
 func _show_arcade() -> void:
-	var arcade := preload("res://game/arcade/arcade.gd").new()
+	var arcade: Node = load("res://game/arcade/arcade.gd").new()
 	get_tree().change_scene_to_node(arcade)
 
 
@@ -327,7 +327,6 @@ func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := 
 		await loading.prepare(checkpoint == ChapterSave.Checkpoint.WINDMILL)
 	Platform.current.game_view(get_window(), 548, 548, false)
 	var tree := get_tree()
-	if loading: tree.scene_changed.connect(loading.finish, CONNECT_ONE_SHOT)
 	if loading and checkpoint == ChapterSave.Checkpoint.WINDMILL:
 		print("[Windmill] overlay ms=", Time.get_ticks_msec() - started_ms)
 		var book_root := (load("res://game/core/adventure_root.gd") as GDScript).new() as Node
@@ -335,8 +334,10 @@ func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := 
 		book_root.replaying = replay
 		book_root.replay_detail = detail
 		book_root.started_ms = started_ms
+		book_root.initial_loading = loading
 		tree.change_scene_to_node(book_root)
 		return
+	if loading: tree.scene_changed.connect(loading.finish, CONNECT_ONE_SHOT)
 	var street := (load(STREET) as PackedScene).instantiate()
 	street.checkpoint = checkpoint
 	street.replaying = replay

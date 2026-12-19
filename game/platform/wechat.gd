@@ -45,12 +45,16 @@ func copy_code(value: String, done: Callable) -> void:
 	# setClipboard has no completion result. Keep manual copy available.
 	done.call(false)
 
-# Spread decoding over frames. The scene owns the textures, not the global SDK.
+# Keep only the two shared sheets for a same-session resume. Scenery stays
+# with the active book and is released at route boundaries.
+const COMMON := ["windmill/cast.webp", "windmill/places.webp"]
+var common_textures: Dictionary[String, Texture2D] = {}
 var windmill_zip: ZIPReader
 var last_decode := -1
 var windmill_error := ""
 
 func _art_failure(code: String, path: String) -> Texture2D:
+	common_textures.clear()
 	if windmill_zip:
 		windmill_zip.close()
 		windmill_zip = null
@@ -59,6 +63,9 @@ func _art_failure(code: String, path: String) -> Texture2D:
 	if sdk != null: sdk.invalidateWindmill()
 	return null
 
+func release_windmill() -> void:
+	common_textures.clear()
+
 func prefetch_windmill() -> void:
 	if sdk != null: sdk.loadWindmill(true)
 
@@ -66,6 +73,7 @@ func texture(host: Node, path: String) -> Texture2D:
 	if not path.begins_with("windmill/"):
 		return super.texture(host, path)
 	if sdk == null: return _art_failure("W01", path)
+	if common_textures.has(path): return common_textures[path]
 	var request = sdk.loadWindmill()
 	var tree := host.get_tree()
 	while request.state == "loading" or last_decode == Engine.get_process_frames():
@@ -88,6 +96,7 @@ func texture(host: Node, path: String) -> Texture2D:
 	var decoded_at := Time.get_ticks_usec()
 	var texture := ImageTexture.create_from_image(image)
 	print("[Windmill] ", path, " read/decode/upload us=", read_at-start, "/", decoded_at-read_at, "/", Time.get_ticks_usec()-decoded_at)
+	if path in COMMON: common_textures[path] = texture
 	return texture
 
 func loading_failure(level_name: String) -> String:

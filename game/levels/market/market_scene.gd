@@ -62,7 +62,7 @@ func _ready() -> void:
 
 	scarf.texture = preload("res://assets/market/scarf_hung.png")
 	scarf.position = SCARF_ON_AWNING
-	scarf.scale = Vector2.ONE * 0.077
+	scarf.scale = Vector2(752,727) * 0.077 / scarf.texture.get_size()
 	add_child(scarf)
 
 	dog.sprite_frames = SpriteFrames.new()
@@ -169,6 +169,7 @@ func _on_paw_contact() -> void:
 	scarf_state = ScarfState.FALLING
 	journal.update_task(SCARF_TASK, "到街上捡起围巾")
 	scarf.texture = preload("res://assets/market/scarf_falling.png")
+	scarf.scale = Vector2(864,722) * 0.077 / scarf.texture.get_size()
 	var fall := create_tween().set_parallel()
 	fall.tween_property(scarf, "position:x", SCARF_ON_STREET.x, 0.66)
 	fall.tween_property(scarf, "position:y", SCARF_ON_STREET.y - 16.0, 0.66).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -179,6 +180,7 @@ func _on_paw_contact() -> void:
 func _land_scarf() -> void:
 	scarf_state = ScarfState.ON_STREET
 	scarf.texture = preload("res://assets/market/scarf_ground.png")
+	scarf.scale = Vector2(862,635) * 0.077 / scarf.texture.get_size()
 	scarf.rotation = 0.0
 	scarf.position.y = GROUND_Y - scarf.texture.get_height() * scarf.scale.y * 0.5
 
@@ -211,12 +213,13 @@ func _talk_to_dog() -> void:
 func _build_dog_scarf() -> void:
 	# A front-facing neck wrap and hanging end reuse the original knit texture.
 	var knit := preload("res://assets/market/scarf_ground.png")
+	var ratio := knit.get_size() / Vector2(862,635)
 	var ends := Sprite2D.new()
 	ends.texture = knit
 	ends.region_enabled = true
-	ends.region_rect = Rect2(492, 270, 370, 365)
+	ends.region_rect = Rect2(Vector2(492,270) * ratio, Vector2(370,365) * ratio)
 	ends.position = Vector2(50, 28)
-	ends.scale = Vector2(0.11, 0.16)
+	ends.scale = Vector2(0.11, 0.16) / ratio
 	dog_scarf.add_child(ends)
 
 	var wrap := Polygon2D.new()
@@ -225,10 +228,12 @@ func _build_dog_scarf() -> void:
 		Vector2(22, -17), Vector2(33, -11), Vector2(59, -9), Vector2(75, -18),
 		Vector2(70, 1), Vector2(61, 11), Vector2(39, 9), Vector2(25, 1),
 	])
-	wrap.uv = PackedVector2Array([
+	var coords := PackedVector2Array([
 		Vector2(173, 160), Vector2(225, 188), Vector2(355, 231), Vector2(469, 213),
 		Vector2(448, 282), Vector2(403, 327), Vector2(302, 318), Vector2(208, 253),
 	])
+	for i in coords.size(): coords[i] *= ratio
+	wrap.uv = coords
 	dog_scarf.add_child(wrap)
 	dog_scarf.hide()
 	dog.add_child(dog_scarf)
@@ -250,7 +255,7 @@ func _on_dog_frame_changed() -> void:
 		cat.set_carrying_scarf(false)
 		scarf.position = Vector2(247, 430)
 		scarf.texture = preload("res://assets/market/scarf_ground.png")
-		scarf.scale = Vector2.ONE * 0.032
+		scarf.scale = Vector2(862,635) * 0.032 / scarf.texture.get_size()
 		scarf.show()
 	elif dog.frame == 4:
 		scarf.hide()
@@ -496,7 +501,7 @@ func _show_market_ending_illustration() -> void:
 	var camera := EndingCamera.mount(shade,preload("res://assets/market/market-ending.webp"),EndingCamera.Level.MARKET,next)
 	if Platform.windmill_demo and Platform.current is Platform.WeChat:
 		Platform.current.prefetch_windmill()
-		camera.settled.connect(second_art.start.bind(self), CONNECT_ONE_SHOT)
+		camera.settled.connect(second_art.start.bind(self, ["cast", "places", "river", "old", "map"]), CONNECT_ONE_SHOT)
 	elif not Platform.market_only:
 		second_art.start(self)
 

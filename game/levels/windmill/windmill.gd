@@ -120,6 +120,16 @@ func _enter(stage: int, save := true) -> void:
 	comment = ""
 	_refresh()
 	if preload("res://game/platform/platform.gd").windmill_demo:
+		# Retire scenery after leaving its part of the route.
+		var expired := {
+			S.LANDING: ["view", "old", "river"],
+			S.TOWER: ["harbor", "hehe_walk"],
+			S.HOME: ["beacon"],
+			S.GROUP: ["harbor", "otter_walk"],
+			S.CAMERA: ["river"],
+			S.END: ["view", "old", "map"],
+		}
+		for key in expired.get(stage, []): art.textures.erase(key)
 		_prefetch(stage)
 	if save:
 		checkpoint.emit(Vector2i(stage, game.flags))

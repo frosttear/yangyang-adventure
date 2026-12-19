@@ -67,6 +67,11 @@ func _progress(ratio: float) -> void:
 	cat.texture = FRAMES[int(ratio * 25) % FRAMES.size()]
 
 
+func show_progress(done: int, total: int) -> void:
+	label.text = "正在加载第二关  %d / %d" % [done, total]
+	_progress(float(done) / total)
+
+
 func prepare(windmill: bool) -> void:
 	if windmill:
 		label.text = "正在准备第二关…"
@@ -75,8 +80,8 @@ func prepare(windmill: bool) -> void:
 	await get_tree().process_frame
 	if windmill:
 		preload("res://game/platform/platform.gd").current.prefetch_windmill()
-		_progress(0.2)
 		return
+	preload("res://game/platform/platform.gd").current.release_windmill()
 	var paths := PackedStringArray()
 	for folder in ["characters/", "market/", "market/delivery/"]:
 		var directory := "res://assets/" + str(folder)

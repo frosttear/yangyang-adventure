@@ -2,6 +2,8 @@ extends Control
 const Faces := preload("res://game/ui/dialogue_faces.gd")
 
 signal checkpoint(detail: Vector2i)
+signal loading_progress(done: int, total: int)
+signal loading_finished
 
 const ClearScreen := preload("res://game/ui/clear_screen.gd")
 const FONT := preload("res://assets/ui/town-ui.otf")
@@ -112,7 +114,9 @@ func _load_art(required: Array, ready_action: Callable) -> void:
 		await art.updated
 	art.start(self, required)
 	while art.pending > 0 and not art.textures.has_all(required):
-		loading = "正在加载%s  %d / %d" % [level_name, art.loaded_count(required), required.size()]
+		var done := art.loaded_count(required)
+		loading = "正在加载%s  %d / %d" % [level_name, done, required.size()]
+		loading_progress.emit(done, required.size())
 		queue_redraw()
 		await art.updated
 	if not art.textures.has_all(required):
@@ -120,10 +124,13 @@ func _load_art(required: Array, ready_action: Callable) -> void:
 		queue_redraw()
 		_button("重试", Rect2(455,314,175,65), _load_art.bind(required, ready_action), true)
 		_button("回到标题", Rect2(650,314,175,65), _title)
+		loading_finished.emit()
 		return
 	loading = ""
 	busy = false
 	ready_action.call()
+	loading_progress.emit(required.size(), required.size())
+	loading_finished.emit()
 	if started_ms:
 		print("[Windmill] playable ms=", Time.get_ticks_msec() - started_ms, " textures=", art.textures.size())
 		started_ms = 0
