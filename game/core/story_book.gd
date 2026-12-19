@@ -133,6 +133,12 @@ func _play(stream: AudioStream) -> void:
 	sound.volume_db = -9
 	sound.play()
 
+func _choice(title: String, area: Rect2, callback: Callable, selected: bool) -> void:
+	_button(title, area, callback)
+	if selected:
+		var styles := preload("res://game/ui/button_style.gd")
+		styles.paint(buttons.get_child(-1), styles.TEAL)
+
 func _button(title: String, area: Rect2, callback: Callable, primary := false, clear := false) -> void:
 	var b := Button.new()
 	b.text = title
@@ -147,7 +153,7 @@ func _button(title: String, area: Rect2, callback: Callable, primary := false, c
 func _row(labels: Array, action: Callable, y: int, active := -1) -> void:
 	var w := 370.0 / labels.size()
 	for i in labels.size():
-		_button(labels[i], Rect2(868 + w*i, y, w-6, 59), action.bind(i), active == i)
+		_choice(labels[i], Rect2(868 + w*i, y, w-6, 59), action.bind(i), active == i)
 
 func _title() -> void:
 	get_tree().change_scene_to_file("res://game/ui/title_screen.tscn")

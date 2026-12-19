@@ -254,20 +254,19 @@ func _refresh() -> void:
 	queue_redraw()
 	if not playing:
 		_button("返回主菜单",Rect2(991,28,224,62),_title)
-		_button("剧情小游戏",Rect2(420,28,224,62),_tab.bind(false),not testing)
-		_button("新玩法试玩",Rect2(661,28,224,62),_tab.bind(true),testing)
+		_choice("剧情小游戏",Rect2(420,28,224,62),_tab.bind(false),not testing)
+		_choice("新玩法试玩",Rect2(661,28,224,62),_tab.bind(true),testing)
 		if testing:
 			for i in DEMOS.size():
-				_button(DEMOS[i].title,Rect2(70,114+i*79,492,66),_select_demo.bind(i),i==demo_index)
+				_choice(DEMOS[i].title,Rect2(70,114+i*79,492,66),_select_demo.bind(i),i==demo_index)
 			_button("开始试玩",Rect2(868,408,364,70),_launch_demo,true)
 			return
 		for i in NAMES.size():
 			var text: String = NAMES[i] if i<available else NAMES[i]+"\n"+LOCKS[i]+"解锁"
-			_button(text,Rect2(35+(i%3)*188,114+(i/3)*98,180,86),_choose_kind.bind(i),i==kind and available>0)
+			_choice(text,Rect2(35+(i%3)*188,114+(i/3)*98,180,86),_choose_kind.bind(i),i==kind and available>0)
 			var tab := buttons.get_child(-1) as Button
 			tab.disabled = i>=available
 			if tab.disabled: tab.add_theme_font_size_override("font_size",18)
-			tab.add_theme_color_override("font_disabled_color",Color("#dacdbb"))
 		if available:
 			_row(LEVELS,_difficulty,317,level)
 			var label := "开始游戏"
