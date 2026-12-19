@@ -69,7 +69,7 @@ func run():
 	await frames(550)
 	check(ending.finished)
 	await render_stage()
-	var proceed = town.opening_layer.find_children("*","Button",true,false)[1]
+	var proceed = town.opening_layer.find_children("*","Button",true,false)[0]
 	check(proceed.text == "进入下一关" and proceed.position.x > 900)
 	check(town.opening_layer.find_children("*","Label",true,false)[0].text == "第一关 cleared")
 	check(Save.load_checkpoint() == Save.Checkpoint.MARKET_LIT)
