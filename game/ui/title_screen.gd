@@ -41,10 +41,16 @@ func _ready() -> void:
 	_add_version()
 
 	var checkpoint := ChapterSave.load_checkpoint()
+	var resume: Button
+	if checkpoint != ChapterSave.Checkpoint.NONE:
+		resume = _menu_button("继续游戏")
+		resume.pressed.connect(_start_game.bind(checkpoint))
+		title_buttons.append(resume)
 	var start := _menu_button("新的开始")
-	var resume := _menu_button("继续游戏")
-	resume.disabled = checkpoint == ChapterSave.Checkpoint.NONE
-	resume.pressed.connect(_start_game.bind(checkpoint))
+	if resume:
+		start.pressed.connect(_confirm_start.bind(resume))
+	else:
+		start.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
 	var replay := _menu_button("章节重玩")
 	replay.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	replay.pressed.connect(_show_chapters)
@@ -55,15 +61,8 @@ func _ready() -> void:
 	var manage := _menu_button("存档管理")
 	manage.pressed.connect(func(): preload("res://game/ui/save_manager.gd").new().open(self,manage))
 	gallery.pressed.connect(_show_gallery.bind(gallery,memories))
-	title_buttons = [start,resume,replay,arcade,gallery,manage]
-	if resume.disabled:
-		start.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
-		start.grab_focus()
-	else:
-		start.pressed.connect(_confirm_start.bind(resume))
-		resume.grab_focus()
-		title_buttons[0] = resume
-		title_buttons[1] = start
+	title_buttons.append_array([start,replay,arcade,gallery,manage])
+	title_buttons[0].grab_focus()
 	Buttons.apply(title_buttons[0], true)
 	_layout_touch_title()
 
@@ -271,7 +270,7 @@ func _layout_touch_title() -> void:
 	var footer := get_node("BuildVersion") as Label
 	var center := viewport.x / 2 if portrait else 385.0
 	var width := viewport.x * 0.80 if portrait else 510.0
-	var top := 226.0
+	var top := 226.0 if title_buttons.size() == 6 else 264.0
 	if portrait:
 		var total := 82 + (title_buttons.size()-1)*92
 		top = minf(viewport.y - footer.get_combined_minimum_size().y - 36 - total, viewport.y*0.42)
@@ -291,16 +290,12 @@ func _layout_touch_title() -> void:
 			h = 76.0 if portrait else 64.0
 			if portrait:
 				y += 98 + (i-1)*92
-			elif last:
-				y += 244
 			else:
 				w = 245
-				x += -132.5 if i%2 else 132.5
+				if not last or i%2 == 0:
+					x += -132.5 if i%2 else 132.5
 				y += 90 + floorf((i-1)/2.0)*76
-			if last:
-				w *= 0.62
-				h = 72 if portrait else 56
-		button.add_theme_font_size_override("font_size", 33 if i == 0 else (25 if last else 29))
+		button.add_theme_font_size_override("font_size", 33 if i == 0 else 29)
 		button.size = Vector2(w,h)
 		button.position = Vector2(x-w/2,y)
 
