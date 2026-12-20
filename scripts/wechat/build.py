@@ -71,6 +71,7 @@ def build(work):
     loader = project / "addons/godot_mini_game/templates/common/js/loader.js"
     hook = "const godotSdk = new GodotSDK();"
     bridge = (ROOT / "scripts/wechat/windmill.js").read_text()
+    bridge += "\n" + (ROOT / "scripts/wechat/rank_bridge.js").read_text() + "\ninstallRank(godotSdk, _api, () => _canvas);"
     story = (ROOT / "scripts/wechat/story_loader.js").read_text()
     source = loader.read_text()
     # Report real milestones. Only the download exposes byte progress.
@@ -167,6 +168,9 @@ def build(work):
     loader.write_text(source.replace("__WINDMILL_INDEX__", json.dumps(indexes)))
     config = output / "game.json"
     game = json.loads(config.read_text())
+    game["openDataContext"] = "friends"
+    (output / "friends").mkdir()
+    shutil.copy(ROOT / "scripts/wechat/friends.js", output / "friends/index.js")
     game["subpackages"].extend({"root": name + "/", "name": name} for name in indexes)
     config.write_text(json.dumps(game, indent=2) + "\n")
     if "installWindmill(godotSdk" not in (output / "js/loader.js").read_text():

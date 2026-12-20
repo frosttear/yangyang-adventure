@@ -73,6 +73,11 @@ func walking_hud(_heading: String, _goal: String, _speech: String, _action: Stri
 func loading_failure(level_name: String) -> String:
 	return level_name + "加载失败，请检查网络后重试"
 
-# Optional host integration. Scores stay local until a host implements friend ranking.
-func submit_daily_score(_version: int, _day: int, _moves: int) -> void:
-	pass
+func has_rank() -> bool:
+	return false
+
+func rank_message(_message: Dictionary) -> bool:
+	return false
+
+func draw_rank(_area: Rect2, _extent: Vector2) -> bool:
+	return false

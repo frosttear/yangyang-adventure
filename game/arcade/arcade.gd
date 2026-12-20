@@ -47,8 +47,6 @@ func _award() -> void:
 		daily_note += ("邮包已送达" if first else "刷新最佳") if improved else "保留原纪录"
 		if first and improved and rewards.week_count(daily.day)==5: daily_note += "，另送金盒"
 		if rewards.error: daily_note = "保存失败，请重试"
-		if improved and not daily.assisted:
-			Store.Platform.current.submit_daily_score(Daily.VERSION,daily.day,moves)
 		return
 	if rewards.data.wins<_today(): rewards.win()
 
@@ -150,6 +148,7 @@ func _art_updated() -> void:
 func _resize_menu() -> void:
 	if not is_inside_tree() or playing or active_round or menu_window == get_window().size: return
 	_fit_collection()
+	if ranking: _rank_action("load")
 	_refresh()
 
 
@@ -189,6 +188,7 @@ func _input(event: InputEvent) -> void:
 	if event.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		if playing: _gallery()
+		elif ranking: _close_rank()
 		elif daily: _leave_daily()
 		else: _title()
 		return
@@ -205,6 +205,7 @@ func _unlocked(i: int) -> bool:
 
 func _check_date() -> void:
 	if not playing and not active_round and daily and daily.day!=_today():
+		if ranking: _close_rank()
 		daily_note = ""
 		_daily_menu()
 
@@ -695,6 +696,11 @@ func _daily_history(delta: int) -> void:
 	_refresh()
 
 func _daily_controls() -> void:
+	if ranking:
+		_rank_controls()
+		return
+	if Store.Platform.current.has_rank():
+		_button("好友排行",Rect2(55 if vertical_menu else 470,140 if vertical_menu else 25,186,63),_open_rank)
 	_button("回合集",Rect2(472 if vertical_menu else 1000,25,202,63),_leave_daily)
 	var pos := Vector2(55,574) if vertical_menu else Vector2(55,416)
 	_button("上一页",Rect2(pos,Vector2(150,58)),_daily_history.bind(-1)).disabled = history_page==0
@@ -705,6 +711,11 @@ func _daily_controls() -> void:
 	_button(caption,Rect2(info_offset+Vector2(891,413),Vector2(330,62)),_new_round,true).disabled = not ready and cache.pending>0
 
 func _draw_daily() -> void:
+	if ranking:
+		_draw_rank()
+		return
+	if Store.Platform.current.has_rank():
+		_label("打开时同步本周正式成绩",Vector2(250,181) if vertical_menu else Vector2(662,66),321,22,PAPER)
 	var i := daily.weekday
 	_label("每日委托",Vector2(36,74),228,40,PAPER)
 	_label(Daily.date_label(daily.day),Vector2(265,74),170,30,GOLD)
@@ -732,3 +743,70 @@ func _draw_daily() -> void:
 		line = "今天已完成  ·  "+Daily.score_line(rewards.data.scores[0])
 	_text(daily_note if daily_note else line,638,365,590,23)
 	_label("本周已完成 %d 天"%rewards.week_count(daily.day),Vector2(619,454),260,22,TEAL)
+
+var ranking := false
+var rank_week := false
+var rank_failed := false
+
+func _rank_area() -> Rect2:
+	return Rect2(40,206,640,764) if vertical_menu else Rect2(90,119,1100,304)
+
+func _open_rank() -> void:
+	ranking = true
+	rank_week = false
+	RenderingServer.frame_post_draw.connect(_paint_rank)
+	tree_exiting.connect(_stop_rank)
+	_rank_action("load")
+	_refresh()
+
+func _stop_rank() -> void:
+	ranking = false
+	RenderingServer.frame_post_draw.disconnect(_paint_rank)
+	tree_exiting.disconnect(_stop_rank)
+	Store.Platform.current.rank_message({"type":"dailyRank","action":"close"})
+
+func _close_rank() -> void:
+	_stop_rank()
+	_refresh()
+
+func _paint_rank() -> void:
+	if rank_failed or not is_visible_in_tree(): return
+	var area := _rank_area()
+	area.position = buttons.position + area.position*buttons.scale
+	area.size *= buttons.scale
+	if not Store.Platform.current.draw_rank(area,size):
+		rank_failed = true
+		queue_redraw()
+
+func _rank_action(action: String, delta := 0) -> void:
+	var msg := {"type":"dailyRank","action":action,"week":rank_week,"delta":delta}
+	if action=="load":
+		var records := []
+		for row in rewards.data.scores:
+			if row[0]>=daily.day-daily.weekday and row[0]<=daily.day and row[1]>=0:
+				records.append([row[0],row[1]])
+		msg.merge({"records":records,"day":daily.day,"version":Daily.VERSION,
+			"width":int(_rank_area().size.x),"height":int(_rank_area().size.y)})
+	rank_failed = not Store.Platform.current.rank_message(msg)
+	queue_redraw()
+
+func _rank_tab(week: bool) -> void:
+	rank_week = week
+	_rank_action("tab")
+	_refresh()
+
+func _rank_controls() -> void:
+	var width := 720 if vertical_menu else 1280
+	var y := 1010 if vertical_menu else 447
+	_button("今日榜",Rect2(40,19,176,64),_rank_tab.bind(false),not rank_week)
+	_button("本周榜",Rect2(232,19,176,64),_rank_tab.bind(true),rank_week)
+	_button("回委托",Rect2(width-216,19,176,64),_close_rank)
+	_button("上一页",Rect2(width/2-306,y,182,66),_rank_action.bind("page",-1))
+	_button("刷新",Rect2(width/2-91,y,182,66),_rank_action.bind("load"))
+	_button("下一页",Rect2(width/2+124,y,182,66),_rank_action.bind("page",1))
+
+func _draw_rank() -> void:
+	var rule := "每天 100 减最佳次数，最低 1 分，周一重新累计" if rank_week else "只计正式成绩，次数越少越好，同分并列"
+	_label(rule,Vector2(35,153) if vertical_menu else Vector2(421,60),650 if vertical_menu else 630,23,PAPER)
+	_panel(_rank_area(),PAPER)
+	_label("好友榜暂不可用，请刷新" if rank_failed else "正在读取好友成绩…",_rank_area().get_center()+Vector2(-250,10),500,26,TEAL)

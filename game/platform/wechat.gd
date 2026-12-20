@@ -141,3 +141,12 @@ func _read_code(request,done: Callable) -> void:
 	while not request.done and Time.get_ticks_msec()<deadline:
 		await tree.process_frame
 	if done.is_valid(): done.call(str(request.value))
+
+func has_rank() -> bool:
+	return sdk != null and sdk.hasRank()
+
+func rank_message(message: Dictionary) -> bool:
+	return sdk != null and sdk.rankMessage(JSON.stringify(message))
+
+func draw_rank(area: Rect2, extent: Vector2) -> bool:
+	return sdk != null and sdk.drawRank(area.position.x,area.position.y,area.size.x,area.size.y,extent.x,extent.y)
