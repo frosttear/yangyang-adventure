@@ -1,16 +1,17 @@
 """Build the eight-level WeChat edition without changing the Web preset."""
-import hashlib, json, os, pathlib, re, shutil, subprocess, tempfile, urllib.parse, urllib.request, zipfile, zlib
+import argparse, hashlib, json, os, pathlib, re, shutil, subprocess, tempfile, urllib.parse, urllib.request, zipfile, zlib
 
 Path = pathlib.Path
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = Path(os.environ.get("YY_WX_CACHE", ROOT / "build/wechat-tools")).resolve()
 BOOKS = ("windmill", "snow", "workshop", "tide", "garden", "rain", "first_snow")
+EDGEONE_BASE = "https://yangyang-adv.frosttear.fun/wx-assets"
 GODOT = os.environ.get("GODOT", "godot")
 
 
 def setting(key, fallback=""):
     if key in os.environ and (key == "WX_CDN_BASE" or os.environ[key].strip()):
-        return os.environ[key].strip() or fallback
+        return os.environ[key].strip()
     config = ROOT / ".local"
     if config.is_file():
         for line in config.read_text(encoding="utf-8").splitlines():
@@ -21,7 +22,7 @@ def setting(key, fallback=""):
 
 
 APPID = setting("WX_APPID", "touristappid")
-CDN = setting("WX_CDN_BASE").rstrip("/")
+CDN = setting("WX_CDN_BASE", EDGEONE_BASE).rstrip("/")
 if CDN and (not re.fullmatch(r"https://[a-zA-Z0-9.-]+(?:/[a-zA-Z0-9._~-]+)*", CDN)
             or not urllib.parse.urlsplit(CDN).hostname or ".." in CDN):
     raise ValueError("WX_CDN_BASE must be an HTTPS origin with an optional path")
@@ -65,6 +66,69 @@ def configure_imports(project):
         if imp.parent == market and key in MARKET_LIMITS:
             settings = settings.replace("process/size_limit=0", f"process/size_limit={MARKET_LIMITS[key]}")
         imp.write_text(settings)
+
+
+def pack_images(work, output, godot, base):
+    """Build the exact same mobile images for EdgeOne and the WeChat loader."""
+    pack_art = work / "pack_art.gd"
+    shutil.copy(ROOT / "scripts/wechat/pack_art.gd.txt", pack_art)
+    indexes = {}
+    for name in (*BOOKS, "album"):
+        folder = output / name
+        folder.mkdir()
+        if not base:
+            (folder / "game.js").touch()
+        source_art = ROOT / "references/photos/yangyang" if name == "album" else ROOT / "assets" / name
+        scaled = work / name
+        scaled.mkdir()
+        if name == "windmill":
+            godot("--script", str(pack_art), "--", str(source_art), str(scaled))
+        images = [scaled / f.name if (scaled / f.name).exists() else f
+                  for f in sorted(source_art.glob("*.webp"))]
+        if not images or (name == "windmill" and len(images) != 12):
+            raise ValueError(f"Incomplete art for {name}")
+        if base:
+            entries = {}
+            for image in images:
+                data = image.read_bytes()
+                if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+                    raise ValueError(f"Invalid WebP: {image}")
+                digest = hashlib.sha256(data).hexdigest()
+                path = f"{name}/{image.stem}.{digest}.webp"
+                (output / path).write_bytes(data)
+                entries[f"{name}/{image.name}"] = dict(path=path, size=len(data), crc=zlib.crc32(data))
+            indexes[name] = entries
+            continue
+        archive = folder / "art.zip"
+        index = {}
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as art:
+            for image in images:
+                data = image.read_bytes()
+                art.writestr(image.name, data)
+                # ZIP_STORED writes the payload immediately before the next entry.
+                index[name + "/" + image.name] = [art.fp.tell() - len(data), len(data)]
+        with zipfile.ZipFile(archive) as art, archive.open("rb") as raw:
+            for path, (offset, size) in index.items():
+                raw.seek(offset)
+                if raw.read(size) != art.read(Path(path).name):
+                    raise ValueError(f"Invalid image range: {path}")
+        index["archiveSize"] = archive.stat().st_size
+        indexes[name] = index
+    if base:
+        manifest = json.dumps({"base": base, "books": indexes}, separators=(",", ":"))
+        (output / "manifest.json").write_text(manifest, encoding="utf-8")
+    return indexes
+
+
+def edgeone_assets(site):
+    # Only create a fresh directory inside the staging site. No WeChat SDK needed.
+    target = site / "wx-assets"
+    target.mkdir()
+    def godot(*args):
+        subprocess.run([GODOT, "--headless", "--path", str(ROOT), *args], check=True, timeout=240)
+    with tempfile.TemporaryDirectory() as directory:
+        books = pack_images(Path(directory), target, godot, EDGEONE_BASE)
+    print("EdgeOne wx-assets:", sum(map(len, books.values())), "images")
 
 
 def build(work):
@@ -138,60 +202,16 @@ def build(work):
     for index in range(8):
         shutil.copy(ROOT / f"scripts/wechat/previews/{index}.jpg", output / f"images/scene-{index}.jpg")
     shutil.copy(ROOT / "web/icons/loading-walk.png", output / "images")
-    pack_art = work / "pack_art.gd"
-    shutil.copy(ROOT / "scripts/wechat/pack_art.gd.txt", pack_art)
-    indexes = {}
     remote = work / "cdn"
     remote.mkdir()
-    for name in (*BOOKS, "album"):
-        folder = (remote if CDN else output) / name
-        folder.mkdir()
-        if not CDN:
-            (folder / "game.js").touch()
-        source_art = ROOT / "references/photos/yangyang" if name == "album" else ROOT / "assets" / name
-        scaled = work / name
-        scaled.mkdir()
-        if name == "windmill":
-            godot("--script", str(pack_art), "--", str(source_art), str(scaled))
-        images = [scaled / f.name if (scaled / f.name).exists() else f
-                  for f in sorted(source_art.glob("*.webp"))]
-        if not images or (name == "windmill" and len(images) != 12):
-            raise ValueError(f"Incomplete art for {name}")
-        if CDN:
-            entries = {}
-            for image in images:
-                data = image.read_bytes()
-                if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
-                    raise ValueError(f"Invalid WebP: {image}")
-                digest = hashlib.sha256(data).hexdigest()
-                path = f"{name}/{image.stem}.{digest}.webp"
-                (remote / path).write_bytes(data)
-                entries[f"{name}/{image.name}"] = dict(path=path, size=len(data), crc=zlib.crc32(data))
-            indexes[name] = entries
-            continue
-        archive = folder / "art.zip"
-        index = {}
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as art:
-            for image in images:
-                data = image.read_bytes()
-                art.writestr(image.name, data)
-                # ZIP_STORED writes the payload immediately before the next entry.
-                index[name + "/" + image.name] = [art.fp.tell() - len(data), len(data)]
-        with zipfile.ZipFile(archive) as art, archive.open("rb") as raw:
-            for path, (offset, size) in index.items():
-                raw.seek(offset)
-                if raw.read(size) != art.read(Path(path).name):
-                    raise ValueError(f"Invalid image range: {path}")
-        index["archiveSize"] = archive.stat().st_size
-        indexes[name] = index
+    indexes = pack_images(work, remote if CDN else output, godot, CDN)
     loader = output / "js/loader.js"
     source = loader.read_text()
     if source.count("__WINDMILL_INDEX__") != 1:
         raise ValueError("Missing windmill archive index")
-    manifest = json.dumps({"base": CDN, "books": indexes} if CDN else indexes, separators=(",", ":"))
+    manifest = ((remote / "manifest.json").read_text(encoding="utf-8") if CDN
+                else json.dumps(indexes, separators=(",", ":")))
     loader.write_text(source.replace("__WINDMILL_INDEX__", manifest))
-    if CDN:
-        (remote / "manifest.json").write_text(manifest)
     config = output / "game.json"
     game = json.loads(config.read_text())
     game["openDataContext"] = "friends"
@@ -213,7 +233,7 @@ def build(work):
                 raise ValueError(f"Not a generated CDN directory: {target}")
             shutil.rmtree(target)
         shutil.copytree(remote, target)
-        print("Upload", target, "to", CDN)
+        print("CDN assets:", target, "for", CDN)
     dest = ROOT / "build/wechat"
     if dest.exists():
         if dest.is_symlink() or not (dest / ".godot-mini-game-export.json").is_file():
@@ -224,6 +244,12 @@ def build(work):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--edgeone-assets", type=Path, metavar="SITE")
+    args = parser.parse_args()
+    if args.edgeone_assets:
+        edgeone_assets(args.edgeone_assets)
+        raise SystemExit(0)
     CACHE.mkdir(parents=True,exist_ok=True)
     (ROOT / "build").mkdir(exist_ok=True)
     (ROOT / "build/.gdignore").touch()

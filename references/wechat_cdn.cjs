@@ -8,6 +8,14 @@ const loader = fs.readFileSync("build/wechat/js/loader.js", "utf8");
 assert(loader.includes(JSON.stringify(manifest)));
 const config = JSON.parse(fs.readFileSync("build/wechat/game.json"));
 const entries = Object.assign({}, ...Object.values(manifest.books));
+if (process.argv.includes("--edgeone")) {
+  const site = "build/edgeone/wx-assets/";
+  assert.equal(manifest.base, "https://yangyang-adv.frosttear.fun/wx-assets");
+  assert.deepEqual(JSON.parse(fs.readFileSync(site+"manifest.json")),manifest);
+  for (const {path} of Object.values(entries)) {
+    assert(fs.readFileSync(site+path).equals(fs.readFileSync(root+path)),path);
+  }
+}
 for (const name in manifest.books) {
   assert(!config.subpackages.some(p => p.name === name));
   assert(!fs.existsSync("build/wechat/" + name));

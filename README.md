@@ -135,7 +135,7 @@ python3 -m http.server 8000 --directory build/web
 
 导入 GitHub 仓库，生产分支选 `main`，框架选自定义，根目录为 `./`。[edgeone.json](edgeone.json) 已配置安装命令 `true`、构建命令 `bash scripts/build-edgeone.sh` 和输出目录 `build/edgeone`。
 
-关联仓库后，EdgeOne 会在 `main` 更新时运行构建脚本并发布输出目录。脚本默认使用 Godot 4.7.2，自动下载编辑器和缺失的 Web 导出模板。本地可设置 `GODOT_BIN` 使用已安装的同版本编辑器。
+关联仓库后，EdgeOne 会在 `main` 更新时运行构建脚本并发布输出目录。脚本需要 Python 3，默认使用 Godot 4.7.2，自动下载编辑器和缺失的 Web 导出模板。本地可设置 `GODOT_BIN` 使用已安装的同版本编辑器。
 
 EdgeOne 产物以 gzip 形式发布引擎，由浏览器流式解压。引擎和加载脚本按内容哈希命名，可长期缓存。打包时递归检查全部发布文件，任一文件达到 25,000,000 字节即中止构建。
 
@@ -158,9 +158,10 @@ godot --headless -s references/wechat.gd
 XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s references/market/regression.gd
 ```
 
-上面两条分别验证模拟存储和首关衔接流程。八关版还需运行以下测试。
+上面两条分别验证模拟存储和首关衔接流程。默认轻量包见下节。要测试完整本地分包，请运行以下命令。
 
 ```sh
+WX_CDN_BASE='' GODOT=godot python3 scripts/wechat/build.py
 node references/wechat_package.cjs
 export YY_TEST_WX_ART="$PWD/build/wechat/windmill"
 XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s references/windmill/regression.gd -- --wechat
@@ -172,17 +173,20 @@ XDG_DATA_HOME=$(mktemp -d) godot --headless -s references/wechat_full.gd
 
 ### 微信轻量包与 EdgeOne
 
-在根目录 `.local` 另起一行填写 `WX_CDN_BASE=https://assets.frosttear.fun/yangyang`。这是示例地址，请替换成实际提供文件的 HTTPS 路径。环境变量优先，显式传入空字符串可切回本地分包。
+默认微信构建使用 `https://yangyang-adv.frosttear.fun/wx-assets`。EdgeOne 构建自动生成 `build/edgeone/wx-assets/`，随网站一起发布。微信端与网站端使用同一套移动版图片处理流程。GitHub Pages 沿用原来的 Web 构建。微信工程和 AppID 不会复制到网站目录。
+
+在同一提交上使用 Godot 4.7.2 构建两端并核对清单。
 
 ```sh
+GODOT_BIN=godot bash scripts/build-edgeone.sh
 GODOT=godot python3 scripts/wechat/build.py
-node references/wechat_cdn.cjs
+node references/wechat_cdn.cjs --edgeone
 YY_TEST_WX_ART="$PWD/build/wechat-cdn" XDG_DATA_HOME=$(mktemp -d) godot --headless -s references/wechat_full.gd
 ```
 
-1. 将 `build/wechat-cdn/` **目录内的文件**增量上传到 EdgeOne 源站对应目录。使用上面的示例地址时，`manifest.json` 应能通过 `https://assets.frosttear.fun/yangyang/manifest.json` 访问。微信包内已嵌入清单，运行时无需联网取清单。
-2. 为带哈希的 WebP 文件设置长缓存，关闭图片转码、压缩改写及交互式验证。清单可设置短缓存。保留旧哈希文件直到旧版客户端不再使用。资源目录仅包含可公开发布的图片和清单，请勿上传微信工程、密钥或 `.local`。
-3. 在微信后台将资源域名（示例为 `https://assets.frosttear.fun`）加入 downloadFile 合法域名。资源下载仅使用 wx.downloadFile。导入同次构建的 `build/wechat`，开启域名校验，在真机验证首次过关、重启离线续玩、清除缓存后重试、漫游与相册。
-4. 无 CDN 时运行 `WX_CDN_BASE='' GODOT=godot python3 scripts/wechat/build.py`，生成完整本地调试包，覆盖同一个 `build/wechat`。本地包可能超出测试号上传额度，不会自动切换到 CDN。
+1. 在微信后台将 `https://yangyang-adv.frosttear.fun` 加入 downloadFile 合法域名。请关闭该目录的图片转码、内容改写及交互验证。
+2. 网站发布后检查 [线上清单](https://yangyang-adv.frosttear.fun/wx-assets/manifest.json) 是否与 `build/wechat-cdn/manifest.json` 一致。微信包内已嵌入清单，运行时无需联网取清单。
+3. 导入 `build/wechat`，开启域名校验，真机验证首次过关、重启离线续玩、清除缓存后重试、漫游与相册。
+4. Pages 每次发布只包含当前版本的文件。若替换图片且旧客户端仍在使用，需另行保留旧哈希图片，否则旧包清缓存后可能无法下载。
 
-CDN 模式的地址是构建参数。更换域名或资源后先部署图片，再更新微信包。两个构建模式均不修改 Web 导出。
+自定义源站可以在 `.local` 或环境变量设置 `WX_CDN_BASE`，环境变量优先。此时自行上传 `build/wechat-cdn/` 的内容，测试命令去掉 `--edgeone`。显式传入空环境变量 `WX_CDN_BASE=''` 可切回本地分包。两种构建都会重建 `build/wechat`。
