@@ -99,7 +99,7 @@ func _solid(x: int, y: int, w: int, h: int, passable := false) -> void:
 	body.add_child(hit)
 	world.add_child(body)
 
-func _material() -> ShaderMaterial:
+static func _material() -> ShaderMaterial:
 	var key := ShaderMaterial.new()
 	key.shader = Shader.new()
 	key.shader.code = """

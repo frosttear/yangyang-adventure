@@ -6,6 +6,8 @@ Web 与微信共用八关剧情和合集。微信通过独立构建特征启用�
 
 主菜单按历史第一关结局解锁。独立入口 `game/levels/market/roam.gd` 复用 MARKET_LIT 的集市、阁楼、屋顶和后院，关闭任务日志及剧情互动，只允许通行、闲聊、试穿和拍照。换装保存到手账。照片经平台服务导出 1280×548 JPEG，微信仅在主动保存时写临时文件及调用相册接口。验证用 `references/roam.gd` 和 `node references/wechat_package.cjs`，微信相册授权、拒绝和真机出图待测。
 
+通关第二关后，地图开放双拱桥畔、渡口和灯塔。也可从集市左端步行出发，经浮桥和船往返。`game/levels/windmill/roam_bank.gd` 只创建当前地点，按需加载背景和伙伴，取消或失败保留原场景。用 `references/roam_bank.gd` 验证解锁、往返、五位伙伴闲聊、合影复位和存档隔离。
+
 ### 旅行手账
 
 主菜单进入 `game/collection/album.gd`。目录含 84 张贴纸、16 件装扮和 6 张照片。目录 ID 保持稳定。冒险角色由 `cat.gd` 读取佩戴项。额外四张照片在 Web 通过 album 目录按需请求，微信由独立 album 分包提供。片尾原有照片展示保留。

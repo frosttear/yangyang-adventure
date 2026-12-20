@@ -338,10 +338,14 @@ func _place_hint() -> void:
 
 
 func _say(speaker: Speaker, line: String, item: Texture2D = null) -> void:
-	dialogue_portrait.texture = portraits[speaker]
+	_show_line(SPEAKER_NAMES[speaker],portraits[speaker],line,item)
+
+
+func _show_line(who: String, portrait: Texture2D, line: String, item: Texture2D = null) -> void:
+	dialogue_portrait.texture = portrait
 	dialogue_item.texture = item
 	dialogue_item.visible = item != null
-	dialogue_name.text = SPEAKER_NAMES[speaker]
+	dialogue_name.text = who
 	# Leave room for the portrait and, when present, the item being discussed.
 	var width := UI_FONT.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
 	dialogue.custom_minimum_size.x = minf(width+4,680 if item else 790)

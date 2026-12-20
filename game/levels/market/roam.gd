@@ -13,7 +13,12 @@ const CHAT := {
 	Speaker.MAPLE:["嘘，别踩那块板子。底下有只小鸟刚睡着。","往里挪半步。对，从这儿刚好看见整条街的灯。"]
 }
 const POSES := [[&"idle",0,"站好"],[&"groom",0,"坐下"],[&"groom",2,"舔爪"],[&"swat",3,"挥爪"]]
-enum Mode { WALK, DRESS, CAMERA }
+const Bank := preload("res://game/levels/windmill/roam_bank.gd")
+const Place := Bank.Place
+var bank: Bank
+var coast_unlocked := false
+var travel_id := 0
+enum Mode { WALK, DRESS, CAMERA, MAP }
 var mode := Mode.WALK
 var toolbar := Control.new()
 var wardrobe := Store.new()
@@ -48,16 +53,17 @@ func _ready() -> void:
 	if wardrobe.reload():
 		for id in wardrobe.data.items:
 			if id>=84 and id<100: choices.append(id)
+	coast_unlocked = Memories.sync()>=2
 	choices.sort()
 	_walk()
 
 func _update_hud() -> void:
 	if mode!=Mode.WALK: return
-	location_label.text = "小镇漫游　·　"+chapter.heading()
+	location_label.text = "小镇漫游　·　"+(Bank.TITLES[bank.place] if bank else chapter.heading())
 	objective.hide()
 	var who := _nearby()
 	var prompt := _passage()
-	if prompt.is_empty() and who>=0: prompt = "和"+SPEAKER_NAMES[who]+"说话"
+	if prompt.is_empty() and who>=0: prompt = "和"+_companion(who)+"说话"
 	touch_controls.action_available = not prompt.is_empty()
 	var speaking := not dialogue_timer.is_stopped()
 	var line := dialogue_name.text+"「"+dialogue.text+"」" if speaking else ""
@@ -70,9 +76,21 @@ func _update_hud() -> void:
 		_place_hint()
 
 func _process(delta: float) -> void:
-	if mode==Mode.WALK: super._process(delta)
+	if mode!=Mode.WALK: return
+	if bank:
+		_follow_bank()
+		_update_hud()
+	else: super._process(delta)
+
+func _follow_bank() -> void:
+	var x := clampf(cat.position.x-640,Bank.X,Bank.X+bank.span-1280)
+	get_viewport().canvas_transform = Transform2D(0,-Vector2(x,0))
+
+func _companion(who: int) -> String:
+	return Bank.NAMES[who] if bank else SPEAKER_NAMES[who]
 
 func _nearby() -> int:
+	if bank: return bank.nearby(cat.position-bank.position)
 	if chapter.room==Room.ATTIC and chapter._near(Market.MAPLE,100): return Speaker.MAPLE
 	if chapter.room!=Room.STREET: return -1
 	if chapter._near(DOG_POSITION,90): return Speaker.ZAIZAI
@@ -83,17 +101,39 @@ func _nearby() -> int:
 	return -1
 
 func _passage() -> String:
+	if bank:
+		var target := bank.exit_at(cat.position-bank.position)
+		if target==Place.TOWER: return "坐船去灯塔"
+		if target==Place.DOCK and bank.place==Place.TOWER: return "下楼坐船回渡口"
+		return "去"+Bank.TITLES[target] if target>=0 else ""
+	if _bridge_exit(): return "去双拱桥畔"
 	var prompt := chapter.interact_hint()
 	return prompt if prompt in PASSAGES else ""
+
+func _bridge_exit() -> bool:
+	return coast_unlocked and chapter.room==Room.STREET and chapter._near(Vector2(90,GROUND_Y),25)
 
 func _interact() -> void:
 	if mode!=Mode.WALK: return
 	if _passage():
-		chapter.interact()
+		if bank or _bridge_exit():
+			var to := bank.exit_at(cat.position-bank.position) if bank else Place.BRIDGE
+			_open(Mode.MAP)
+			if mode==Mode.MAP: _travel(to,bank!=null and to<bank.place)
+		else:
+			dialogue_timer.stop()
+			chapter.interact()
 		return
 	var who := _nearby()
 	if who<0:
 		cat.touch_swat_requested = true
+		return
+	if bank:
+		var key := _companion(who)
+		var face: Texture2D = Bank.Faces.BASE["奶奶"][0] if key=="奶奶" else _portrait(bank.images.cast,Bank.Faces.SHEETS.cast[key])
+		var turns: int = chats.get(key,0)
+		_show_line(key,face,Bank.LINES[who][turns%2])
+		chats[key] = turns+1
 		return
 	var n: int = chats.get(who,0)
 	var line: String = CHAT[who][n%2]
@@ -146,13 +186,15 @@ func _note(text: String) -> void:
 
 func _walk() -> void:
 	if busy: return
+	travel_id += 1
 	if mode!=Mode.WALK:
 		cat.position = origin
 		cat.sprite.flip_h = facing
 		cat.set_physics_process(true)
 		cat.sprite.play(&"idle")
 		get_viewport().canvas_transform = Transform2D(0,-Vector2(chapter._room_x(),0))
-		chapter.update_street_camera()
+		if bank: _follow_bank()
+		else: chapter.update_street_camera()
 	chapter.back_lane_sign.show()
 	for child in chapter.market_stairs.get_children():
 		if child is PanelContainer: child.show()
@@ -164,6 +206,7 @@ func _walk() -> void:
 	controls_panel.visible = not touch
 	objective_panel.show()
 	_clear()
+	_button("地图",520,138,_open.bind(Mode.MAP))
 	_button("换装",672,145,_open.bind(Mode.DRESS))
 	_button("拍照",831,145,_open.bind(Mode.CAMERA),true)
 	_button("返回主菜单",990,194,_home)
@@ -192,15 +235,18 @@ func _open(next: Mode) -> void:
 		if child is PanelContainer: child.hide()
 	pose = 0
 	status = ""
-	if mode==Mode.DRESS:
+	if mode==Mode.MAP:
+		_map_menu()
+	elif mode==Mode.DRESS:
 		choice = maxi(choices.find(wardrobe.data.wear),0)
 		_dress(0)
 	else:
 		_camera()
 
 func _frame(factor: float, focus: Vector2) -> void:
-	var left := chapter._room_x()
+	var left := Bank.X if bank else chapter._room_x()
 	var width := Market.STREET_WIDTH if chapter.room==Room.STREET else 1280.0
+	if bank: width = bank.span
 	var x := clampf(focus.x*factor-640,left*factor,(left+width)*factor-1280)
 	var y := clampf(focus.y*factor-302,0,548*factor-548)
 	get_viewport().canvas_transform = Transform2D(0,Vector2.ONE*factor,0,-Vector2(x,y))
@@ -251,13 +297,17 @@ func _pose() -> void:
 
 func _camera() -> void:
 	_pose()
-	_frame(zoom,cat.position-Vector2(0,40))
+	var focus := cat.position-Vector2(0,40)
+	if bank and together:
+		focus.x -= 55
+		focus.y -= 33 if bank.place==Place.DOCK else 12
+	_frame(minf(zoom,_zoom_limit()),focus)
 	_clear()
 	_button("姿势 · "+POSES[pose][2],58,188,_next_pose)
 	_button("转身",258,120,_turn)
 	_button("缩小",390,110,_zoom.bind(-0.5)).disabled = zoom<=1
-	_button("放大",512,110,_zoom.bind(0.5)).disabled = zoom>=4
-	var invite := _button("原位" if together else ("和"+SPEAKER_NAMES[guest]+"合影" if guest>=0 else "靠近伙伴合影"),634,206,_together)
+	_button("放大",512,110,_zoom.bind(0.5)).disabled = zoom>=_zoom_limit()
+	var invite := _button("原位" if together else ("和"+_companion(guest)+"合影" if guest>=0 else "靠近伙伴合影"),634,206,_together)
 	invite.disabled = guest<0
 	_button("保存照片",852,168,_capture,true)
 	_button("返回",1032,140,_walk)
@@ -271,12 +321,22 @@ func _turn() -> void:
 	cat.sprite.flip_h = not cat.sprite.flip_h
 	_camera()
 
+func _zoom_limit() -> float:
+	if bank and together: return 2.5 if bank.place==Place.DOCK else 3.5
+	return 4.0
+
 func _zoom(delta: float) -> void:
-	zoom = clampf(zoom+delta,1,4)
+	zoom = clampf(minf(zoom,_zoom_limit())+delta,1,_zoom_limit())
 	_camera()
 
 func _together() -> void:
 	together = not together
+	if bank:
+		var x: int = Bank.FRIENDS[bank.place][guest]
+		cat.position.x = Bank.X+x+110 if together else origin.x
+		cat.sprite.flip_h = true if together else facing
+		_camera()
+		return
 	var spots := {Speaker.ZAIZAI:139,Speaker.PANDA:435,Speaker.RABBIT:636,Speaker.BEAR:706,Speaker.MOUSE:1003,Speaker.MAPLE:785}
 	cat.position.x = chapter._room_x()+spots[guest] if together else origin.x
 	cat.sprite.flip_h = guest not in [Speaker.ZAIZAI,Speaker.BEAR] if together else facing
@@ -309,3 +369,45 @@ func _saved(result: String) -> void:
 	busy = false
 	status = result
 	_camera()
+
+func _map_menu(message := "") -> void:
+	_clear()
+	for i in Bank.TITLES.size():
+		var here := bank.place==i if bank else i==0 and chapter.room==Room.STREET
+		_button(Bank.TITLES[i],60+i*235,219,_travel.bind(i),here).disabled = i>0 and not coast_unlocked
+	_button("返回",1004,164,_walk)
+	_note(message if message else ("选个地方散步吧。也可以沿着街道、浮桥和码头往返。" if coast_unlocked else "通关第二关后，就能沿着河岸去灯塔。"))
+
+func _travel(to: int, reverse := false) -> void:
+	if mode!=Mode.MAP or (to>0 and not coast_unlocked): return
+	travel_id += 1
+	var request := travel_id
+	if to!=Place.MARKET:
+		var files := [Bank.FILES[to],"cast"]
+		_clear()
+		_button("取消",1004,164,_walk)
+		_note("正在前往"+Bank.TITLES[to]+"…")
+		while second_art.pending>0:
+			await second_art.updated
+			if request!=travel_id: return
+		second_art.start(self,files)
+		while second_art.pending>0:
+			await second_art.updated
+			if request!=travel_id: return
+		if not second_art.textures.has_all(files):
+			_map_menu("没能加载"+Bank.TITLES[to]+"，点地点重试，或返回原处。")
+			return
+	if bank:
+		remove_child(bank)
+		bank.queue_free()
+		bank = null
+	chapter.room = Room.STREET
+	facing = reverse and to!=Place.MARKET
+	if to==Place.MARKET:
+		origin = Vector2(143,GROUND_Y)
+	else:
+		bank = Bank.new()
+		bank.build(to,second_art.textures)
+		add_child(bank)
+		origin = Vector2(Bank.X+(bank.span-240 if reverse else Bank.STARTS[to]),Bank.FLOORS[to])
+	_walk()
