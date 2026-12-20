@@ -76,6 +76,8 @@ func run() -> void:
 				assert(a.kind==K.HANOI)
 		if a.kind==K.HANOI: tower(a,a.game.state.size()-1,2)
 		assert(a.daily.scored and a.rewards.data.scores.size()==i+1)
+		if i==0: assert("box" in a.rewards.data.badges)
+		if i==4: assert("tower" in a.rewards.data.badges)
 		assert(a.rewards.data.scores[0][2 if i==2 else 1]>0)
 		if a.active_round: a._close_round()
 		else: a._gallery()

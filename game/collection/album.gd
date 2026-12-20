@@ -10,7 +10,9 @@ const FONT := preload("res://assets/ui/town-ui.otf")
 const PAPER := "#fff1d4"
 const INK := "#523526"
 const GREEN := "#246159"
-const TABS := ["邮包","贴纸","装扮","照片","规则"]
+const TABS := ["邮包","贴纸","装扮","照片","规则","成就"]
+const Badges := Store.Badges
+var badge := 0
 var store := Store.new()
 var sheet := Control.new()
 var tab := 0
@@ -128,6 +130,12 @@ func _navigate(index: int) -> void:
 	results = false
 	confirm = false
 	enlarged = false
+	if tab==5:
+		for i in Badges.ROWS.size():
+			var key: String = Badges.ROWS[i][0]
+			if key in store.data.badges and key not in store.data.claimed:
+				badge = i
+				break
 	if tab in [1,2,3]:
 		var first: int = store.data.wear if tab==2 and store.data.wear>=0 else [0,0,84,100][tab]
 		for id in store.data.new:
@@ -157,9 +165,10 @@ func _render() -> void:
 	_text(sheet,"旅行手账",Rect2(20,8,172,66),36,PAPER)
 	_text(sheet,"收藏 %d / 106   ·   星屑 %d" % [store.data.items.size(),store.data.stars],Rect2(188,10,w-375,64),23,PAPER)
 	_button(sheet,"返回主菜单",Rect2(w-183,12,164,56),_home,Buttons.PAPER)
-	var step := (w-36)/5
-	for i in 5:
+	var step := (w-36)/TABS.size()
+	for i in TABS.size():
 		var unread: bool = store.data.new.any(func(id): return _tab_for(id)==i)
+		if i==5: unread = store.available()>0
 		_button(sheet,TABS[i]+(" ·" if unread else ""),Rect2(22+i*step,85,step-8,57),_navigate.bind(i),Buttons.HONEY if i==tab else Buttons.TEAL)
 	if enlarged:
 		var p := _panel(Rect2(20,160,w-40,sheet.size.y-180))
@@ -175,6 +184,8 @@ func _render() -> void:
 		_mail()
 	elif tab==4:
 		_rules()
+	elif tab==5:
+		_badges()
 	else: _book()
 
 func _retry() -> void:
@@ -213,7 +224,10 @@ func _mail() -> void:
 	for i in 3:
 		_button(right,"%s  × %d"%[Store.PACKS[i],store.stock(i)],Rect2(22,75+i*76,298,63),_pick.bind(i),Buttons.HONEY if pack==i and not results else Buttons.TEAL)
 		_text(right,notes[i],Rect2(323,75+i*76,276,63))
-	_text(right,"本周 %d / 3 天首胜，满三天再送金色礼盒"%mini(days,3),Rect2(0,305,620,48),23,GREEN)
+	if store.available():
+		_button(right,"有 %d 项成就可领奖"%store.available(),Rect2(30,305,560,51),_navigate.bind(5),Buttons.HONEY)
+	else:
+		_text(right,"本周 %d / 3 天首胜，满三天再送金色礼盒"%mini(days,3),Rect2(0,305,620,48),23,GREEN)
 	_button(right,"上次拆封",Rect2(24,370,275,62),_recent,Buttons.PAPER,store.data.latest.is_empty() or results)
 	_button(right,"查看概率与保底",Rect2(314,370,282,62),_navigate.bind(4),Buttons.PAPER)
 
@@ -423,3 +437,43 @@ func _assign(target: TextureRect,id: int,image: Texture2D) -> void:
 		tile.region = source
 		target.texture = tile
 	else: target.texture = image
+
+func _choose_badge(index: int) -> void:
+	badge = index
+	_render()
+
+func _claim_badge() -> void:
+	if store.claim(badge):
+		_ring(1.35)
+	_render()
+
+func _badges() -> void:
+	var group := badge/4
+	var d := store.data
+	_text(left,"%s   ·   总成就 %d / %d"%[Badges.GROUPS[group],d.badges.size(),Badges.ROWS.size()],Rect2(0,8,620,58),29,GREEN)
+	for i in 4:
+		var index := group*4+i
+		var entry: Array = Badges.ROWS[index]
+		var earned: bool = entry[0] in d.badges
+		var ready: bool = earned and entry[0] not in d.claimed
+		var status := "可领奖" if ready else ("已领取" if earned else "未达成")
+		var palette := Buttons.TEAL if index==badge else (Buttons.HONEY if ready else Buttons.PAPER)
+		_button(left,entry[1]+"　 ·　"+status,Rect2(26,72+i*75,568,63),_choose_badge.bind(index),palette)
+	for direction in [-1,1]:
+		var dest := posmod(group+direction,Badges.GROUPS.size())*4
+		_button(left,"上一页" if direction<0 else "下一页",Rect2(24 if direction<0 else 412,382,184,58),_choose_badge.bind(dest))
+	_text(left,"%d / %d"%[group+1,Badges.GROUPS.size()],Rect2(210,382,200,58))
+	var row: Array = Badges.ROWS[badge]
+	var key: String = row[0]
+	_text(right,row[1],Rect2(0,12,620,54),32,GREEN)
+	_art(right,row[4],Rect2(180,73,260,151))
+	var description := _text(right,"",Rect2(32,227,556,90),24)
+	description.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	description.text = row[2]
+	if key not in d.badges:
+		_text(right,Badges.progress(d,key),Rect2(0,317,620,48),23,GREEN)
+		_text(right,"达成奖励  ·  %d 星屑"%row[3],Rect2(0,374,620,54),26)
+	elif key in d.claimed:
+		_text(right,"已领取  ·  %d 星屑"%row[3],Rect2(0,334,620,74),28,GREEN)
+	else:
+		_button(right,"领取 %d 星屑"%row[3],Rect2(130,343,360,78),_claim_badge,Buttons.HONEY)

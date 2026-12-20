@@ -14,6 +14,10 @@ func _today() -> int:
 	return Store.today()
 
 func _award() -> void:
+	if kind==K.BOX and pushes==minimum_pushes and pushes>0:
+		rewards.earn("box")
+	if kind==K.HANOI and game.history.size()==Generator.hanoi_distance(initial,2):
+		rewards.earn("tower")
 	if daily:
 		if daily.scored: return
 		daily.scored = true

@@ -763,6 +763,7 @@ func _make_ring_ready() -> void:
 
 
 func _ring_bell() -> void:
+	preload("res://game/collection/collection.gd").new().earn("bell")
 	_open_market()
 	town.journal.update_task(MAIN, "集市开张了！回街面找熊猫")
 	bell_audio.stream = _bell_sound()

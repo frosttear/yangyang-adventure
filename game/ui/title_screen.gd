@@ -72,7 +72,7 @@ func _ready() -> void:
 	album_entry = _menu_button("旅行手账")
 	Buttons.paint(album_entry,Buttons.TEAL)
 	var mail := preload("res://game/collection/collection.gd").new()
-	if mail.reload() and (mail.stock(0) or mail.stock(1) or mail.stock(2) or memories>mail.data.ends or mail.data.new):
+	if mail.reload() and (mail.stock(0) or mail.stock(1) or mail.stock(2) or memories>mail.data.ends or mail.data.new or mail.pending(memories,checkpoint)):
 		var dot := Panel.new()
 		dot.mouse_filter = MOUSE_FILTER_IGNORE
 		var badge := StyleBoxFlat.new()

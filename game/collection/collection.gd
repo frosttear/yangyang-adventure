@@ -10,7 +10,8 @@ const COST := [10,25,60,150,300]
 const PACKS := ["牛皮纸包裹","蓝色邮包","金色礼盒"]
 const SIZES := [1,3,5]
 const MILESTONES := [10,30,60,90,106]
-const FRESH := {"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
+const Badges := preload("res://game/collection/achievements.gd")
+const FRESH := {"badges":[],"claimed":[],"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
 var data := FRESH.duplicate(true)
 var error := ""
 var rng := RandomNumberGenerator.new()
@@ -27,9 +28,10 @@ static func _integer(n, lo: int, hi: int) -> bool:
 
 static func _valid(d) -> bool:
 	if not d is Dictionary: return false
-	for key in ["new","milestones","scores"]:
+	for key in ["new","milestones","scores","badges","claimed"]:
 		if not d.has(key): d[key] = 0 if key=="milestones" else []
 	if d.size()!=FRESH.size() or not d.has_all(FRESH.keys()) or not _integer(d.v,1,1): return false
+	if not Badges.valid(d): return false
 	d.v = 1
 	for key in ["stars","blue","gold","ends","days","daily","wins","week","wear"]:
 		if not _integer(d[key],-1 if key in ["daily","wins","week","wear"] else 0,100000000): return false
@@ -92,6 +94,7 @@ static func _milestone(d: Dictionary) -> bool:
 	return d.milestones<MILESTONES.size() and d.items.size()>=MILESTONES[d.milestones]
 
 func _commit(next: Dictionary) -> bool:
+	Badges.update(next,next.ends,false)
 	while _milestone(next):
 		next.milestones += 1
 		next.gold += 1
@@ -104,8 +107,9 @@ func _commit(next: Dictionary) -> bool:
 func sync() -> bool:
 	if not reload(): return false
 	var ends := Memories.sync()
-	if ends<=data.ends and not _milestone(data): return true
 	var next := data.duplicate(true)
+	Badges.update(next,ends,Memories.Save.load_checkpoint()>=Memories.Save.Checkpoint.MARKET_OPENED)
+	if ends<=data.ends and not _milestone(data) and next.badges==data.badges: return true
 	next.gold += maxi(0,ends-next.ends)
 	next.ends = maxi(ends,next.ends)
 	return _commit(next)
@@ -208,4 +212,28 @@ func record(day: int, moves: int, assisted: bool) -> bool:
 	var best: int = next.scores[0][slot]
 	if best>=0 and best<=moves: return false
 	next.scores[0][slot] = moves
+	return _commit(next)
+
+func available() -> int:
+	return data.badges.size()-data.claimed.size()
+
+func pending(ends: int,checkpoint: int) -> bool:
+	var copy := data.duplicate(true)
+	Badges.update(copy,ends,checkpoint>=Memories.Save.Checkpoint.MARKET_OPENED)
+	return copy.badges.size()>copy.claimed.size()
+
+func earn(key: String) -> bool:
+	if Memories.Save.trial or key not in ["credits","bell","box","tower"]: return false
+	if not reload() or key in data.badges: return false
+	var next := data.duplicate(true)
+	next.badges.append(key)
+	return _commit(next)
+
+func claim(index: int) -> bool:
+	if index<0 or index>=Badges.ROWS.size() or Memories.Save.trial or not reload(): return false
+	var row: Array = Badges.ROWS[index]
+	if row[0] not in data.badges or row[0] in data.claimed: return false
+	var next := data.duplicate(true)
+	next.claimed.append(row[0])
+	next.stars += row[3]
 	return _commit(next)

@@ -30,6 +30,7 @@ const PAGES := [
 		"就先睡着了。"]]
 ]
 var group: Texture2D
+var visited := {}
 var page := 0
 var elapsed := 0.0
 var paused := false
@@ -114,6 +115,9 @@ func _go(index: int) -> void:
 	page = clampi(index,0,PAGES.size()-1)
 	elapsed = 0
 	var last := page==PAGES.size()-1
+	visited[page] = true
+	if last and visited.size()==PAGES.size():
+		preload("res://game/collection/collection.gd").new().earn("credits")
 	prev.disabled = page==0
 	pause.visible = not last
 	next.text = "从头播放" if last else "下一页"
