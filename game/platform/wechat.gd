@@ -182,23 +182,30 @@ func texture(host: Node, path: String) -> Texture2D:
 	if common_textures.has(path): return common_textures[path]
 	var pack = sdk.loadWindmill(false, folder)
 	var tree := host.get_tree()
-	while pack.state == "loading" or reading:
+	var remote: bool = (pack is JavaScriptObject or pack is Dictionary) and pack.remote == true
+	while pack.state == "loading" or (not remote and reading):
 		await tree.process_frame
 		if not is_instance_valid(host) or not host.is_inside_tree(): return null
 		if common_textures.has(path): return common_textures[path]
 	if pack.state != "ready": return _art_failure("W02", path)
-	# A single outstanding read bounds peak memory even if a full batch starts.
-	reading = true
+	# CDN jobs share a bounded JS queue. Waiting on a network request must
+	# not own the archive lock or prevent other images from completing.
+	if not remote: reading = true
 	var start := Time.get_ticks_usec()
 	var request = sdk.readWindmill(path)
+	var deadline := 0
 	while request.state == "loading" or Engine.get_process_frames() < resume_frame:
 		await tree.process_frame
 		if not is_instance_valid(host) or not host.is_inside_tree():
-			reading = false
+			if not remote: reading = false
 			return null
-	reading = false
+		if remote and request.state == "loading" and request.active:
+			if deadline == 0: deadline = Time.get_ticks_msec() + 55000
+			if Time.get_ticks_msec() < deadline: continue
+			return _art_failure("TIME",path)
+	if not remote: reading = false
 	if request.state != "ready":
-		return _art_failure("W02" if pack is JavaScriptObject and pack.remote else "W03", path)
+		return _art_failure(str(request.error) if remote else "W03", path)
 	var buffer = request.data
 	var bytes: PackedByteArray
 	if buffer is PackedByteArray:
@@ -221,7 +228,12 @@ func texture(host: Node, path: String) -> Texture2D:
 
 func loading_failure(level_name: String) -> String:
 	var phase := "资源文件"
-	if windmill_error == "W02": phase = "下载"
+	if windmill_error in ["W02","NET","TIME","TLS"]: phase = "下载"
+	if windmill_error == "DOMAIN": phase = "下载域名"
+	if windmill_error == "READ": phase = "文件读取"
+	if windmill_error == "PATH": phase = "文件路径"
+	if windmill_error == "CRC": phase = "图片校验"
+	if windmill_error.begins_with("HTTP"): phase = "资源响应"
 	if windmill_error == "W07": phase = "图片解码"
 	return "%s加载失败（%s · %s），请重试" % [level_name,phase,windmill_error]
 

@@ -6,7 +6,7 @@ function installWindmill(sdk, api, indexes) {
   const reads = new Map();
   let archive, cachedName;
   function request(phase, start, cleanup) {
-    const result = {state: "loading", phase};
+    const result = {state: "loading", remote: false, phase};
     const begin = Date.now();
     const fail = error => {
       if (result.state !== "loading") return;

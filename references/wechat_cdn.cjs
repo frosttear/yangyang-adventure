@@ -96,5 +96,28 @@ async function wait(job) {
   assert.equal((await wait(sdk.readWindmill(path))).state,"ready");
   assert.equal(count,before+5);
   assert(!disk.has(local));
+  const image = Uint8Array.from(fs.readFileSync(root+entries[path].path));
+  full = false;
+  api.downloadFile = o => {
+    if (!o.filePath) return o.success({statusCode:200,tempFilePath:"unreadable"});
+    disk.set(o.filePath,image.buffer);
+    o.success({statusCode:200,filePath:o.filePath});
+  };
+  assert.equal((await wait(sdk.readWindmill(path))).state,"ready");
+  assert(disk.has(local));
+  disk.delete(local);
+  api.downloadFile = o => o.fail({errMsg:"downloadFile:fail timeout"});
+  api.request = o => {
+    assert.equal(o.responseType,"arraybuffer");
+    o.success({statusCode:200,data:image});
+  };
+  assert.equal((await wait(sdk.readWindmill(path))).state,"ready");
+  disk.delete(local);
+  api.request = o => o.fail({errMsg:"request:fail url not in domain list"});
+  assert.equal((await wait(sdk.readWindmill(path))).error,"TIME");
+  api.downloadFile = o => o.fail({errMsg:"downloadFile:fail url not in domain list"});
+  assert.equal((await wait(sdk.readWindmill(path))).error,"DOMAIN");
+  api.downloadFile = o => o.success({statusCode:404});
+  assert.equal((await wait(sdk.readWindmill(path))).error,"HTTP404");
   console.log("WECHAT CDN PASS",jobs.length,"images");
 })().catch(e=>{console.error(e);process.exitCode=1;});

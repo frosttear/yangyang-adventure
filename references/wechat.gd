@@ -33,11 +33,29 @@ class Storage:
 		if not full: records[key] = value
 	func storageRemove(key): records.erase(key)
 
+class Network extends Storage:
+	var first := {"state":"loading", "active":true, "error":"TIME"}
+	func loadWindmill(_prefetch := false, _folder := "windmill"):
+		return {"state":"ready", "remote":true}
+	func readWindmill(path: String):
+		if path == "windmill/cast.webp":
+			files.append(path)
+			return first
+		return super.readWindmill(path)
+
 func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
 	var wx := Platform.WeChat.new()
+	wx.sdk = Network.new()
+	wx.texture(root, "windmill/cast.webp")
+	var second = await wx.texture(root, "windmill/places.webp")
+	assert(second != null and wx.sdk.files.size() == 2)
+	wx.sdk.first.state = "failed"
+	for frame in 8: await process_frame
+	assert(wx.windmill_error == "TIME")
+	wx = Platform.WeChat.new()
 	wx.sdk = Storage.new()
 	wx._charge_decode(1, 3000)
 	assert(wx.resume_frame == 0)

@@ -11,6 +11,20 @@ function installWindmill(sdk, api, manifest) {
   const queue = [];
   let active = 0;
   let generation = 0;
+  let batchError;
+  function failure(code, detail) {
+    const err = new Error(detail);
+    err.artCode = code;
+    return err;
+  }
+  function classify(error) {
+    if (error && error.artCode) return error;
+    const text = String(error && (error.errMsg || error.message) || error);
+    const code = /domain|域名/i.test(text) ? "DOMAIN" :
+      /timeout|超时/i.test(text) ? "TIME" :
+      /ssl|certificate|tls/i.test(text) ? "TLS" : "NET";
+    return failure(code, text);
+  }
   const crcTable = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
     let n = i;
@@ -53,48 +67,87 @@ function installWindmill(sdk, api, manifest) {
     }
   }).catch(() => {});
 
+  function checked(raw, entry) {
+    // Some hosts return a typed view rather than its underlying ArrayBuffer.
+    const data = raw && raw.buffer ? new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength).slice().buffer : raw;
+    if (!valid(data, entry)) throw failure("CRC", "expected " + entry.size + " bytes, got " + (data && data.byteLength));
+    return data;
+  }
+  async function read(path, entry) {
+    let raw;
+    try {
+      raw = (await call(fs, "readFile", {filePath:path}, 2500)).data;
+    } catch (err) {
+      try { raw = fs.readFileSync(path); }
+      catch (_) { throw failure("READ", err && err.errMsg || "cannot read downloaded file"); }
+    }
+    return checked(raw, entry);
+  }
+  async function download(entry, attempt) {
+    const url = manifest.base + "/" + entry.path;
+    // First use the normal temporary file. Retry directly into user storage
+    // for devices that cannot read the temporary URL. Finally try raw bytes.
+    const binary = attempt === 2 && typeof api.request === "function";
+    const params = {url, timeout: 9000};
+    if (binary) params.responseType = "arraybuffer";
+    else if (attempt === 1) params.filePath = entry.local;
+    let path;
+    try {
+      const r = await call(api, binary ? "request" : "downloadFile", params, 10000);
+      if (!binary) path = r.filePath || r.tempFilePath || params.filePath;
+      if (Number(r.statusCode) !== 200) throw failure("HTTP" + r.statusCode, "HTTP " + r.statusCode);
+      if (!binary && !path) throw failure("PATH", "no download path");
+      const data = binary ? checked(r.data,entry) : await read(path,entry);
+      if (path !== entry.local) {
+        // The decoded data remains usable if the device has no cache space.
+        await call(fs, "writeFile", {filePath:entry.local, data}, 2500).catch(() => {});
+      }
+      return data;
+    } finally {
+      if (path && path !== entry.local) remove(path);
+    }
+  }
   async function fetchImage(job) {
     const entry = job.entry;
     try {
-      const cached = await call(fs, "readFile", {filePath: entry.local});
-      if (valid(cached.data, entry)) return cached.data;
-      await remove(entry.local);
-    } catch (_) { /* first visit or a cache eviction */ }
-    // Skip pending network work after a connection failure. Cached files still
-    // work and a new player request starts in the new generation immediately.
-    if (job.generation !== generation) throw new Error("offline batch");
+      const cached = await call(fs, "readFile", {filePath:entry.local}, 2000);
+      return checked(cached.data,entry);
+    } catch (err) {
+      if (err && err.artCode === "CRC") await remove(entry.local);
+    }
+    if (job.generation !== generation) throw batchError;
+    let primary;
     for (let attempt = 0; attempt < 3; attempt++) {
-      let temp;
       try {
-        const response = await call(api, "downloadFile", {
-          url: manifest.base + "/" + entry.path, timeout: 15000
-        }, 16000);
-        temp = response.tempFilePath;
-        if (response.statusCode !== 200 || !temp) throw new Error("HTTP " + response.statusCode);
-        const {data} = await call(fs, "readFile", {filePath: temp});
-        if (!valid(data, entry)) throw new Error("unexpected WebP content");
-        // A full disk must not prevent viewing a successfully downloaded image.
-        await call(fs, "writeFile", {filePath: entry.local, data}).catch(() => {});
-        return data;
-      } catch (err) {
-        if (attempt === 2) {
-          if (!temp && job.generation === generation) generation++;
-          throw err;
+        return await download(entry,attempt);
+      } catch (error) {
+        const reason = classify(error);
+        if (!attempt) primary = reason;
+        console.warn("[Windmill] CDN", entry.path, attempt+1, reason.artCode, reason.message);
+        if (attempt === 2 || reason.artCode === "DOMAIN" || reason.artCode === "HTTP404") {
+          // Keep the original download error if the optional request domain is absent.
+          const final = attempt === 2 && reason.artCode === "DOMAIN" ? primary : reason;
+          if (["NET","TLS","TIME","DOMAIN"].includes(final.artCode) && job.generation === generation) {
+            generation++;
+            batchError = final;
+          }
+          throw final;
         }
-        await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
-      } finally { if (temp) remove(temp); }
+        await new Promise(resolve => setTimeout(resolve,250*(attempt+1)));
+      }
     }
   }
   function pump() {
     while (active < 3 && queue.length) {
       const job = queue.shift();
+      job.active = true;
       active++;
       fetchImage(job).then(data => {
         job.data = data;
         job.state = "ready";
       }, error => {
+        job.error = classify(error).artCode;
         job.state = "failed";
-        console.warn("[Windmill] CDN", job.entry.path, error);
       }).then(() => {
         jobs.delete(job.entry.local);
         active--;
@@ -105,7 +158,7 @@ function installWindmill(sdk, api, manifest) {
   function enqueue(entry, background) {
     let job = jobs.get(entry.local);
     if (!job) {
-      job = {state: "loading", entry, generation};
+      job = {state: "loading", active: false, entry, generation};
       jobs.set(entry.local, job);
       queue.push(job);
     }
@@ -123,7 +176,7 @@ function installWindmill(sdk, api, manifest) {
     }
     return {state: "ready", remote: true};
   };
-  sdk.readWindmill = path => files.has(path) ? enqueue(files.get(path), false) : {state: "failed"};
+  sdk.readWindmill = path => files.has(path) ? enqueue(files.get(path), false) : {state: "failed",error:"INDEX"};
   // Integrity is checked on every read. Failed jobs are never cached.
   sdk.invalidateWindmill = () => {};
 }

@@ -184,7 +184,7 @@ node references/wechat_cdn.cjs --edgeone
 YY_TEST_WX_ART="$PWD/build/wechat-cdn" XDG_DATA_HOME=$(mktemp -d) godot --headless -s references/wechat_full.gd
 ```
 
-1. 在微信后台将 `https://yangyang-adv.frosttear.fun` 加入 downloadFile 合法域名。请关闭该目录的图片转码、内容改写及交互验证。
+1. 在微信后台将 `https://yangyang-adv.frosttear.fun` 加入 downloadFile 合法域名。建议同时加入 request 合法域名，供两种文件下载路径都失败时直接读取二进制图片。请关闭该目录的图片转码、内容改写及交互验证。
 2. 网站发布后检查 [线上清单](https://yangyang-adv.frosttear.fun/wx-assets/manifest.json) 是否与 `build/wechat-cdn/manifest.json` 一致。微信包内已嵌入清单，运行时无需联网取清单。
 3. 导入 `build/wechat`，开启域名校验，真机验证首次过关、重启离线续玩、清除缓存后重试、漫游与相册。
 4. Pages 每次发布只包含当前版本的文件。若替换图片且旧客户端仍在使用，需另行保留旧哈希图片，否则旧包清缓存后可能无法下载。
