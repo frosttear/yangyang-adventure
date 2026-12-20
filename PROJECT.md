@@ -129,7 +129,7 @@
 - 第六关[《积木花园》](docs/levels/GARDEN.md)已接入第五关结局，覆盖第二十一至二十四章。第五关过关图开始预载 `Assets_Lv6` 提供的 28 张 WebP，Web 发布目录为 `garden/`。对应[素材提示词](docs/levels/GARDEN_ART.md)。
 - 第六关存档编号 10，阶段和机关参数各占一字节，见 `game/levels/garden/garden_state.gd`。剧情与日志见 `game/levels/garden/garden.gd`，移动与机关见 `game/levels/garden/garden_mechanics.gd`，场景绘制见 `game/levels/garden/garden_walk.gd`。用 `XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s references/garden/story.gd` 检查跨关、半程读档、回程补救、水轮、两条水路、结局与重玩隔离。
 
-- [第五关《潮汐窗》](docs/levels/TIDE.md) 已接入第四关结局，包含第十七至二十章。第四关结局预载 23 张潮汐窗 WebP 与第二关的水獭。阶段与资源清单见 `game/levels/tide/tide_state.gd`，横版场景见 `game/levels/tide/tide_walk.gd`，剧情和刻片对光见 `game/levels/tide/tide.gd`。主线复用三局基础三消，第二局限四枚铜簧。小游戏合集仍可独立试玩三种模式。
+- [第五关《潮汐窗》](docs/levels/TIDE.md) 已接入第四关结局，包含第十七至二十章。第四关结局预载 23 张潮汐窗 WebP 与第二关的水獭。阶段与资源清单见 `game/levels/tide/tide_state.gd`，横版场景见 `game/levels/tide/tide_walk.gd`，剧情和刻片对光见 `game/levels/tide/tide.gd`。主线复用三局基础三消，第二局限四枚铜簧。抵达第五关后，小游戏合集开放三种三消模式。
 - 存档编号 9 的旧版存档可带交换序列，加载时重建撤销栈。不要重排阶段和已发布的基础棋盘。独立目录运行 `XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s references/tide/story.gd`，覆盖第四关结局、擦窗中断、铜簧收集和落水、三局读档撤销、刻片反射、压簧过桥、结局与章节重玩隔离。
 
 - 合集按第 1–4 关和第 5–8 关分页，每页 12 项。新增第二关双猫浮桥、平分灯油、渡船难题、影子航标，第四关两组找不同和纸偶试演，第五关铜簧刻度、潮沙脚印，第六关岔口水车。原题由 game/arcade/story_rounds.gd 复用剧情操作和判定，独立运行，解锁条件按章节编号判断。第五关起可以在合集选基础、镜像和涨落潮三消，每种有三档固定棋盘。
