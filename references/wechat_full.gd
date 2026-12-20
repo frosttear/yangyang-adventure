@@ -21,8 +21,8 @@ func run() -> void:
 			break
 	await scene_changed
 	assert(current_scene is Arcade)
-	assert(current_scene.testing)
-	for art in [current_scene.tide_art, current_scene.rain_art, current_scene.winter_art, current_scene.art]:
+	assert(current_scene.available == 0 and wx.sdk.files.is_empty())
+	for art in [current_scene.river_art, current_scene.theatre_art, current_scene.tide_art, current_scene.rain_art, current_scene.winter_art, current_scene.art]:
 		art.start(current_scene)
 		while art.pending: await art.updated
 		assert(art.textures.has_all(art.names))

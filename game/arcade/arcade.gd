@@ -2,32 +2,27 @@ extends "res://game/levels/snow/snow.gd"
 
 const Generator := preload("res://game/arcade/arcade_puzzles.gd")
 const K := Generator.Kind
-# Each demo is a standalone 1280x548 Control that emits finished to return.
 const Tide := preload("res://game/levels/tide/tide_demo.gd")
-const DEMOS := [{
-	"title":"潮汐窗 · 三消", "icon":"sun",
-	"description":"交换相邻窗片，让三枚相同图案连成一线。按顺序点亮潮标，连消也要算进去。",
-	"scene":Tide
-},{
-	"title":"镜像窗 · 三消", "icon":"diamond",
-	"description":"中线两侧同步交换。选一枚窗片，看对面的金框。试着用一次拨动，让另一侧的图案也连起来。",
-	"scene":Tide, "mode":Tide.Mode.MIRROR
-},{
-	"title":"涨落潮 · 三消", "icon":"moon",
-	"description":"涨潮时窗片上浮，退潮时向下落。每消一波就换向，连消也会换向。留意下一波的箭头。",
-	"scene":Tide, "mode":Tide.Mode.TIDAL
-}]
+const Rounds := preload("res://game/arcade/story_rounds.gd")
+const PAGES := [
+	[K.BOX,K.PHOTO,K.BRIDGE,K.OIL,K.FERRY,K.SHADOW,K.SIGN,K.ICE,K.PRESS,K.FLASH,K.CAST,K.COMPARE],
+	[K.CLASSIC,K.MIRROR,K.TIDAL,K.SPRINGS,K.PRINTS,K.HANOI,K.CHANNEL,K.RAIN,K.POINTS,K.RAIL,K.HIDE,K.QUIET]
+]
 const MenuView := preload("res://game/ui/touch_controls.gd")
 const MENU_HEIGHT := 1170.0
 var vertical_menu := false
 var menu_window := Vector2i.ZERO
 var info_offset := Vector2.ZERO
-var testing := false
-var demo_index := 0
-var demo: Control
+var page := 0
+var chapter := 0
+var active_round: Control
+var river_art := Art.new("windmill",["places","cast"])
+var theatre_art := Art.new("workshop",["ws_hall","ws_projection","ws_props","players","mechanics","trinkets","practice","flash"])
 var tide_art := Art.new("tide",Tide.TILES+["tower","brass"])
-const NAMES := ["仓库推箱子","三猫合照","木纹路牌","冰面雪橇","旧压印机","汉诺塔","铜斗分水","工坊道岔","景车调度","戏台捉迷藏","无声弹板"]
-const UNLOCK_CHAPTERS := [2,5,9,10,12,21,27,30,30,32,32]
+const NAMES := ["仓库推箱子","三猫合照","木纹路牌","冰面雪橇","旧压印机","汉诺塔","铜斗分水","工坊道岔","景车调度","戏台捉迷藏","无声弹板",
+	"双猫浮桥","平分灯油","渡船难题","影子航标","闪光找不同","纸偶试演","排练找不同",
+	"潮汐三消","镜像三消","涨落潮三消","铜簧刻度","潮沙脚印","岔口水车"]
+const UNLOCK_CHAPTERS := [2,5,9,10,12,21,27,30,30,32,32,6,7,7,8,13,14,15,17,17,17,18,18,24]
 const UNLOCK_HINTS := ["交信后","拼图时","修路牌时","冰场上","压印时","","","","","",""]
 const LEVELS := ["轻松","进阶","挑战"]
 const RULES := [
@@ -41,7 +36,20 @@ const RULES := [
 	"点木块转动轨道。把接车台接到三条轨道上，每块都要接通。",
 	"把景车按图排回主轨。每次只能移走靠近岔口的一辆。",
 	"选一间屋，挪动布景挡住三个孔的视线，再点这间屋躲好。",
-	"按脚下的点数横跳或竖跳，避开铃铛，跳到松果屋。"]
+	"按脚下的点数横跳或竖跳，避开铃铛，跳到松果屋。",
+	"羊羊和喝喝要同时踩住两枚铜扣。试试走和跳各会让对方往哪儿走。",
+	"把灯油平分给两盏灯。依次点出发罐和接油罐，倒到罐空或装满为止。",
+	"船上只有一个空位。别留下麻雀和谷袋独处，也别让铜猫吓到麻雀。",
+	"挪动桅杆和两片帆，换轨改变影子的大小，让船影贴合金线。",
+	"快门响过，戏台有五处变化。对照两幅画，点出不同的地方。",
+	"读钟声、底座和镜子的线索，交换纸偶的位置，排好出场顺序。",
+	"在两张排练照里找出七处不同。放大后可以在同一位置切换原图和变化图。",
+	"交换相邻窗片，横竖三连。按顺序点亮潮标，连消也会点亮下一道光。",
+	"中线两侧同步交换。留意金框里的窗片，另一侧也能帮你点亮潮标。",
+	"每消一波，窗片的浮沉方向就会改变。留意箭头，按顺序点亮潮标。",
+	"交换四枚铜簧，让相邻的圈数之和对上刻度，左端比右端短。",
+	"按岸边的数字补出一条连续的脚印，从左上走到右下。",
+	"转动斜板，让水流经过三架水车，再流到右岸的出口。"]
 const Winter := preload("res://game/arcade/arcade_winter.gd")
 var winter: Winter
 var winter_art := Art.new("first_snow",Winter.ASSETS)
@@ -73,21 +81,17 @@ func _ready() -> void:
 	journal.hide()
 	preload("res://game/ui/page_motion.gd").reveal(self)
 	available = Generator.unlocked()
-	testing = available==0
+	chapter = Generator.Save.replay_chapters().size()-1
 	art = Art.new("windmill",["old"])
-	art.updated.connect(_refresh)
-	rain_art.updated.connect(_refresh)
-	winter_art.updated.connect(_refresh)
-	tide_art.updated.connect(_tide_updated)
-	if testing: tide_art.start(self)
+	for cache in [art, rain_art, winter_art, tide_art, river_art, theatre_art]:
+		cache.updated.connect(_art_updated)
 	_refresh()
 
-func _tide_updated() -> void:
-	if not tide_art.pending and testing and not demo:
-		_refresh()
+func _art_updated() -> void:
+	if not playing and not active_round: _refresh()
 
 func _resize_menu() -> void:
-	if not is_inside_tree() or playing or demo or menu_window == get_window().size: return
+	if not is_inside_tree() or playing or active_round or menu_window == get_window().size: return
 	_fit_collection()
 	_refresh()
 
@@ -119,7 +123,11 @@ func _fit_board() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if demo: return
+	if active_round:
+		if not active_round is Tide and event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			_close_round()
+		return
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	if event.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
@@ -134,33 +142,54 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_push(key%4)
 
-func _tab(show_tests: bool) -> void:
-	testing = show_tests
-	if testing: tide_art.start(self)
-	preload("res://game/ui/page_motion.gd").reveal(buttons,0.65)
-	_refresh()
+func _unlocked(i: int) -> bool:
+	return i < available if i <= K.QUIET else chapter >= UNLOCK_CHAPTERS[i]
 
-func _select_demo(i: int) -> void:
-	demo_index = i
-	_refresh()
+func _tab(index: int) -> void:
+	page = index
+	_choose_kind(PAGES[index][0])
 
-func _launch_demo() -> void:
-	var entry: Dictionary = DEMOS[demo_index]
-	if entry.scene == Tide and tide_art.textures.size() < tide_art.names.size():
-		tide_art.start(self)
-		_refresh()
-		return
+func _assets() -> Art:
+	match kind:
+		K.PHOTO: return art
+		K.RAIN: return rain_art
+		K.POINTS,K.RAIL,K.HIDE,K.QUIET: return winter_art
+		K.CLASSIC,K.MIRROR,K.TIDAL: return tide_art
+		K.BRIDGE,K.OIL,K.FERRY,K.SHADOW: return river_art
+		K.FLASH,K.CAST,K.COMPARE: return theatre_art
+	return null
+
+func _launch_round() -> void:
 	_fit_board()
-	demo = entry.scene.new()
-	if entry.scene == Tide: demo.set("art",tide_art)
-	if entry.has("mode"): demo.set("mode",entry.mode)
+	var detail := Vector2i.ZERO
+	var cache := _assets()
+	if kind <= K.SHADOW:
+		active_round = Rounds.RiverRound.new()
+		active_round.standalone = true
+		detail.x = [Warehouse.Stage.BRIDGE,Warehouse.Stage.OIL,Warehouse.Stage.FERRY,Warehouse.Stage.SHADOW][kind-K.BRIDGE]
+	elif kind <= K.COMPARE:
+		active_round = Rounds.TheatreRound.new()
+		active_round.standalone = true
+		const Stages := Generator.Save.Workshop.Stage
+		detail.x = [Stages.FLASH,Stages.CAST,Stages.COMPARE][kind-K.FLASH]
+		if kind==K.CAST: detail.y = 7
+	elif kind <= K.TIDAL:
+		active_round = Tide.new()
+		active_round.art = tide_art
+		active_round.mode = kind-K.CLASSIC
+		active_round.level = level
+	else:
+		active_round = Rounds.WaterRound.new()
+		detail.x = [Rounds.WaterRound.Lock.SPRINGS,Rounds.WaterRound.Lock.PRINTS,Rounds.WaterRound.Lock.CHANNEL][kind-K.SPRINGS]
+		cache = Art.new("tide",[])
 	buttons.hide()
-	demo.connect("finished",_close_demo,CONNECT_ONE_SHOT)
-	add_child(demo)
+	active_round.finished.connect(_close_round,CONNECT_ONE_SHOT)
+	add_child(active_round)
+	if not active_round is Tide: active_round.begin(detail,cache)
 
-func _close_demo() -> void:
-	demo.queue_free()
-	demo = null
+func _close_round() -> void:
+	active_round.queue_free()
+	active_round = null
 	_fit_collection()
 	buttons.show()
 	_refresh()
@@ -179,9 +208,8 @@ func _gallery() -> void:
 
 func _choose_kind(i: int) -> void:
 	kind = i
-	if kind==K.PHOTO and art.textures.is_empty(): art.start(self)
-	if kind==K.RAIN: rain_art.start(self)
-	if kind>=K.POINTS: winter_art.start(self)
+	var cache := _assets()
+	if _unlocked(kind) and cache: cache.start(self)
 	_refresh()
 
 func _difficulty(i: int) -> void:
@@ -194,12 +222,16 @@ func _begin_play() -> void:
 
 
 func _new_round() -> void:
-	if kind>=available: return
+	if not _unlocked(kind) or active_round: return
+	var cache := _assets()
+	if cache and not cache.textures.has_all(cache.names):
+		cache.start(self)
+		_refresh()
+		return
+	if kind >= K.BRIDGE:
+		_launch_round()
+		return
 	if kind>=K.POINTS:
-		if winter_art.textures.size()!=winter_art.names.size():
-			winter_art.start(self)
-			_refresh()
-			return
 		_begin_play()
 		buttons.hide()
 		winter = Winter.new()
@@ -208,15 +240,7 @@ func _new_round() -> void:
 		winter.setup(winter_art,kind-K.POINTS,level)
 		queue_redraw()
 		return
-	if kind==K.PHOTO and art.textures.is_empty():
-		art.start(self)
-		_refresh()
-		return
 	if kind==K.RAIN:
-		if rain_art.textures.size()!=rain_art.names.size():
-			rain_art.start(self)
-			_refresh()
-			return
 		_begin_play()
 		_water_round(level!=1)
 		return
@@ -307,10 +331,10 @@ func _tile_rect(i: int) -> Rect2:
 	var extent := PHOTO_RECT.size / Vector2(photo_size)
 	return Rect2(PHOTO_RECT.position + Vector2(i%photo_size.x,i/photo_size.x)*extent,extent)
 
-func _category(caption: String, x: int, trials: bool) -> void:
-	var selected := testing == trials
-	var area := Rect2(372 if trials else 36,108,312,70) if vertical_menu else Rect2(x,24,210,64)
-	_button(caption,area,_tab.bind(trials))
+func _category(caption: String, x: int, index: int) -> void:
+	var selected := page == index
+	var area := Rect2(372 if index else 36,108,312,70) if vertical_menu else Rect2(x,24,210,64)
+	_button(caption,area,_tab.bind(index))
 	var tab := buttons.get_child(-1) as Button
 	if vertical_menu: tab.add_theme_font_size_override("font_size",29)
 	for state in ["normal","pressed","hover"]:
@@ -333,21 +357,6 @@ func _illustrate(button: Button,index: int) -> void:
 	art_icon.position = Vector2((button.size.x-47)/2,(button.size.y-78)/2-3)
 	for state in ["normal","hover","pressed"]:
 		button.get_theme_stylebox(state).content_margin_top += 39
-
-
-func _demo_icon(button: Button, entry: Dictionary) -> void:
-	var key: String = entry.get("icon","")
-	if not tide_art.textures.has(key): return
-	var tile := AtlasTexture.new()
-	tile.atlas = tide_art.textures[key]
-	tile.region = Tide.TILE_REGION
-	var icon := TextureRect.new()
-	icon.texture = tile
-	icon.mouse_filter = MOUSE_FILTER_IGNORE
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.size = Vector2.ONE * (78 if vertical_menu else 62)
-	icon.position = Vector2(32,(button.size.y-icon.size.y)/2)
-	button.add_child(icon)
 
 
 func _difficulty_picker() -> void:
@@ -374,44 +383,29 @@ func _refresh() -> void:
 	if not playing:
 		var start_area := Rect2(info_offset+Vector2(868,408),Vector2(364,70))
 		_button("返回主菜单",Rect2(460 if vertical_menu else 991,28,224,62),_title)
-		_category("剧情小游戏",414,false)
-		_category("新玩法试玩",635,true)
-		if testing:
-			for i in DEMOS.size():
-				var area := Rect2(36,220+i*154,648,124) if vertical_menu else Rect2(54,116+i*108,510,88)
-				_choice(DEMOS[i].title,area,_select_demo.bind(i),i==demo_index)
-				if vertical_menu: buttons.get_child(-1).add_theme_font_size_override("font_size",30)
-				_demo_icon(buttons.get_child(-1),DEMOS[i])
-			var assets_ready: bool = DEMOS[demo_index].scene != Tide or tide_art.textures.size() == tide_art.names.size()
-			var caption := "开始试玩" if assets_ready else ("加载中" if tide_art.pending else "点击重试")
-			_button(caption,start_area,_launch_demo,true)
-			buttons.get_child(-1).disabled = not assets_ready and tide_art.pending > 0
-			return
-		for i in NAMES.size():
+		_category("第 1–4 关",414,0)
+		_category("第 5–8 关",635,1)
+		for slot in PAGES[page].size():
+			var i: int = PAGES[page][slot]
 			var code := Generator.Save.chapter_code(UNLOCK_CHAPTERS[i])
-			var text: String = NAMES[i] if i<available else NAMES[i]+"\n"+code+" "+UNLOCK_HINTS[i]+"解锁"
-			var area := Rect2(35+(i%3)*188,114+(i/3)*98,180,86)
-			if vertical_menu: area = Rect2(35+(i%3)*222,208+(i/3)*122,206,106)
-			_choice(text,area,_choose_kind.bind(i),i==kind and available>0)
+			var text: String = NAMES[i] if _unlocked(i) else NAMES[i]+"\n"+code+" "+(UNLOCK_HINTS[i] if i<UNLOCK_HINTS.size() else "")+"解锁"
+			var area := Rect2(35+(slot%3)*188,114+(slot/3)*98,180,86)
+			if vertical_menu: area = Rect2(35+(slot%3)*222,208+(slot/3)*122,206,106)
+			_choice(text,area,_choose_kind.bind(i),i==kind and _unlocked(i))
 			var tab := buttons.get_child(-1) as Button
-			tab.disabled = i>=available
+			tab.disabled = not _unlocked(i)
 			if tab.disabled:
 				tab.add_theme_font_size_override("font_size",21 if vertical_menu else 18)
 			else:
 				if vertical_menu: tab.add_theme_font_size_override("font_size",27)
 				_illustrate(tab,i)
-		if not available:
-			_button("去试玩",start_area,_tab.bind(true),true)
-		else:
-			_difficulty_picker()
+		if _unlocked(kind):
+			if kind<=K.QUIET or kind in [K.CLASSIC,K.MIRROR,K.TIDAL]: _difficulty_picker()
+			var cache := _assets()
 			var label := "开始游戏"
-			if kind==K.PHOTO and art.textures.is_empty(): label = "加载中" if art.pending else "重新加载合照"
-			if kind==K.RAIN and rain_art.textures.size()!=rain_art.names.size():
-				label = "加载中" if rain_art.pending else "重新加载分水棚"
-			if kind>=K.POINTS and winter_art.textures.size()!=winter_art.names.size():
-				label = "加载中" if winter_art.pending else "重新加载戏台"
-			_button(label,start_area,_new_round,true)
-			if (kind==K.PHOTO and art.pending) or (kind==K.RAIN and rain_art.pending) or (kind>=K.POINTS and winter_art.pending): buttons.get_child(-1).disabled = true
+			if cache and not cache.textures.has_all(cache.names):
+				label = "加载中" if cache.pending else "重新加载"
+			_button(label,start_area,_new_round,true).disabled = cache != null and cache.pending > 0
 		return
 	if kind>=K.RAIN: return
 	_button("回合集",Rect2(1094,30,142,58),_gallery)
@@ -461,22 +455,25 @@ func _draw() -> void:
 		_label("小游戏合集",Vector2(36 if vertical_menu else 70,76),240 if vertical_menu else 320,42,PAPER)
 		draw_set_transform(buttons.position+info_offset*buttons.scale,0,buttons.scale)
 		_panel(Rect2(608,114,650,382),PAPER)
-		if testing:
-			_text(DEMOS[demo_index].title,646,174,540,34)
-			_text(DEMOS[demo_index].description,646,235,540,24)
-			_text("无需解锁，试玩不影响剧情存档。",646,368,550,22,TEAL)
-		elif available:
+		if page==1 and chapter<17:
+			_text("第五关开启更多玩法",646,200,546,32)
+			_text("抵达潮汐窗后，三种三消玩法都会解锁。",646,266,530,24)
+		elif _unlocked(kind):
 			_text(NAMES[kind],646,174,520,34)
 			_text(RULES[kind],646,225,548,23)
-			var detail: String = [["双箱 · 至少 6 推","三箱 · 至少 13 推","四箱 · 至少 21 推"],["12 块","20 块","30 块"],["只需交换","两片反向","四片反向"],["最少 3 步","最少 6 步","最少 10 步"],["2 至 4 次","5 至 7 次","8 至 10 次"],["三层 · 至少 5 步","四层 · 至少 11 步","五层 · 至少 22 步"],["撑雨篷","控回流","两轮连闯"],["转乱 3 块","转乱 6 块","转乱 9 块"],["最少 4 步","最少 8 步","最少 11 步"],["最少 2 步","最少 3 步","最少 5 步"],["最少 3 至 4 跳","最少 5 至 7 跳","至少 8 跳"]][kind][level]
-			_label(detail,Vector2(622,355),235,23,TEAL)
-			_label("随机初始斗向" if kind==K.RAIN else "每局随机出题",Vector2(622,451),235,22,TEAL)
+			if kind in [K.CLASSIC,K.MIRROR,K.TIDAL]:
+				_label("三消 · "+LEVELS[level],Vector2(622,355),235,23,TEAL)
+			elif kind>=K.BRIDGE:
+				_text("剧情原题  ·  "+Generator.Save.chapter_code(UNLOCK_CHAPTERS[kind]),646,356,540,23,TEAL)
+			else:
+				var detail: String = [["双箱 · 至少 6 推","三箱 · 至少 13 推","四箱 · 至少 21 推"],["12 块","20 块","30 块"],["只需交换","两片反向","四片反向"],["最少 3 步","最少 6 步","最少 10 步"],["2 至 4 次","5 至 7 次","8 至 10 次"],["三层 · 至少 5 步","四层 · 至少 11 步","五层 · 至少 22 步"],["撑雨篷","控回流","两轮连闯"],["转乱 3 块","转乱 6 块","转乱 9 块"],["最少 4 步","最少 8 步","最少 11 步"],["最少 2 步","最少 3 步","最少 5 步"],["最少 3 至 4 跳","最少 5 至 7 跳","至少 8 跳"]][kind][level]
+				_label(detail,Vector2(622,355),235,23,TEAL)
+				_label("随机初始斗向" if kind==K.RAIN else "每局随机出题",Vector2(622,451),235,22,TEAL)
 		else:
 			_text("从石板集市出发",650,200,555,34)
 			_text("在 1-2 把信交给蓝窗里的小熊，\n就能解锁第一个小游戏。",650,266,525,25)
 		draw_set_transform(buttons.position,0,buttons.scale)
-		if not testing:
-			_label("独立游玩，不影响剧情存档",Vector2(110,1140) if vertical_menu else Vector2(65,535),500,23 if vertical_menu else 21,PAPER)
+		_label("独立游玩，不影响剧情存档",Vector2(110,1140) if vertical_menu else Vector2(65,535),500,23 if vertical_menu else 21,PAPER)
 		return
 	if kind>=K.RAIN: return
 	_panel(Rect2(22,16,810,516),Color("#193b45f5"))

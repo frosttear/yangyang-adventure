@@ -20,19 +20,21 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
+	Save.save_checkpoint(Save.Checkpoint.TIDE)
+	var before := Save.bytes()
 	var arcade := Arcade.new()
 	root.add_child(arcade)
-	assert(arcade.testing and arcade.available==0)
+	arcade._tab(1)
 	for mode in 3:
-		arcade._select_demo(mode)
-		arcade._launch_demo()
-		assert(arcade.demo.art == arcade.tide_art and not arcade.demo.campaign)
+		arcade._choose_kind(Arcade.K.CLASSIC+mode)
+		arcade._new_round()
+		assert(arcade.active_round.art == arcade.tide_art and not arcade.active_round.campaign)
 		for key in arcade.Tide.TILES + ["tower","brass"]:
-			assert(arcade.demo.art.textures.has(key))
-		await test_mode(arcade.demo,mode)
-		arcade.demo.finished.emit()
+			assert(arcade.active_round.art.textures.has(key))
+		await test_mode(arcade.active_round,mode)
+		arcade.active_round.finished.emit()
 		await process_frame
-		assert(not arcade.demo and arcade.buttons.visible and not FileAccess.file_exists(Save.SAVE_PATH))
+		assert(not arcade.active_round and arcade.buttons.visible and Save.bytes()==before)
 	arcade.queue_free()
 	OS.delay_msec(150)
 	await process_frame
