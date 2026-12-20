@@ -3,7 +3,7 @@ extends RefCounted
 const Save := preload("res://game/core/chapter_save.gd")
 const Snow := preload("res://game/levels/snow/snow_puzzles.gd")
 const Mill := preload("res://game/levels/windmill/windmill_puzzles.gd")
-enum Kind { BOX, PHOTO, SIGN, ICE, PRESS, HANOI, RAIN, POINTS, RAIL, HIDE, QUIET }
+enum Kind { BOX, PHOTO, SIGN, ICE, PRESS, HANOI, RAIN, POINTS, RAIL, HIDE, QUIET, BRIDGE, OIL, FERRY, SHADOW, FLASH, CAST, COMPARE, CLASSIC, MIRROR, TIDAL, SPRINGS, PRINTS, CHANNEL }
 const STEPS := [-1,-8,8,1]
 const ICE_DEPTH := [3,6,10]
 

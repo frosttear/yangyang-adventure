@@ -120,13 +120,13 @@
 - 第六关[《积木花园》](docs/levels/GARDEN.md)已接入第五关结局，覆盖第二十一至二十四章。第五关过关图开始预载 `Assets_Lv6` 提供的 28 张 WebP，Web 发布目录为 `garden/`。对应[素材提示词](docs/levels/GARDEN_ART.md)。
 - 第六关存档编号 10，阶段和机关参数各占一字节，见 `game/levels/garden/garden_state.gd`。剧情与日志见 `game/levels/garden/garden.gd`，移动与机关见 `game/levels/garden/garden_mechanics.gd`，场景绘制见 `game/levels/garden/garden_walk.gd`。用 `XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s references/garden/story.gd` 检查跨关、半程读档、回程补救、水轮、两条水路、结局与重玩隔离。
 
-- [第五关《潮汐窗》](docs/levels/TIDE.md) 已接入第四关结局，包含第十七至二十章。第四关结局预载 23 张潮汐窗 WebP 与第二关的水獭。阶段与资源清单见 `game/levels/tide/tide_state.gd`，横版场景见 `game/levels/tide/tide_walk.gd`，剧情和刻片对光见 `game/levels/tide/tide.gd`。主线复用三局基础三消，第二局限四枚铜簧。小游戏合集仍可独立试玩三种模式。
+- [第五关《潮汐窗》](docs/levels/TIDE.md) 已接入第四关结局，包含第十七至二十章。第四关结局预载 23 张潮汐窗 WebP 与第二关的水獭。阶段与资源清单见 `game/levels/tide/tide_state.gd`，横版场景见 `game/levels/tide/tide_walk.gd`，剧情和刻片对光见 `game/levels/tide/tide.gd`。主线复用三局基础三消，第二局限四枚铜簧。抵达第五关后，小游戏合集开放三种三消模式。
 - 存档编号 9 的旧版存档可带交换序列，加载时重建撤销栈。不要重排阶段和已发布的基础棋盘。独立目录运行 `XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 -s references/tide/story.gd`，覆盖第四关结局、擦窗中断、铜簧收集和落水、三局读档撤销、刻片反射、压簧过桥、结局与章节重玩隔离。
 
-- 合集「新玩法试玩」不检查剧情进度。[潮汐窗三消](docs/levels/TIDE.md) 有基础、镜像、涨落潮三个独立入口，各有三局固定棋盘。试玩与剧情使用同一套六种窗片、灯塔背景和黄铜窗框。Web 进入试玩分类时加载这八张图，切换模式复用已加载素材。后续原型在 `game/arcade/arcade.gd` 的 `DEMOS` 添加标题、简介和脚本，脚本根节点为 1280×548 的 Control，离开时发出 `finished`，不写主存档。用独立存档目录执行 `godot --headless --fixed-fps 60 -s references/tide/regression.gd` 验证无存档试玩、九局光序、镜像联动、潮汐方向、整步撤销和返回。
+- 合集按第 1–4 关和第 5–8 关分页，每页 12 项。新增第二关双猫浮桥、平分灯油、渡船难题、影子航标，第四关两组找不同和纸偶试演，第五关铜簧刻度、潮沙脚印，第六关岔口水车。原题由 game/arcade/story_rounds.gd 复用剧情操作和判定，独立运行，解锁条件按章节编号判断。第五关起可以在合集选基础、镜像和涨落潮三消，每种有三档固定棋盘。
 - 三种三消共用长按预览、常速／慢速／逐波播放和四档求助。轻松允许额外消除，进阶只在点亮全部目标后允许，挑战严格匹配。基础轻松 A2↔A3、H1↔H2、A5↔B5 的太阳后多消星星现在可以通关。错误整步回退，撤销同时恢复已消波数和目标进度。回归会穷举轻松与进阶每步都推进目标的分支。
 
-- 主菜单「小游戏合集」按剧情存档进度开放仓库推箱子（第二章交信后）、三猫合照（第五章拼图）、木纹路牌（第九章路牌）、冰面雪橇（第十章第一趟）、旧压印机（第十二章压印）、汉诺塔（第二十一章）、铜斗分水（第二十七章）、工坊道岔和景车调度（第三十章）、戏台捉迷藏和无声弹板（第三十二章）。无存档时默认打开「新玩法试玩」，可自由切回剧情小游戏查看解锁条件。合集只读存档，不写入题目或成绩。
+- 主菜单「小游戏合集」按剧情存档进度开放仓库推箱子（第二章交信后）、三猫合照（第五章拼图）、木纹路牌（第九章路牌）、冰面雪橇（第十章第一趟）、旧压印机（第十二章压印）、汉诺塔（第二十一章）、铜斗分水（第二十七章）、工坊道岔和景车调度（第三十章）、戏台捉迷藏和无声弹板（第三十二章）。无存档时可以查看两页的解锁条件。合集只读存档，不写入题目或成绩。
 - `game/arcade/arcade.gd` 提供三档难度、换题、撤销和原题重来。仓库由 `references/build_crates.py` 离线反向广搜生成 `game/arcade/arcade_crates.gd`，每档 24 题，随机顺序和镜像。双箱、三箱、四箱的最少推数下限分别为 6、13、21，后两档比忽略障碍的最佳分配至少多推 2、6 次。撤销同步回退推数。冒险模式沿用原题。雪橇按最短解 3、6、10 步分级，压印机从随机寄存票倒推初态。合照按需加载 old.webp。用独立存档目录执行 `godot --headless -s references/arcade.gd` 验证解锁、随机解和存档隔离。
 
 - 石板集市和东巷共用 `assets/market/stone-market.webp` 连续全景。调整时核对 `game/levels/market/market_scene.gd` 的 `_draw_street()` 和 `game/levels/market/market.gd` 的梯脚、小门、望窗和苹果车坐标。蓝窗在后排楼上，交信后远景窗扇也会开启。小门在近处院墙，解锁后街道和后院两面均虚掩，只露出暖光，铰链方向相反。屋顶木梯敲钟后才放下。

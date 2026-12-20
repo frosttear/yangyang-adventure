@@ -41,6 +41,7 @@ const River := preload("res://game/levels/windmill/river_walk.gd")
 const Coast := preload("res://game/levels/windmill/coast_walk.gd")
 const WalkScene := preload("res://game/core/walk_scene.gd")
 var walk: WalkScene
+var standalone := false
 var oil_session: Puzzle
 var previous: Array = []
 var motion := 1.0
@@ -154,7 +155,7 @@ func _refresh() -> void:
 		S.BRIDGE: _row(["←跳","←走","走→","跳→"], _act, 355)
 		S.OIL:
 			_row(["大罐","中罐","小罐"], _act, 355, game.selected)
-			_button("回渡口", Rect2(55, 450, 165, 60), _advance.bind(S.QUAY))
+			if not standalone: _button("回渡口", Rect2(55, 450, 165, 60), _advance.bind(S.QUAY))
 		S.FERRY:
 			_row(["空船","麻雀","谷袋","铜猫"], _act, 355)
 		S.SHADOW:

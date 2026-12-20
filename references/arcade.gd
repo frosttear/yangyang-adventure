@@ -15,12 +15,10 @@ func run() -> void:
 	assert(G.unlocked()==0)
 	var empty := Arcade.new()
 	root.add_child(empty)
-	assert(empty.testing)
-	empty._tab(false)
-	var try_button := empty.buttons.get_child(-1) as Button
-	assert(try_button.text=="去试玩" and not try_button.disabled)
-	try_button.pressed.emit()
-	assert(empty.testing)
+	assert(empty.available==0 and empty.tide_art.textures.is_empty())
+	empty._tab(1)
+	empty._new_round()
+	assert(not empty.active_round and empty.tide_art.textures.is_empty())
 	empty.queue_free()
 	await process_frame
 	assert(not FileAccess.file_exists(Save.SAVE_PATH))
@@ -43,6 +41,44 @@ func run() -> void:
 	var before := FileAccess.get_file_as_bytes(Save.SAVE_PATH)
 	var arcade := Arcade.new()
 	root.add_child(arcade)
+	for page in 2:
+		arcade._tab(page)
+		for entry in Arcade.PAGES[page]:
+			assert(arcade._unlocked(entry))
+			if entry<=G.Kind.QUIET: continue
+			arcade._choose_kind(entry)
+			arcade._new_round()
+			await process_frame
+			var board = arcade.active_round
+			assert(board and not board.journal.visible)
+			if entry==G.Kind.CAST:
+				assert(board.bits==7)
+				board._test(1)
+				board.bits = board.W.encode([0,1,2,3],7)
+				board._test(0)
+				assert(board.walk==null and board.feedback=="试演成功！")
+			if entry in [G.Kind.FLASH,G.Kind.COMPARE]:
+				for mark in (5 if entry==G.Kind.FLASH else 7): board._pick(mark)
+				board._assist()
+				assert(not arcade.active_round)
+				await process_frame
+				continue
+			if entry>=G.Kind.SPRINGS:
+				assert(board.problem(board.mechanism,0)!="")
+				for value in (24 if entry==G.Kind.SPRINGS else 256):
+					if board.problem(board.mechanism,value)=="":
+						board._commit_lock(value)
+						board._check_lock()
+						break
+				assert(not arcade.active_round)
+				await process_frame
+				continue
+			var back = board.buttons.get_children().filter(func(b): return b is Button and b.text=="回合集")
+			assert(back.size()==1)
+			back[0].pressed.emit()
+			await process_frame
+			assert(not arcade.active_round and arcade.buttons.visible)
+	arcade._tab(0)
 	for level in 3:
 		for index in G.CRATES[level].size():
 			for flip in 4:

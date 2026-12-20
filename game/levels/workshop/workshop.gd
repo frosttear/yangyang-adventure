@@ -9,6 +9,7 @@ const Photo := preload("res://game/levels/workshop/workshop_photo.gd")
 const CLUES := ["戏台两端都是三角槽。猫和鸟的底座是三角形。","钟摆带动一排铜铃。猫先敲响，兔随后才到。","镜中，兔和鱼从左到右紧挨着，共用一块短底板。"]
 const ROOMS := {S.CAMERA:0,S.BLADE:0,S.AXLE:0,S.RING:0,S.CLUES:1,S.STRING:1,S.KEY:1,S.ROLL:2,S.PROJECT:2,S.MOUSE:2,S.RIDE:2,S.PLATES:0,S.INSERT:0,S.LATCH:0,S.WELCOME:0}
 const SPAWN := {S.CAMERA:251,S.BLADE:1040,S.AXLE:775,S.RING:900,S.CLUES:330,S.STRING:730,S.KEY:730,S.ROLL:310,S.PROJECT:800,S.MOUSE:560,S.RIDE:945,S.PLATES:958,S.INSERT:255,S.LATCH:640,S.WELCOME:410}
+var standalone := false
 var stage := 0
 var bits := 0
 var walk: Walk
@@ -189,7 +190,7 @@ func _refresh() -> void:
 		S.CAST:
 			for i in 4: _button("",Rect2(48+i*188,145,178,217),_swap.bind(i),false,true)
 			_row(["试演","重排"],_test,375)
-			_row(["回房间找线索"],_back,450)
+			if not standalone: _row(["回房间找线索"],_back,450)
 		S.OUTSIDE:
 			_row(["回去看看","叫大家出来"] if outside else ["走出正门"],_outside,435)
 		S.ALIGN:
@@ -260,6 +261,10 @@ func _test(i: int) -> void:
 		var order := W.cast_order(bits)
 		if order==[0,1,2,3]:
 			_play(GATE)
+			if standalone:
+				feedback = "试演成功！"
+				_refresh()
+				return
 			_enter(S.STRING)
 			walk._say("试演成功！小鸟带来一根粗线，落在抽屉旁。")
 			return
