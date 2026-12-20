@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const script = fs.readFileSync('scripts/wechat/windmill.js','utf8');
+const script = fs.readFileSync('scripts/wechat/common.js','utf8') + '\n' + fs.readFileSync('scripts/wechat/windmill.js','utf8');
 const requests = [];
 let timer;
 const reads = [];

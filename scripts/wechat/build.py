@@ -1,5 +1,5 @@
 """Build the eight-level WeChat edition without changing the Web preset."""
-import hashlib, json, os, pathlib, shutil, subprocess, tempfile, urllib.request, zipfile
+import hashlib, json, os, pathlib, re, shutil, subprocess, tempfile, urllib.parse, urllib.request, zipfile, zlib
 
 Path = pathlib.Path
 ROOT = Path(__file__).resolve().parents[2]
@@ -8,19 +8,25 @@ BOOKS = ("windmill", "snow", "workshop", "tide", "garden", "rain", "first_snow")
 GODOT = os.environ.get("GODOT", "godot")
 
 
-def resolve_appid(config):
-    override = os.environ.get("WX_APPID", "").strip()
-    if override:
-        return override
+def setting(key, fallback=""):
+    if key in os.environ and (key == "WX_CDN_BASE" or os.environ[key].strip()):
+        return os.environ[key].strip() or fallback
+    config = ROOT / ".local"
     if config.is_file():
         for line in config.read_text(encoding="utf-8").splitlines():
-            key, _, value = line.partition("=")
-            if key.strip() == "WX_APPID" and value.strip():
+            name, _, value = line.partition("=")
+            if name.strip() == key and value.strip():
                 return value.strip()
-    return "touristappid"
+    return fallback
 
 
-APPID = resolve_appid(ROOT / ".local")
+APPID = setting("WX_APPID", "touristappid")
+CDN = setting("WX_CDN_BASE").rstrip("/")
+if CDN and (not re.fullmatch(r"https://[a-zA-Z0-9.-]+(?:/[a-zA-Z0-9._~-]+)*", CDN)
+            or not urllib.parse.urlsplit(CDN).hostname or ".." in CDN):
+    raise ValueError("WX_CDN_BASE must be an HTTPS origin with an optional path")
+
+
 PLUGIN = ("v0.3.4", "godot_mini_game_v0.3.4.zip",
           "66e8a1e2bd0992e96da2fa81b3d335c1be92243cbd14dae65182634355573e9b")
 ENGINE = ("template-4.7.2-stable-emsdk-4.0.3-2d-full-release-abi-1-r2",
@@ -70,7 +76,8 @@ def build(work):
                 project / "addons/godot_mini_game/templates/common/images/logo.png")
     loader = project / "addons/godot_mini_game/templates/common/js/loader.js"
     hook = "const godotSdk = new GodotSDK();"
-    bridge = (ROOT / "scripts/wechat/windmill.js").read_text()
+    adapter = "cdn.js" if CDN else "windmill.js"
+    bridge = (ROOT / "scripts/wechat/common.js").read_text() + "\n" + (ROOT / "scripts/wechat" / adapter).read_text()
     bridge += "\n" + (ROOT / "scripts/wechat/rank_bridge.js").read_text() + "\ninstallRank(godotSdk, _api, () => _canvas);"
     story = (ROOT / "scripts/wechat/story_loader.js").read_text()
     source = loader.read_text()
@@ -134,27 +141,43 @@ def build(work):
     pack_art = work / "pack_art.gd"
     shutil.copy(ROOT / "scripts/wechat/pack_art.gd.txt", pack_art)
     indexes = {}
+    remote = work / "cdn"
+    remote.mkdir()
     for name in (*BOOKS, "album"):
-        folder = output / name
+        folder = (remote if CDN else output) / name
         folder.mkdir()
-        (folder / "game.js").touch()
+        if not CDN:
+            (folder / "game.js").touch()
         source_art = ROOT / "references/photos/yangyang" if name == "album" else ROOT / "assets" / name
         scaled = work / name
         scaled.mkdir()
         if name == "windmill":
             godot("--script", str(pack_art), "--", str(source_art), str(scaled))
+        images = [scaled / f.name if (scaled / f.name).exists() else f
+                  for f in sorted(source_art.glob("*.webp"))]
+        if not images or (name == "windmill" and len(images) != 12):
+            raise ValueError(f"Incomplete art for {name}")
+        if CDN:
+            entries = {}
+            for image in images:
+                data = image.read_bytes()
+                if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+                    raise ValueError(f"Invalid WebP: {image}")
+                digest = hashlib.sha256(data).hexdigest()
+                path = f"{name}/{image.stem}.{digest}.webp"
+                (remote / path).write_bytes(data)
+                entries[f"{name}/{image.name}"] = dict(path=path, size=len(data), crc=zlib.crc32(data))
+            indexes[name] = entries
+            continue
         archive = folder / "art.zip"
         index = {}
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as art:
-            for image in sorted(source_art.glob("*.webp")):
-                mobile = scaled / image.name
-                data = (mobile if mobile.exists() else image).read_bytes()
+            for image in images:
+                data = image.read_bytes()
                 art.writestr(image.name, data)
                 # ZIP_STORED writes the payload immediately before the next entry.
                 index[name + "/" + image.name] = [art.fp.tell() - len(data), len(data)]
         with zipfile.ZipFile(archive) as art, archive.open("rb") as raw:
-            if not index or (name == "windmill" and len(index) != 12):
-                raise ValueError(f"Incomplete art for {name}")
             for path, (offset, size) in index.items():
                 raw.seek(offset)
                 if raw.read(size) != art.read(Path(path).name):
@@ -165,16 +188,32 @@ def build(work):
     source = loader.read_text()
     if source.count("__WINDMILL_INDEX__") != 1:
         raise ValueError("Missing windmill archive index")
-    loader.write_text(source.replace("__WINDMILL_INDEX__", json.dumps(indexes)))
+    manifest = json.dumps({"base": CDN, "books": indexes} if CDN else indexes, separators=(",", ":"))
+    loader.write_text(source.replace("__WINDMILL_INDEX__", manifest))
+    if CDN:
+        (remote / "manifest.json").write_text(manifest)
     config = output / "game.json"
     game = json.loads(config.read_text())
     game["openDataContext"] = "friends"
     (output / "friends").mkdir()
     shutil.copy(ROOT / "scripts/wechat/friends.js", output / "friends/index.js")
-    game["subpackages"].extend({"root": name + "/", "name": name} for name in indexes)
+    if not CDN:
+        game["subpackages"].extend({"root": name + "/", "name": name} for name in indexes)
     config.write_text(json.dumps(game, indent=2) + "\n")
     if "installWindmill(godotSdk" not in (output / "js/loader.js").read_text():
         raise ValueError("Missing windmill loader")
+    size = sum(f.stat().st_size for f in output.rglob("*") if f.is_file())
+    print(f"WeChat project: {size / 1048576:.2f} MiB")
+    if CDN:
+        if size >= 20 * 1048576:
+            raise ValueError("CDN build exceeds 20 MiB")
+        target = ROOT / "build/wechat-cdn"
+        if target.exists():
+            if target.is_symlink() or not (target / "manifest.json").is_file():
+                raise ValueError(f"Not a generated CDN directory: {target}")
+            shutil.rmtree(target)
+        shutil.copytree(remote, target)
+        print("Upload", target, "to", CDN)
     dest = ROOT / "build/wechat"
     if dest.exists():
         if dest.is_symlink() or not (dest / ".godot-mini-game-export.json").is_file():

@@ -16,6 +16,11 @@ class Storage:
 		files.append(path)
 		var directory := OS.get_environment("YY_TEST_WX_ART")
 		if directory:
+			var manifest := directory.path_join("manifest.json")
+			if FileAccess.file_exists(manifest):
+				var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(manifest))
+				var entry: Dictionary = index.books[path.get_base_dir()][path]
+				return {"state":"ready","data":FileAccess.get_file_as_bytes(directory.path_join(entry.path))}
 			var zip := ZIPReader.new()
 			if zip.open(directory.get_base_dir().path_join(path.get_base_dir()).path_join("art.zip")) != OK: return {"state":"failed"}
 			var data := zip.read_file(path.get_file())

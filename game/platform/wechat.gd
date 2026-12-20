@@ -103,7 +103,8 @@ func texture(host: Node, path: String) -> Texture2D:
 			reading = false
 			return null
 	reading = false
-	if request.state != "ready": return _art_failure("W03", path)
+	if request.state != "ready":
+		return _art_failure("W02" if pack is JavaScriptObject and pack.remote else "W03", path)
 	var buffer = request.data
 	var bytes: PackedByteArray
 	if buffer is PackedByteArray:

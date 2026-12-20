@@ -1,0 +1,92 @@
+// Run after a WX_CDN_BASE build. Exercise the shipped loader against wx mocks.
+const fs = require("node:fs");
+const vm = require("node:vm");
+const assert = require("node:assert/strict");
+const root = "build/wechat-cdn/";
+const manifest = JSON.parse(fs.readFileSync(root + "manifest.json"));
+const loader = fs.readFileSync("build/wechat/js/loader.js", "utf8");
+assert(loader.includes(JSON.stringify(manifest)));
+const config = JSON.parse(fs.readFileSync("build/wechat/game.json"));
+const entries = Object.assign({}, ...Object.values(manifest.books));
+for (const name in manifest.books) {
+  assert(!config.subpackages.some(p => p.name === name));
+  assert(!fs.existsSync("build/wechat/" + name));
+}
+const stale = "yy-art-" + "0".repeat(64) + ".webp";
+const disk = new Map([["/user/" + stale, 1], ["/user/save", 42]]);
+const store = {
+  readdir(o) { o.success({files: [stale,"save"]}); },
+  unlink(o) { disk.delete(o.filePath); o.success(); },
+  readFile(o) { disk.has(o.filePath) ? o.success({data:disk.get(o.filePath)}) : o.fail(); },
+  writeFile(o) { if (full) return o.fail(); disk.set(o.filePath,o.data); o.success(); }
+};
+let full = false, offline = false, corrupt = false, count = 0, peak = 0, active = 0;
+const api = {
+  env: {USER_DATA_PATH:"/user"}, getFileSystemManager: () => store,
+  downloadFile(o) {
+    assert(o.url.startsWith(manifest.base + "/"));
+    const file = root + o.url.slice(manifest.base.length + 1);
+    const temp = "/temp/" + ++count;
+    peak = Math.max(peak, ++active);
+    setImmediate(() => {
+      active--;
+      if (offline) return o.fail("offline");
+      const bytes = Uint8Array.from(fs.readFileSync(file));
+      if (corrupt) { bytes[17] ^= 1; corrupt = false; }
+      disk.set(temp, bytes.buffer);
+      o.success({statusCode:200,tempFilePath:temp});
+    });
+  }
+};
+function boot() {
+  const sdk = {};
+  const src = ["common","cdn"].map(k => fs.readFileSync("scripts/wechat/"+k+".js","utf8")).join("\n");
+  for (const k of ["common","cdn"]) assert(loader.includes(fs.readFileSync("scripts/wechat/"+k+".js","utf8")));
+  vm.runInNewContext(src+"\ninstallWindmill(sdk,api,manifest)", {
+    sdk,api,manifest,clearTimeout, console:{warn(){}},
+    setTimeout: (f,ms) => setTimeout(f, ms<2000?1:ms)
+  });
+  return sdk;
+}
+async function wait(job) {
+  const deadline = Date.now()+5000;
+  while (job.state==="loading") {
+    assert(Date.now()<deadline);
+    await new Promise(r=>setImmediate(r));
+  }
+  return job;
+}
+(async () => {
+  let sdk = boot();
+  assert.equal(sdk.readWindmill("../save").state,"failed");
+  assert.equal(sdk.loadWindmill(false,"bad").state,"failed");
+  const path = Object.keys(manifest.books.windmill)[0];
+  sdk.loadWindmill(true,"windmill");
+  const pending = sdk.readWindmill(path);
+  assert.equal(sdk.readWindmill(path),pending);
+  const jobs = Object.keys(entries).map(k=>sdk.readWindmill(k));
+  await Promise.all(jobs.map(wait));
+  jobs.forEach((j,i)=>{
+    assert.equal(j.state,"ready");
+    assert.deepEqual(Buffer.from(j.data),fs.readFileSync(root+Object.values(entries)[i].path));
+  });
+  assert.equal(peak,3);
+  assert.equal(count,new Set(Object.values(entries).map(e=>e.path.split(".").at(-2))).size);
+  assert(!disk.has("/user/"+stale));
+  assert.equal(disk.get("/user/save"),42);
+  const local = "/user/yy-art-"+entries[path].path.split(".").slice(-2).join(".");
+  sdk = boot();
+  offline = true;
+  const before = count;
+  assert.equal((await wait(sdk.readWindmill(path))).state,"ready");
+  assert.equal(count,before);
+  disk.set(local,new ArrayBuffer(entries[path].size));
+  assert.equal((await wait(sdk.readWindmill(path))).state,"failed");
+  assert.equal(count,before+3);
+  offline = false;
+  full = corrupt = true;
+  assert.equal((await wait(sdk.readWindmill(path))).state,"ready");
+  assert.equal(count,before+5);
+  assert(!disk.has(local));
+  console.log("WECHAT CDN PASS",jobs.length,"images");
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -169,3 +169,20 @@ XDG_DATA_HOME=$(mktemp -d) godot --headless -s references/wechat_full.gd
 ```
 
 游戏启动只需要主包及 engine。第二至八关各自使用独立的 art.zip 分包，例如 windmill/art.zip，优先按区间读取。若不支持区间读取，JS 将最多缓存一个完整 ZIP，仍逐张向 Godot 传图。更新时请完整解压到新目录，确保 js/loader.js 中的索引与 ZIP 一致。集市结局、已有第二关存档时的主菜单空闲预加载、续玩及场景回顾共用下载状态。失败后重试会重新请求分包，保留已解码图片。设置 YY_TEST_WX_ART 后，测试会使用刚构建的图片，未设置则使用仓库原图。验证时清除分包缓存并保留存档，检查弱网下直读第二关、重试和回到标题。
+
+### 微信轻量包与 EdgeOne
+
+在根目录 `.local` 另起一行填写 `WX_CDN_BASE=https://assets.frosttear.fun/yangyang`。这是示例地址，请替换成实际提供文件的 HTTPS 路径。环境变量优先，显式传入空字符串可切回本地分包。
+
+```sh
+GODOT=godot python3 scripts/wechat/build.py
+node references/wechat_cdn.cjs
+YY_TEST_WX_ART="$PWD/build/wechat-cdn" XDG_DATA_HOME=$(mktemp -d) godot --headless -s references/wechat_full.gd
+```
+
+1. 将 `build/wechat-cdn/` **目录内的文件**增量上传到 EdgeOne 源站对应目录。使用上面的示例地址时，`manifest.json` 应能通过 `https://assets.frosttear.fun/yangyang/manifest.json` 访问。微信包内已嵌入清单，运行时无需联网取清单。
+2. 为带哈希的 WebP 文件设置长缓存，关闭图片转码、压缩改写及交互式验证。清单可设置短缓存。保留旧哈希文件直到旧版客户端不再使用。资源目录仅包含可公开发布的图片和清单，请勿上传微信工程、密钥或 `.local`。
+3. 在微信后台将资源域名（示例为 `https://assets.frosttear.fun`）加入 downloadFile 合法域名。资源下载仅使用 wx.downloadFile。导入同次构建的 `build/wechat`，开启域名校验，在真机验证首次过关、重启离线续玩、清除缓存后重试、漫游与相册。
+4. 无 CDN 时运行 `WX_CDN_BASE='' GODOT=godot python3 scripts/wechat/build.py`，生成完整本地调试包，覆盖同一个 `build/wechat`。本地包可能超出测试号上传额度，不会自动切换到 CDN。
+
+CDN 模式的地址是构建参数。更换域名或资源后先部署图片，再更新微信包。两个构建模式均不修改 Web 导出。
