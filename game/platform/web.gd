@@ -94,3 +94,7 @@ func texture(host: Node, path: String) -> Texture2D:
 	if image.load_webp_from_buffer(response[3]) != OK:
 		return null
 	return ImageTexture.create_from_image(image)
+
+func save_photo(_host: Node, jpg: PackedByteArray, done: Callable) -> void:
+	JavaScriptBridge.download_buffer(jpg,"yangyang-%d.jpg"%Time.get_ticks_msec(),"image/jpeg")
+	done.call("已请求下载照片，请查看浏览器下载列表")

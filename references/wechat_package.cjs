@@ -86,4 +86,26 @@ reads[7].success({data: whole.buffer});
 assert.deepEqual(new Uint8Array(map.data), bytes);
 sdk.invalidateWindmill('windmill');
 assert.equal(sdk.loadWindmill(false, 'snow'), snow);
+// Photo bytes remain on the device. Both denial and success remove the temporary file.
+api.env = {USER_DATA_PATH: 'wxfile://usr'};
+for (const outcome of ['full','denied','saved']) {
+  let removed, saved;
+  api.getFileSystemManager = () => ({
+    writeFile(options) {
+      assert.equal(options.encoding, 'base64');
+      assert.equal(options.data, 'YWJj');
+      if (outcome === 'full') options.fail(); else options.success();
+    },
+    unlink(options) { removed = options.filePath; }
+  });
+  api.saveImageToPhotosAlbum = options => {
+    saved = options.filePath;
+    if (outcome === 'saved') options.success(); else options.fail();
+  };
+  const photo = sdk.savePhoto('YWJj');
+  assert(photo.done);
+  assert.equal(photo.ok, outcome === 'saved');
+  assert(removed.startsWith('wxfile://usr/yangyang-'));
+  assert.equal(saved, outcome === 'full' ? undefined : removed);
+}
 console.log('WECHAT PACKAGE PASS');

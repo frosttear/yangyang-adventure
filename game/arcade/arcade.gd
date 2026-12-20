@@ -44,7 +44,7 @@ func _award() -> void:
 		var improved := rewards.record(daily.day,moves,daily.assisted)
 		daily_note = "辅助成绩" if daily.assisted else "今日成绩"
 		daily_note += " %d · "%moves
-		daily_note += ("邮包已送达" if first else "刷新最佳") if improved else "保留原纪录"
+		daily_note += ("邮包和来信已送达" if first else "刷新最佳") if improved else "保留原纪录"
 		if first and improved and rewards.week_count(daily.day)==5: daily_note += "，另送金盒"
 		if rewards.error: daily_note = "保存失败，请重试"
 		return

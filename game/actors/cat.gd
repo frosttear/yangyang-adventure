@@ -100,11 +100,7 @@ func set_carrying_plank(carrying: bool) -> void:
 
 func _place_accessory() -> void:
 	var direction := -1.0 if sprite.flip_h else 1.0
-	var poses: Array = MOUTH_POSITIONS.get(sprite.animation, MOUTH_POSITIONS[&"idle"])
-	var mouth: Vector2 = poses[sprite.frame]
-	if sprite.animation==&"groom": mouth = Vector2(200,113)
-	if sprite.animation==&"crawl": mouth = Vector2(208,136)
-	accessory.position = preload("res://game/collection/accessory.gd").offset_for(accessory.item,mouth)*Vector2(direction,1)
+	accessory.position = preload("res://game/collection/accessory.gd").offset_for(accessory.item,sprite.animation,sprite.frame)*Vector2(direction,1)
 	accessory.scale.x = direction
 
 func _process(_delta: float) -> void:
@@ -244,5 +240,6 @@ func _show_jump_frame(index: int) -> void:
 
 
 func _on_frame_changed() -> void:
+	if accessory.item>=0: _place_accessory()
 	if _swatting() and sprite.frame == 2:
 		paw_contact.emit()

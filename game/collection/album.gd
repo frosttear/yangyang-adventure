@@ -10,7 +10,12 @@ const FONT := preload("res://assets/ui/town-ui.otf")
 const PAPER := "#fff1d4"
 const INK := "#523526"
 const GREEN := "#246159"
-const TABS := ["邮包","贴纸","装扮","照片","规则","成就"]
+const TABS := ["邮包","贴纸","装扮","照片","规则","成就","伙伴","来信"]
+const Friends := Store.Friends
+var partner := 0
+var mail_page := 0
+var letter := -1
+var checkpoint := 0
 const Badges := Store.Badges
 var badge := 0
 var store := Store.new()
@@ -35,6 +40,7 @@ var chime := AudioStreamPlayer.new()
 
 func _ready() -> void:
 	store.sync()
+	checkpoint = Store.Memories.Save.load_checkpoint()
 	if not store.stock(0): pack = 1 if store.stock(1) else (2 if store.stock(2) else 0)
 	chime.stream = preload("res://assets/audio/lantern-click.wav")
 	chime.volume_db = -7
@@ -130,6 +136,13 @@ func _navigate(index: int) -> void:
 	results = false
 	confirm = false
 	enlarged = false
+	if tab==7:
+		letter = -1
+		mail_page = 0
+		for i in store.data.letters.size():
+			if not store.data.letters[i][2]:
+				mail_page = i/4
+				break
 	if tab==5:
 		for i in Badges.ROWS.size():
 			var key: String = Badges.ROWS[i][0]
@@ -169,7 +182,20 @@ func _render() -> void:
 	for i in TABS.size():
 		var unread: bool = store.data.new.any(func(id): return _tab_for(id)==i)
 		if i==5: unread = store.available()>0
-		_button(sheet,TABS[i]+(" ·" if unread else ""),Rect2(22+i*step,85,step-8,57),_navigate.bind(i),Buttons.HONEY if i==tab else Buttons.TEAL)
+		if i==7: unread = store.unread()
+		_button(sheet,TABS[i],Rect2(22+i*step,85,step-8,57),_navigate.bind(i),Buttons.HONEY if i==tab else Buttons.TEAL)
+		if unread:
+			var dot := Panel.new()
+			var style := StyleBoxFlat.new()
+			style.bg_color = Color("#bf4534")
+			style.set_corner_radius_all(9)
+			style.set_border_width_all(2)
+			style.border_color = Color(PAPER)
+			dot.add_theme_stylebox_override("panel",style)
+			dot.mouse_filter = MOUSE_FILTER_IGNORE
+			dot.position = Vector2(2+(i+1)*step,80)
+			dot.size = Vector2(17,17)
+			sheet.add_child(dot)
 	if enlarged:
 		var p := _panel(Rect2(20,160,w-40,sheet.size.y-180))
 		_art(p,selected,Rect2(14,12,p.size.x-28,p.size.y-102))
@@ -186,6 +212,8 @@ func _render() -> void:
 		_rules()
 	elif tab==5:
 		_badges()
+	elif tab==6: _partners()
+	elif tab==7: _letters()
 	else: _book()
 
 func _retry() -> void:
@@ -477,3 +505,107 @@ func _badges() -> void:
 		_text(right,"已领取  ·  %d 星屑"%row[3],Rect2(0,334,620,74),28,GREEN)
 	else:
 		_button(right,"领取 %d 星屑"%row[3],Rect2(130,343,360,78),_claim_badge,Buttons.HONEY)
+
+func _turn_page(index: int) -> void:
+	if tab==6: partner = index*4
+	else:
+		mail_page = index
+		letter = -1
+	_render()
+
+func _pager(index: int,count: int) -> void:
+	var pages := ceili(count/4.0)
+	if pages<=1: return
+	for direction in [-1,1]:
+		var dest := posmod(index+direction,pages)
+		_button(left,"上一页" if direction<0 else "下一页",Rect2(24 if direction<0 else 412,382,184,58),_turn_page.bind(dest))
+	_text(left,"%d / %d"%[index+1,pages],Rect2(210,382,200,58))
+
+func _choose_partner(index: int) -> void:
+	partner = index
+	_render()
+
+func _portrait(index: int,box: Rect2) -> void:
+	var id: int = Friends.PEOPLE[index][1]
+	if id>=0:
+		_art(right,id,box)
+		return
+	var granny := TextureRect.new()
+	granny.texture = Art.Faces.BASE["奶奶"][0]
+	granny.position = box.position
+	granny.size = box.size
+	granny.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	granny.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	right.add_child(granny)
+
+func _paragraph(body: String,box: Rect2) -> void:
+	var label := _text(right,"",box,25)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.text = body
+
+func _partners() -> void:
+	var group := partner/4
+	var count := Friends.PEOPLE.size()
+	var known := 0
+	for i in count:
+		if Friends.met(i,store.data.ends,checkpoint): known += 1
+	_text(left,"伙伴图鉴   ·   已相识 %d / %d"%[known,count],Rect2(0,8,620,58),29,GREEN)
+	for i in range(group*4,mini(count,group*4+4)):
+		var p: Array = Friends.PEOPLE[i]
+		var met := Friends.met(i,store.data.ends,checkpoint)
+		var title := "%s　·　%s"%[p[0],p[4]] if met else "第 %d 关　·　尚未相识"%p[2]
+		_button(left,title,Rect2(26,72+i%4*75,568,63),_choose_partner.bind(i),Buttons.TEAL if i==partner else Buttons.PAPER,not met)
+	_pager(group,count)
+	var person: Array = Friends.PEOPLE[partner]
+	if not Friends.met(partner,store.data.ends,checkpoint):
+		_art(right,7,Rect2(208,78,204,150))
+		_text(right,"完成第 %d 关后，再翻开这一页吧。"%person[2],Rect2(0,248,620,76),26,GREEN)
+		return
+	_text(right,person[0]+"   ·   "+person[4],Rect2(0,10,620,54),31,GREEN)
+	_portrait(partner,Rect2(172,65,276,158))
+	_paragraph(person[5],Rect2(42,224,536,132))
+	if partner==0:
+		_button(right,"羊羊的真实照片",Rect2(130,371,360,64),_navigate.bind(3))
+	elif person[1]>=0:
+		_button(right,"查看伙伴贴纸",Rect2(130,371,360,64),_select.bind(person[1]))
+	else:
+		_text(right,"第二关   ·   双拱桥边",Rect2(0,371,620,64),24,GREEN)
+
+func _read(index: int) -> void:
+	var row: Array = store.data.letters[index]
+	if row[2] or store.read_letter(row[0]):
+		letter = index
+		_ring(1.15)
+	_render()
+
+func _letters() -> void:
+	var rows: Array = store.data.letters
+	var unread := rows.filter(func(row): return not row[2]).size()
+	_text(left,"伙伴来信   ·   %d 封未读   /   共 %d 封"%[unread,rows.size()],Rect2(0,8,620,58),28,GREEN)
+	for i in range(mail_page*4,mini(rows.size(),mail_page*4+4)):
+		var row: Array = rows[i]
+		var card: Array = Friends.CARDS[row[0]]
+		var title := "%s%s　·　%s"%["" if row[2] else "未读  ",Friends.PEOPLE[card[0]][0],card[1]]
+		var palette := Buttons.TEAL if i==letter else (Buttons.PAPER if row[2] else Buttons.HONEY)
+		_button(left,title,Rect2(26,72+i%4*75,568,63),_read.bind(i),palette)
+	_pager(mail_page,rows.size())
+	if not rows:
+		_text(left,"信箱里还没有信",Rect2(0,174,620,70),28)
+	if letter<0 or letter>=rows.size():
+		_art(right,7,Rect2(170,66,280,188))
+		_text(right,"点一封信，看看伙伴们的近况吧。" if rows else "每天完成委托，就会收到一张明信片。",Rect2(0,268,620,70),26,GREEN)
+		_text(right,"通关和特别成就也会带来新的信件。",Rect2(0,345,620,56),23)
+		return
+	var entry: Array = rows[letter]
+	var id: int = entry[0]
+	var message: Array = Friends.CARDS[id]
+	var source := "第 %d 关之后"%(id+1) if id<8 else ("每日委托" if id<29 else "特别来信")
+	if entry[1]>0: source += "   ·   "+Time.get_date_string_from_unix_time(entry[1]*86400)
+	_text(right,source,Rect2(38,26,390,45),22,GREEN)
+	_text(right,message[1],Rect2(38,76,390,62),32)
+	_art(right,message[3],Rect2(440,20,142,110))
+	_text(right,"羊羊：",Rect2(32,147,108,48),26,GREEN)
+	_paragraph(message[2],Rect2(46,194,528,147))
+	_text(right,"—— "+Friends.PEOPLE[message[0]][0],Rect2(295,361,264,62),27,GREEN)
+	_portrait(message[0],Rect2(202,350,84,84))

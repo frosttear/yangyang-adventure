@@ -150,3 +150,14 @@ func rank_message(message: Dictionary) -> bool:
 
 func draw_rank(area: Rect2, extent: Vector2) -> bool:
 	return sdk != null and sdk.drawRank(area.position.x,area.position.y,area.size.x,area.size.y,extent.x,extent.y)
+
+func save_photo(host: Node, jpg: PackedByteArray, done: Callable) -> void:
+	if sdk==null:
+		done.call("暂时无法使用相册")
+		return
+	var request = sdk.savePhoto(Marshalls.raw_to_base64(jpg))
+	var deadline := Time.get_ticks_msec()+45000
+	while not request.done and Time.get_ticks_msec()<deadline:
+		await host.get_tree().process_frame
+	if done.is_valid():
+		done.call("照片已保存到相册" if request.ok else "未保存，请检查相册权限或可用空间")

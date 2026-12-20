@@ -11,7 +11,8 @@ const PACKS := ["牛皮纸包裹","蓝色邮包","金色礼盒"]
 const SIZES := [1,3,5]
 const MILESTONES := [10,30,60,90,106]
 const Badges := preload("res://game/collection/achievements.gd")
-const FRESH := {"badges":[],"claimed":[],"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
+const Friends := preload("res://game/collection/companions.gd")
+const FRESH := {"letters":[],"badges":[],"claimed":[],"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
 var data := FRESH.duplicate(true)
 var error := ""
 var rng := RandomNumberGenerator.new()
@@ -28,10 +29,11 @@ static func _integer(n, lo: int, hi: int) -> bool:
 
 static func _valid(d) -> bool:
 	if not d is Dictionary: return false
-	for key in ["new","milestones","scores","badges","claimed"]:
+	var legacy: bool = not d.has("letters")
+	for key in ["letters","new","milestones","scores","badges","claimed"]:
 		if not d.has(key): d[key] = 0 if key=="milestones" else []
 	if d.size()!=FRESH.size() or not d.has_all(FRESH.keys()) or not _integer(d.v,1,1): return false
-	if not Badges.valid(d): return false
+	if not Friends.valid(d) or not Badges.valid(d): return false
 	d.v = 1
 	for key in ["stars","blue","gold","ends","days","daily","wins","week","wear"]:
 		if not _integer(d[key],-1 if key in ["daily","wins","week","wear"] else 0,100000000): return false
@@ -67,6 +69,9 @@ static func _valid(d) -> bool:
 			row[i] = int(row[i])
 		if row[0]<0 or row[0]>=last or (row[1]<0 and row[2]<0): return false
 		last = row[0]
+	if legacy:
+		for i in range(d.scores.size()-1,-1,-1): Friends.daily(d,d.scores[i][0])
+		Friends.catch_up(d)
 	if d.wear!=-1 and (d.wear<Catalog.WEAR or d.wear>=Catalog.PHOTOS or not seen.has(d.wear)): return false
 	if not d.latest is Array or d.latest.size()>5: return false
 	for entry in d.latest:
@@ -95,6 +100,7 @@ static func _milestone(d: Dictionary) -> bool:
 
 func _commit(next: Dictionary) -> bool:
 	Badges.update(next,next.ends,false)
+	Friends.catch_up(next)
 	while _milestone(next):
 		next.milestones += 1
 		next.gold += 1
@@ -206,6 +212,7 @@ func record(day: int, moves: int, assisted: bool) -> bool:
 		if next.scores and day<next.scores[0][0]: return false
 		if week_count(day)==4: next.gold += 1
 		next.blue += 1
+		Friends.daily(next,day)
 		next.scores.push_front([day,-1,-1])
 		if next.scores.size()>30: next.scores.pop_back()
 	var slot := 2 if assisted else 1
@@ -220,7 +227,7 @@ func available() -> int:
 func pending(ends: int,checkpoint: int) -> bool:
 	var copy := data.duplicate(true)
 	Badges.update(copy,ends,checkpoint>=Memories.Save.Checkpoint.MARKET_OPENED)
-	return copy.badges.size()>copy.claimed.size()
+	return unread() or copy.badges.size()>copy.claimed.size()
 
 func earn(key: String) -> bool:
 	if Memories.Save.trial or key not in ["credits","bell","box","tower"]: return false
@@ -237,3 +244,16 @@ func claim(index: int) -> bool:
 	next.claimed.append(row[0])
 	next.stars += row[3]
 	return _commit(next)
+
+func unread() -> bool:
+	return data.letters.any(func(row): return not row[2])
+
+func read_letter(id: int) -> bool:
+	if not reload(): return false
+	var next := data.duplicate(true)
+	for row in next.letters:
+		if row[0]==id:
+			if row[2]: return true
+			row[2] = true
+			return _commit(next)
+	return false

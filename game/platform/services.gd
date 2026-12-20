@@ -81,3 +81,6 @@ func rank_message(_message: Dictionary) -> bool:
 
 func draw_rank(_area: Rect2, _extent: Vector2) -> bool:
 	return false
+
+func save_photo(_host: Node, _jpg: PackedByteArray, done: Callable) -> void:
+	done.call("当前平台暂不支持保存照片")

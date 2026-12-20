@@ -48,5 +48,4 @@ static func wear(parent: Control,id: int,box: Rect2,preview: bool) -> void:
 	parent.add_child(piece)
 
 static func _pose(cat: AnimatedSprite2D,piece: Node2D,id: int) -> void:
-	var mouth: Vector2 = preload("res://game/actors/cat.gd").MOUTH_POSITIONS[&"walk"][cat.frame]
-	piece.position = Accessory.offset_for(id,mouth)
+	piece.position = Accessory.offset_for(id,cat.animation,cat.frame)

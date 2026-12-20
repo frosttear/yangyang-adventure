@@ -15,6 +15,7 @@ var starting := false
 var idle_timer: Timer
 var cancel_start: Button
 var portrait_title := false
+var roam_entry: Button
 var album_entry: Button
 var title_buttons: Array[Button] = []
 var responsive_popup: Control
@@ -69,6 +70,10 @@ func _ready() -> void:
 	var manage := _menu_button("存档管理")
 	manage.pressed.connect(func(): load("res://game/ui/save_manager.gd").new().open(self,manage))
 	title_buttons.append(manage)
+	roam_entry = _menu_button("小镇漫游" if memories>0 else "通关集市后漫游")
+	roam_entry.disabled = memories<1
+	roam_entry.add_theme_font_size_override("font_size",25)
+	roam_entry.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.MARKET_LIT,false,Vector2i.ZERO,true))
 	album_entry = _menu_button("旅行手账")
 	Buttons.paint(album_entry,Buttons.TEAL)
 	var mail := preload("res://game/collection/collection.gd").new()
@@ -213,6 +218,7 @@ func _show_chapters() -> void:
 	if replay_entries.is_empty(): return
 	for button in title_buttons:
 		button.hide()
+	roam_entry.hide()
 	album_entry.hide()
 	chapter_picker = ColorRect.new()
 	chapter_picker.color = Color("#291e17ef")
@@ -229,6 +235,7 @@ func _picker_back() -> void:
 	replay_entries.clear()
 	for button in title_buttons:
 		button.show()
+	roam_entry.show()
 	album_entry.show()
 	replay_button.grab_focus()
 
@@ -338,7 +345,7 @@ func _menu_button(label: String, y := 0.0) -> Button:
 	return start
 
 
-func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := Vector2i.ZERO) -> void:
+func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := Vector2i.ZERO, roam := false) -> void:
 	if starting: return
 	starting = true
 	var started_ms := Time.get_ticks_msec()
@@ -361,6 +368,9 @@ func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := 
 		tree.change_scene_to_node(book_root)
 		return
 	if loading: tree.scene_changed.connect(loading.finish, CONNECT_ONE_SHOT)
+	if roam:
+		tree.change_scene_to_node(load("res://game/levels/market/roam.gd").new())
+		return
 	var street := (load(STREET) as PackedScene).instantiate()
 	street.checkpoint = checkpoint
 	street.replaying = replay
@@ -392,8 +402,10 @@ func _layout_touch_title() -> void:
 		return
 	var total := 82 + title_buttons.size()*92
 	var top := minf(viewport.y - footer.get_combined_minimum_size().y - 36 - total, viewport.y*0.42)
-	album_entry.size = Vector2(viewport.x*0.8,76)
+	album_entry.size = Vector2(viewport.x*0.4-6,76)
 	album_entry.position = Vector2(viewport.x*0.1,top+total-76)
+	roam_entry.size = album_entry.size
+	roam_entry.position = album_entry.position+Vector2(album_entry.size.x+12,0)
 	logo.size = Vector2(viewport.x-72,165)
 	logo.position = Vector2(36,clampf(top-195,0,viewport.y*0.13))
 	for i in title_buttons.size():
@@ -406,6 +418,8 @@ func _layout_touch_title() -> void:
 func _layout_landscape(logo: Control, viewport: Vector2) -> void:
 	album_entry.size = Vector2(210,68)
 	album_entry.position = viewport-Vector2(244,148)
+	roam_entry.size = album_entry.size
+	roam_entry.position = album_entry.position-Vector2(0,82)
 	var width := clampf(viewport.x*0.44,490,608)
 	var center := maxf(width/2+48,viewport.x*0.295)
 	var top := viewport.y/2-48

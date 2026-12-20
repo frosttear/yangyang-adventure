@@ -37,3 +37,23 @@ func _dialog(host: Node, filename: String) -> FileDialog:
 	host.add_child(dialog)
 	dialog.canceled.connect(dialog.queue_free)
 	return dialog
+
+func save_photo(host: Node, jpg: PackedByteArray, done: Callable) -> void:
+	var dialog := FileDialog.new()
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	dialog.filters = PackedStringArray(["*.jpg"])
+	dialog.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+	dialog.current_file = "yangyang-%d.jpg"%Time.get_ticks_msec()
+	dialog.use_native_dialog = true
+	host.add_child(dialog)
+	dialog.canceled.connect(func():
+		dialog.queue_free()
+		done.call("已取消保存"))
+	dialog.file_selected.connect(func(path: String):
+		dialog.queue_free()
+		var file := FileAccess.open(path,FileAccess.WRITE)
+		var ok := file!=null and file.store_buffer(jpg)
+		if file: file.close()
+		done.call("照片已保存" if ok else "保存失败，请换一个目录"))
+	dialog.popup_centered_ratio(0.85)

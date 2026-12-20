@@ -1,0 +1,71 @@
+extends SceneTree
+
+const Walk := preload("res://game/levels/market/roam.gd")
+const Save := Walk.ChapterSave
+const Room := Walk.Room
+const Market := Walk.Market
+const TITLE := preload("res://game/ui/title_screen.tscn")
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	if Save.bytes().size() or Walk.Platform.current.exists(Walk.Store.PATH):
+		quit(1)
+		return
+	var title = TITLE.instantiate()
+	root.add_child(title)
+	assert(title.roam_entry.disabled)
+	title.free()
+	assert(Save.save_checkpoint(Save.Checkpoint.WINDMILL,Vector2i(21,0)))
+	var before := Save.bytes()
+	var book := Walk.Store.new()
+	book.data.items = [84,99]
+	assert(book._commit(book.data))
+	title = TITLE.instantiate()
+	root.add_child(title)
+	current_scene = title
+	assert(not title.roam_entry.disabled)
+	title.roam_entry.pressed.emit()
+	await scene_changed
+	var scene := current_scene as Walk
+	assert(scene and scene.chapter.gate_open)
+	for i in 6: await physics_frame
+	scene._interact()
+	assert(scene.dialogue_name.text=="仔仔")
+	scene._open(Walk.Mode.DRESS)
+	scene._dress(-1)
+	assert(scene.cat.accessory.item==99)
+	scene._cancel_dress()
+	assert(scene.cat.accessory.item==-1)
+	scene._open(Walk.Mode.DRESS)
+	scene._dress(-1)
+	scene._equip()
+	assert(book.reload() and book.data.wear==99)
+	var at := scene.cat.position
+	scene._open(Walk.Mode.CAMERA)
+	scene._together()
+	scene._zoom(3)
+	for i in 4: scene._next_pose()
+	scene._walk()
+	assert(scene.cat.position==at and scene.cat.is_physics_processing())
+	for step in [
+		[Market.STREET_WINDOW,Room.ATTIC],[Market.WINDOW,Room.ROOF],
+		[Market.MARKET_STAIRS,Room.STREET],[Market.MARKET_STAIRS_FOOT,Room.ROOF],
+		[Vector2(190,470),Room.ATTIC],[Vector2(130,486),Room.STREET],
+		[Market.MARKET_ARCH,Room.BLUE_WINDOW_ROOF],[Market.COURTYARD_SERVICE_DOOR,Room.STREET],
+		[Market.STREET_SERVICE_DOOR,Room.BLUE_WINDOW_ROOF],[Market.BACK_LANE_DOOR,Room.STREET]]:
+		scene.cat.position = step[0]+Vector2(scene.chapter._room_x(),0)
+		scene._interact()
+		assert(scene.chapter.room==step[1])
+	for point in [Market.PANDA,Market.RABBIT,Market.APPLE_STALL_SPOT,Vector2(930,471)]:
+		scene.cat.position = point
+		scene._interact()
+		assert(scene.dialogue_name.text==scene.SPEAKER_NAMES[scene._nearby()])
+	scene._home()
+	await scene_changed
+	assert(Save.bytes()==before and root.canvas_transform==Transform2D.IDENTITY)
+	assert(book.reload() and book.data.wear==99 and book.data.scores.is_empty())
+	await create_timer(0.4).timeout
+	print("ROAM PASS")
+	quit()
