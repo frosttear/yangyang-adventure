@@ -11,7 +11,6 @@ func run() -> void:
 	var wx := Platform.WeChat.new()
 	wx.sdk = preload("res://references/wechat.gd").Storage.new()
 	Platform.current = wx
-	Platform.windmill_demo = true
 	for stage in Save.Wind.values():
 		var host := Root.new()
 		host.replaying = true

@@ -493,7 +493,7 @@ func _show_market_ending_illustration() -> void:
 	var shade := _open_story_layer()
 	shade.color = Color("#241913")
 	ClearScreen.stamp(shade, "第一关 cleared",Vector2(1010,110))
-	var next := _story_button("返回主菜单", _market_title) if Platform.market_only else _story_button("进入下一关", _start_windmill)
+	var next := _story_button("进入下一关", _start_windmill)
 	ClearScreen.primary(next)
 	next.position = Vector2(1007,255)
 	next.size = Vector2(240,70)
@@ -502,12 +502,8 @@ func _show_market_ending_illustration() -> void:
 	if Platform.current is Platform.WeChat:
 		Platform.current.prefetch_windmill()
 		camera.settled.connect(second_art.start.bind(self, ["cast", "places", "river", "old", "map"]), CONNECT_ONE_SHOT)
-	elif not Platform.market_only:
+	else:
 		second_art.start(self)
-
-
-func _market_title() -> void:
-	get_tree().change_scene_to_file("res://game/ui/title_screen.tscn")
 
 
 func _open_story_layer() -> ColorRect:

@@ -117,10 +117,10 @@ GODOT=godot python3 scripts/wechat/build.py
 
 ```sh
 godot --headless -s references/wechat.gd
-XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s references/market/regression.gd -- --market-only
+XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s references/market/regression.gd
 ```
 
-上面两条分别验证模拟存储和旧版首关流程。八关版还需运行以下测试。
+上面两条分别验证模拟存储和首关衔接流程。八关版还需运行以下测试。
 
 ```sh
 node references/wechat_package.cjs

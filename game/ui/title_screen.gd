@@ -60,25 +60,15 @@ func _ready() -> void:
 	replay_button.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	replay_button.pressed.connect(_show_chapters)
 	var memories := preload("res://game/core/memories.gd").sync()
-	if Platform.windmill_demo:
-		var album := _menu_button("场景回顾")
-		album.pressed.connect(_show_gallery.bind(album,mini(memories,2)))
-		title_buttons.append_array([start,replay_button,album])
-	elif Platform.market_only:
-		var ending := _menu_button("回顾结局")
-		ending.disabled = memories == 0
-		ending.pressed.connect(_market_album)
-		title_buttons.append_array([start,replay_button,ending])
-	else:
-		var arcade := _menu_button("小游戏合集")
-		arcade.pressed.connect(_show_arcade)
-		var gallery := _menu_button("场景回顾")
-		gallery.pressed.connect(_show_gallery.bind(gallery,memories))
-		title_buttons.append_array([start,replay_button,arcade,gallery])
-		if not Platform.current is Platform.WeChat:
-			var manage := _menu_button("存档管理")
-			manage.pressed.connect(func(): load("res://game/ui/save_manager.gd").new().open(self,manage))
-			title_buttons.append(manage)
+	var arcade := _menu_button("小游戏合集")
+	arcade.pressed.connect(_show_arcade)
+	var gallery := _menu_button("场景回顾")
+	gallery.pressed.connect(_show_gallery.bind(gallery,memories))
+	title_buttons.append_array([start,replay_button,arcade,gallery])
+	if not Platform.current is Platform.WeChat:
+		var manage := _menu_button("存档管理")
+		manage.pressed.connect(func(): load("res://game/ui/save_manager.gd").new().open(self,manage))
+		title_buttons.append(manage)
 	title_buttons[0].grab_focus()
 	Buttons.apply(title_buttons[0], true)
 	_layout_touch_title()
@@ -178,19 +168,6 @@ func _confirm_start(resume: Button) -> void:
 			button.show()
 		resume.grab_focus())
 	cancel_start.grab_focus()
-
-
-func _market_album() -> void:
-	var camera := preload("res://game/ui/ending_camera.gd")
-	var layer := ColorRect.new()
-	add_child(layer)
-	layer.color = Color("#241913")
-	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var back := _menu_button("返回主菜单",0)
-	back.reparent(layer,false)
-	back.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM,Control.PRESET_MODE_KEEP_SIZE,18)
-	back.pressed.connect(layer.queue_free)
-	camera.mount(layer,load("res://assets/market/market-ending.webp"),camera.Level.MARKET,back)
 
 
 func _show_gallery(entry: Button,count: int) -> void:

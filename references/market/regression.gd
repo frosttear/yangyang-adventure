@@ -3,7 +3,6 @@ extends SceneTree
 const Market := preload("res://game/levels/market/market.gd")
 const Save := preload("res://game/core/chapter_save.gd")
 
-const Platform := preload("res://game/platform/platform.gd")
 var reverse := "--reverse" in OS.get_cmdline_user_args()
 var town
 var cat
@@ -13,7 +12,6 @@ func _initialize() -> void:
 		push_error("测试需要独立的空存档目录。")
 		quit(1)
 		return
-	Platform.market_only = "--market-only" in OS.get_cmdline_user_args()
 	call_deferred("run")
 
 func frames(count: int) -> void:
@@ -361,16 +359,14 @@ func run() -> void:
 	var labels = town.opening_layer.find_children("*", "Label", true, false)
 	if not require(labels[0].text == "第一关 cleared", "First level clear stamp"): return
 	var buttons = town.opening_layer.find_children("*", "Button", true, false)
-	if not require(buttons.size() == 1 and buttons[0].text == ("返回主菜单" if Platform.market_only else "进入下一关"), "Ending shows the continuation footer"): return
+	if not require(buttons.size() == 1 and buttons[0].text == "进入下一关", "Ending shows the continuation footer"): return
 	var camera = town.opening_layer.find_child("EndingCamera",true,false)
 	if not require(not buttons[0].is_visible_in_tree() and not camera.finished,"Controls wait for the camera"): return
 	await tap(&"interact")
 	if not require(camera.finished and buttons[0].is_visible_in_tree(),"Skip restores controls"): return
-	if Platform.market_only and not require(town.second_art.textures.is_empty() and town.second_art.pending == 0, "Market edition does not load windmill"): return
-	if not Platform.market_only:
-		buttons[0].pressed.emit()
-		await frames(3)
-		if not require(Save.load_checkpoint() == Save.Checkpoint.WINDMILL, "Continue into windmill after skipping the ending"): return
+	buttons[0].pressed.emit()
+	await frames(3)
+	if not require(Save.load_checkpoint() == Save.Checkpoint.WINDMILL, "Continue into windmill after skipping the ending"): return
 	town.queue_free()
 	await process_frame
 	await create_timer(0.3).timeout

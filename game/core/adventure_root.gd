@@ -128,9 +128,8 @@ func _prepare_next(story: Control, art: RefCounted) -> void:
 
 func _start_windmill(detail := Vector2i.ZERO) -> void:
 	var story := preload("res://game/levels/windmill/windmill.gd").new()
-	if not Platform.windmill_demo:
-		_prepare_next(story, snow_art)
-		story.next_level.connect(_start_snow)
+	_prepare_next(story, snow_art)
+	story.next_level.connect(_start_snow)
 	_start_book(story, detail, second_art, ChapterSave.Checkpoint.WINDMILL, story.S.END)
 
 

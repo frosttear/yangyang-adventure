@@ -6,8 +6,6 @@ const WeChat := preload("res://game/platform/wechat.gd")
 const Web := preload("res://game/platform/web.gd")
 
 # Keep selection here. A host using a Web template may have no browser DOM.
-static var windmill_demo := OS.has_feature("windmill_demo")
-static var market_only := OS.has_feature("market_only")
 static var current: Services = create()
 
 static func create() -> Services:

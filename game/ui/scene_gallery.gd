@@ -44,7 +44,7 @@ func open(count: int) -> void:
 	add_child(album)
 	preload("res://game/ui/page_motion.gd").reveal(album)
 	title_label = _text(album,"场景回顾",Rect2(0,0,174,65),34,PAPER)
-	var total := 2 if preload("res://game/platform/platform.gd").windmill_demo else SCENES.size()
+	var total := SCENES.size()
 	var note := "通关后，结局会收藏在这里。" if count==0 else "已收藏  %d / %d     ·     回顾不会改变冒险进度" % [count,total]
 	note_label = _text(album,note,Rect2(190,0,660,65),23,PAPER,HORIZONTAL_ALIGNMENT_LEFT)
 	album_back = _button(album,"返回主菜单",Rect2(977,1,212,62),closed.emit)

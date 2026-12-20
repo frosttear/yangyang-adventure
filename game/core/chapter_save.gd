@@ -34,8 +34,6 @@ static func validate(raw: PackedByteArray) -> Checkpoint:
 	var checkpoint := raw[1]
 	if checkpoint < Checkpoint.PROLOGUE or checkpoint > Checkpoint.FIRST_SNOW:
 		return Checkpoint.NONE
-	if Platform.windmill_demo and checkpoint > Checkpoint.WINDMILL: return Checkpoint.NONE
-	if Platform.market_only and checkpoint > Checkpoint.MARKET_LIT: return Checkpoint.NONE
 	if checkpoint == Checkpoint.FIRST_SNOW:
 		if raw.size()!=4: return Checkpoint.NONE
 		var at := raw[2]

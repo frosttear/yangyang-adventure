@@ -42,10 +42,9 @@ func run() -> void:
 	assert(wx.resume_frame == 5)
 	wx.resume_frame = 0
 	Platform.current = wx
-	Platform.market_only = true
 	assert(wx.write(Save.SAVE_PATH, PackedByteArray([1,5])))
 	assert(Save.load_checkpoint() == Save.Checkpoint.MARKET_LIT)
-	assert(Save.validate(PackedByteArray([1,6,0,0])) == Save.Checkpoint.NONE)
+	assert(Save.validate(PackedByteArray([1,6,0,0])) == Save.Checkpoint.WINDMILL)
 	wx.sdk.full = true
 	assert(not wx.write(Save.SAVE_PATH, PackedByteArray([1,1])))
 	assert(Save.load_checkpoint() == Save.Checkpoint.MARKET_LIT)
@@ -54,23 +53,21 @@ func run() -> void:
 	var title = load("res://game/ui/title_screen.tscn").instantiate()
 	root.add_child(title)
 	await process_frame
-	assert(title.title_buttons.size() == 4 and not title.title_buttons[3].disabled)
-	title.title_buttons[3].pressed.emit()
+	assert(title.title_buttons.size() == 5 and title.title_buttons[3].text == "小游戏合集")
+	title.title_buttons[4].pressed.emit()
 	await process_frame
-	assert(title.find_child("EndingCamera",true,false) != null)
+	assert(title.get_node("SceneGallery").pictures.has(0))
 	assert(wx.write(Save.SAVE_PATH, PackedByteArray()) and not wx.exists(Save.SAVE_PATH))
 	title.queue_free()
 	await process_frame
-	Platform.market_only = false
-	Platform.windmill_demo = true
 	assert(wx.write(Save.SAVE_PATH, PackedByteArray([1,6,16,3])))
 	title = load("res://game/ui/title_screen.tscn").instantiate()
 	root.add_child(title)
 	await process_frame
-	title.title_buttons[3].pressed.emit()
+	title.title_buttons[4].pressed.emit()
 	await process_frame
 	var gallery = title.get_node("SceneGallery")
-	assert(gallery.cards.size() == 2 and gallery.pictures.size() == 2)
+	assert(gallery.cards.size() == 8 and gallery.pictures.size() == 2)
 	gallery.closed.emit()
 	await process_frame
 	current_scene = title
