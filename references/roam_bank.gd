@@ -69,6 +69,42 @@ func run() -> void:
 		while a.mode==Walk.Mode.MAP: await process_frame
 	await settle()
 	assert(not a.bank and a.cat.is_on_floor() and Save.bytes()==before)
+	a._open(Walk.Mode.MAP)
+	await a._travel(P.STAGE)
+	assert(not a.bank and a.mode==Walk.Mode.MAP)
+	a.cleared = 8
+	for place in range(P.SLOPE,Bank.TITLES.size()):
+		await a._travel(place)
+		await settle()
+		assert(a.bank.place==place and a.cat.is_on_floor())
+		for who in Bank.FRIENDS[place]:
+			a.cat.position.x = Bank.X+Bank.FRIENDS[place][who]
+			a._interact()
+			assert(a.dialogue_name.text==Bank.NAMES[who] and a.dialogue_portrait.texture)
+			var spot := a.cat.position
+			a._open(Walk.Mode.CAMERA)
+			a._together()
+			assert(a.together and a.cat.position.x>spot.x)
+			a._walk()
+			assert(a.cat.position==spot)
+		if Bank.NEXT.has(place):
+			a.cat.position.x = Bank.X+1510
+			a._interact()
+			while a.mode==Walk.Mode.MAP: await process_frame
+			await settle()
+			assert(a.bank.place==Bank.NEXT[place])
+			a.cat.position.x = Bank.X+134
+			a._interact()
+			while a.mode==Walk.Mode.MAP: await process_frame
+			await settle()
+			assert(a.bank.place==place)
+		a._open(Walk.Mode.MAP)
+	host.fail = true
+	await a._travel(P.SEA)
+	assert(a.bank.place==P.STAGE and a.mode==Walk.Mode.MAP)
+	await a._travel(P.MARKET)
+	await settle()
+	assert(not a.bank and a.cat.is_on_floor() and Save.bytes()==before)
 	a.queue_free()
 	await create_timer(0.3).timeout
 	print("ROAM BANK PASS")

@@ -5,23 +5,38 @@ const Walk := preload("res://game/core/walk_scene.gd")
 const Coast := preload("res://game/levels/windmill/coast_walk.gd")
 const Faces := preload("res://game/ui/dialogue_faces.gd")
 const X := 7200.0
-enum Place { MARKET, BRIDGE, DOCK, TOWER }
-const TITLES := ["石板集市","双拱桥畔","渡口","灯塔"]
-const FILES := ["","river","harbor","beacon"]
-const FLOORS := [471,Walk.FLOOR_Y,Coast.DOCK_Y,461]
-const STARTS := [143,420,214,158]
-const NAMES := ["喝喝","黑黑","兮兮","水獭","奶奶"]
+enum Place { MARKET, BRIDGE, DOCK, TOWER, SLOPE, POST, HALL, SEA, GARDEN, LANE, YARD, STAGE }
+const TITLES := ["石板集市","双拱桥畔","渡口","灯塔","雪坡","邮局","工坊舞台","潮汐塔","积木花园","雨夜花巷","初雪庭院","小剧场"]
+const LEVEL := [1,2,2,2,3,3,4,5,6,7,8,8]
+const NEXT := {Place.BRIDGE:Place.DOCK,Place.DOCK:Place.TOWER,Place.SLOPE:Place.POST,Place.YARD:Place.STAGE}
+const EXTRA := {Place.SEA:["siblings","brother","sister"],Place.GARDEN:["maple_idle"],Place.LANE:["rain_cast"]}
+const FILES := ["","river","harbor","beacon","slope","posthouse","ws_hall","tower","garden_dock","rain_lane","snow_courtyard","snow_theatre"]
+const FLOORS := [471,Walk.FLOOR_Y,Coast.DOCK_Y,461,469,475,487,460,417,455,469,474]
+const STARTS := [143,420,214,158,400,270,433,330,312,378,380,288]
+const NAMES := ["喝喝","黑黑","兮兮","水獭","奶奶","仔仔","兔子","小鼠","哥哥","妹妹","枫叶","Gakki","兔子","小鼠"]
 const FRIENDS := {
 	Place.BRIDGE:{0:564,1:824,2:1084},
 	Place.DOCK:{4:956},
-	Place.TOWER:{3:301}
+	Place.TOWER:{3:301},
+	Place.SLOPE:{5:702}, Place.POST:{6:1060}, Place.HALL:{7:642},
+	Place.SEA:{8:572,9:908}, Place.GARDEN:{10:710}, Place.LANE:{11:841},
+	Place.YARD:{12:555}, Place.STAGE:{13:834}
 }
 const LINES := [
 	["你看桥下那两只耳朵！你一动它也动。咦，我的呢？","咱俩跳起来拍一张吧。你数到三，我保证这回不抢。"],
 	["帮我看看，背上是不是又粘了片叶子？我才在树底下坐了一小会儿。","刚才兮兮给我梳毛，梳出半根草，还有喝喝找了一早上的纽扣。"],
 	["我把照片夹进书里了。每次翻到这一页，喝喝就在跟我招手。","往桥边挪一点，好啦。现在两个桥洞都在你身后。"],
 	["听见咔嗒声了吗？是灯在转。刚搬来那阵儿，我老以为有人在给我拍照。","今天换你拍？那我可得先把胡子理一理。"],
-	["你来得正好。小船还得一会儿才走，坐这儿陪我吹吹风吧。","桥头那两盏灯，我刚添过油。回去的时候，替我瞧瞧亮不亮。"]
+	["你来得正好。小船还得一会儿才走，坐这儿陪我吹吹风吧。","桥头那两盏灯，我刚添过油。回去的时候，替我瞧瞧亮不亮。"],
+	["你看那一串脚印，到树底下就没了。","我在这儿等了半天，刚才树上掉下来一颗松果。差一点就砸着我。"],
+	["你来得正巧，帮我闻闻，这张信纸还有橘子味吗？","昨天剥了个橘子，忘了洗爪子就去叠信纸了。收信的小朋友还想要一张。"],
+	["我躲在这儿听。空场的时候，连最后一排的椅子响都听得见。","开场那天我听见有人在底下说，咦，箱子怎么长耳朵啦？"],
+	["窗台上那颗圆石头是妹妹捡的。我拿两枚贝壳跟她换，她都不肯。","她说石头里有海浪声。我听了半天，原来窗户开着。"],
+	["哥哥又在打我那颗石头的主意啦？","你看，翻个面，像不像他睡着的样子？"],
+	["小船到这儿就爱打转。我蹲着看了一下午。","后来我也没捞它。船上有只瓢虫，正忙着从这头爬到那头呢。"],
+	["往我这边站站。花架上攒了一大兜水，风一吹就……哎呀！","别笑。你背上也湿了一小块。"],
+	["你来啦！别动，让我看看你身后。","你刚才踩的那串脚印，中间有两步特别远。是不是在追雪花？"],
+	["刚才谢幕，我鞠了三个躬。你猜怎么还在响？","是我尾巴。每次弯腰都敲一下箱子。"]
 ]
 var place: Place
 var span := Walk.WIDTH
@@ -44,11 +59,52 @@ func build(where: Place, art: Dictionary) -> void:
 	elif place==Place.BRIDGE:
 		_solid(118,356,127,12,true)
 		_solid(266,421,78,12,true)
-	else:
+	elif place==Place.DOCK:
 		_actor(4,1390,Coast.DOCK_Y,0.12)
 		_actor(5,1460,Coast.DOCK_Y,0.14)
 	for i in FRIENDS[place]:
-		if i!=4: _actor(i,FRIENDS[place][i],FLOORS[place],0.226)
+		if i>=5: _guest(i)
+		elif i!=4: _actor(i,FRIENDS[place][i],FLOORS[place],0.226)
+
+func _guest(i: int) -> void:
+	var sprite := Sprite2D.new()
+	var height := 87.0
+	var bottom: float = FLOORS[place]
+	match place:
+		Place.SEA:
+			sprite.texture = images.siblings
+			sprite.hframes = 2
+			sprite.frame = i-8
+			height = 79
+			bottom += 13
+		Place.LANE:
+			sprite.texture = images.rain_cast
+			sprite.region_enabled = true
+			sprite.region_rect = preload("res://game/levels/rain/rain_state.gd").gakki_frame(0)
+			height = 120
+			bottom += 8
+		Place.GARDEN:
+			sprite.texture = images.maple_idle
+			height = 73
+		Place.HALL,Place.STAGE:
+			sprite.texture = Faces.MOUSE
+			height = 58
+			bottom -= 24
+		_:
+			sprite.texture = Faces.BASE[NAMES[i]][0]
+			if place==Place.SLOPE:
+				sprite.material = Walk._material()
+				bottom += 12
+			else: height = 110
+	sprite.scale = Vector2.ONE*height/sprite.get_rect().size.y
+	sprite.position = Vector2(FRIENDS[place][i],bottom-height/2)
+	add_child(sprite)
+	if place in [Place.HALL,Place.STAGE]:
+		var box := Sprite2D.new()
+		box.texture = preload("res://assets/market/crate.png")
+		box.scale = Vector2(82,48)/box.texture.get_size()
+		box.position = Vector2(sprite.position.x,FLOORS[place]-24)
+		add_child(box)
 
 func _solid(x: int,y: int,w: int,h: int,ledge := false) -> void:
 	var body := StaticBody2D.new()
@@ -85,12 +141,14 @@ func nearby(at: Vector2) -> int:
 
 func exit_at(at: Vector2) -> int:
 	if absf(at.y-FLOORS[place])>6: return -1
-	if at.x<185: return place-1
-	if place!=Place.TOWER and at.x>1450: return place+1
+	if at.x<185:
+		if place==Place.BRIDGE: return Place.MARKET
+		if NEXT.values().has(place): return NEXT.find_key(place)
+	if at.x>1450: return NEXT.get(place,-1)
 	return -1
 
 func _process(delta: float) -> void:
-	if place==Place.DOCK: return
+	if place not in [Place.TOWER,Place.BRIDGE]: return
 	seconds += delta
 	queue_redraw()
 

@@ -13,9 +13,11 @@ const CHAT := {
 	Speaker.MAPLE:["嘘，别踩那块板子。底下有只小鸟刚睡着。","往里挪半步。对，从这儿刚好看见整条街的灯。"]
 }
 const POSES := [[&"idle",0,"站好"],[&"groom",0,"坐下"],[&"groom",2,"舔爪"],[&"swat",3,"挥爪"]]
+const MapArt := preload("res://game/levels/windmill/windmill_art.gd")
 const Bank := preload("res://game/levels/windmill/roam_bank.gd")
 const Place := Bank.Place
 var bank: Bank
+var cleared := 0
 var coast_unlocked := false
 var travel_id := 0
 enum Mode { WALK, DRESS, CAMERA, MAP }
@@ -53,7 +55,8 @@ func _ready() -> void:
 	if wardrobe.reload():
 		for id in wardrobe.data.items:
 			if id>=84 and id<100: choices.append(id)
-	coast_unlocked = Memories.sync()>=2
+	cleared = Memories.sync()
+	coast_unlocked = cleared>=2
 	choices.sort()
 	_walk()
 
@@ -130,7 +133,8 @@ func _interact() -> void:
 		return
 	if bank:
 		var key := _companion(who)
-		var face: Texture2D = Bank.Faces.BASE["奶奶"][0] if key=="奶奶" else _portrait(bank.images.cast,Bank.Faces.SHEETS.cast[key])
+		var source := Bank.Faces.face(key,bank.images)
+		var face := _portrait(source[0],source[1])
 		var turns: int = chats.get(key,0)
 		_show_line(key,face,Bank.LINES[who][turns%2])
 		chats[key] = turns+1
@@ -372,31 +376,49 @@ func _saved(result: String) -> void:
 
 func _map_menu(message := "") -> void:
 	_clear()
+	var shade := ColorRect.new()
+	shade.color = Color("#2c211aa6")
+	shade.size = Vector2(1280,548)
+	toolbar.add_child(shade)
 	for i in Bank.TITLES.size():
 		var here := bank.place==i if bank else i==0 and chapter.room==Room.STREET
-		_button(Bank.TITLES[i],60+i*235,219,_travel.bind(i),here).disabled = i>0 and not coast_unlocked
-	_button("返回",1004,164,_walk)
-	_note(message if message else ("选个地方散步吧。也可以沿着街道、浮桥和码头往返。" if coast_unlocked else "通关第二关后，就能沿着河岸去灯塔。"))
+		var locked: bool = Bank.LEVEL[i]>cleared
+		var title: String = Bank.TITLES[i]
+		if locked: title += " · 第%d关" % Bank.LEVEL[i]
+		var button := _button(title,60+i%4*235,219,_travel.bind(i),here)
+		button.position.y = 181+floori(i/4.0)*90
+		button.disabled = locked
+	_button("返回",1004,164,_walk).position.y = 181
+	_note(message if message else "选择目的地。金色标出当前位置，通关后开放对应地点。")
 
 func _travel(to: int, reverse := false) -> void:
-	if mode!=Mode.MAP or (to>0 and not coast_unlocked): return
+	if mode!=Mode.MAP or Bank.LEVEL[to]>cleared: return
 	travel_id += 1
 	var request := travel_id
+	var destination := {}
 	if to!=Place.MARKET:
-		var files := [Bank.FILES[to],"cast"]
+		var level: int = Bank.LEVEL[to]
+		var art: MapArt = [second_art,snow_art,workshop_art,tide_art,garden_art,rain_art,first_snow_art][level-2]
+		var files := [Bank.FILES[to]]
+		if level==2: files.append("cast")
+		files.append_array(Bank.EXTRA.get(to,[]))
 		_clear()
 		_button("取消",1004,164,_walk)
 		_note("正在前往"+Bank.TITLES[to]+"…")
-		while second_art.pending>0:
-			await second_art.updated
+		while art.pending>0:
+			await art.updated
 			if request!=travel_id: return
-		second_art.start(self,files)
-		while second_art.pending>0:
-			await second_art.updated
+		# A displayed set keeps its own texture references until travel succeeds.
+		if level>2: art.textures.clear()
+		art.start(self,files)
+		while art.pending>0:
+			await art.updated
 			if request!=travel_id: return
-		if not second_art.textures.has_all(files):
+		if not art.textures.has_all(files):
 			_map_menu("没能加载"+Bank.TITLES[to]+"，点地点重试，或返回原处。")
 			return
+		destination = art.textures.duplicate()
+		if level>2: art.textures.clear()
 	if bank:
 		remove_child(bank)
 		bank.queue_free()
@@ -407,7 +429,7 @@ func _travel(to: int, reverse := false) -> void:
 		origin = Vector2(143,GROUND_Y)
 	else:
 		bank = Bank.new()
-		bank.build(to,second_art.textures)
+		bank.build(to,destination)
 		add_child(bank)
 		origin = Vector2(Bank.X+(bank.span-240 if reverse else Bank.STARTS[to]),Bank.FLOORS[to])
 	_walk()
