@@ -133,11 +133,11 @@ def build(work):
     pack_art = work / "pack_art.gd"
     shutil.copy(ROOT / "scripts/wechat/pack_art.gd.txt", pack_art)
     indexes = {}
-    for name in BOOKS:
+    for name in (*BOOKS, "album"):
         folder = output / name
         folder.mkdir()
         (folder / "game.js").touch()
-        source_art = ROOT / "assets" / name
+        source_art = ROOT / "references/photos/yangyang" if name == "album" else ROOT / "assets" / name
         scaled = work / name
         scaled.mkdir()
         if name == "windmill":

@@ -1,5 +1,7 @@
 extends "res://game/levels/first_snow/first_snow.gd"
 
+signal round_won
+
 signal closed
 const ASSETS := ["snow_yard_board","roof","pine","bridge","moon","scenery_cart","bell","cone","button","snow_stage_model","yangyang_hide","peephole","brass_handle"]
 const STAGES := [S.POINTS,S.RAIL,S.HIDE,S.QUIET]
@@ -25,6 +27,7 @@ func setup(cache: Art,index: int,rank: int) -> void:
 # Only the puzzle controls are shared. Never enter a story scene or save.
 func _enter(_at: int,_x := -1.0) -> void:
 	won = true
+	round_won.emit()
 	message = ""
 	_refresh()
 

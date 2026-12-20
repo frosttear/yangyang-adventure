@@ -1,5 +1,12 @@
 extends "res://game/levels/snow/snow.gd"
 
+const Store := preload("res://game/collection/collection.gd")
+var rewards := Store.new()
+
+func _award() -> void:
+	if rewards.data.wins<Store.today():
+		rewards.win()
+
 const Generator := preload("res://game/arcade/arcade_puzzles.gd")
 const K := Generator.Kind
 const Tide := preload("res://game/levels/tide/tide_demo.gd")
@@ -72,6 +79,7 @@ var preview := false
 var photo_size := Vector2i.ZERO
 
 func _ready() -> void:
+	rewards.reload()
 	get_window().size_changed.connect(_resize_menu,CONNECT_DEFERRED)
 	add_child(sound)
 	add_child(buttons)
@@ -183,6 +191,7 @@ func _launch_round() -> void:
 		detail.x = [Rounds.WaterRound.Lock.SPRINGS,Rounds.WaterRound.Lock.PRINTS,Rounds.WaterRound.Lock.CHANNEL][kind-K.SPRINGS]
 		cache = Art.new("tide",[])
 	buttons.hide()
+	active_round.round_won.connect(_award)
 	active_round.finished.connect(_close_round,CONNECT_ONE_SHOT)
 	add_child(active_round)
 	if not active_round is Tide: active_round.begin(detail,cache)
@@ -236,6 +245,7 @@ func _new_round() -> void:
 		buttons.hide()
 		winter = Winter.new()
 		add_child(winter)
+		winter.round_won.connect(_award)
 		winter.closed.connect(_gallery)
 		winter.setup(winter_art,kind-K.POINTS,level)
 		queue_redraw()
@@ -473,7 +483,7 @@ func _draw() -> void:
 			_text("从石板集市出发",650,200,555,34)
 			_text("在 1-2 把信交给蓝窗里的小熊，\n就能解锁第一个小游戏。",650,266,525,25)
 		draw_set_transform(buttons.position,0,buttons.scale)
-		_label("独立游玩，不影响剧情存档",Vector2(110,1140) if vertical_menu else Vector2(65,535),500,23 if vertical_menu else 21,PAPER)
+		_label(rewards.error if rewards.error else ("今日首胜邮包已送到旅行手账" if rewards.data.wins>=Store.today() else "今日首胜可得蓝色邮包"),Vector2(110,1140) if vertical_menu else Vector2(65,535),500,23 if vertical_menu else 21,PAPER)
 		return
 	if kind>=K.RAIN: return
 	_panel(Rect2(22,16,810,516),Color("#193b45f5"))
@@ -486,6 +496,7 @@ func _draw() -> void:
 		K.PRESS: _press()
 		K.HANOI: _draw_tower()
 	if _won():
+		_award()
 		_label("最少推数通关！" if kind==K.BOX and pushes==minimum_pushes else "挑战完成！",Vector2(850,194),395,36,TEAL)
 		var moves := mill.history.size() if kind<=K.PHOTO else game.history.size()
 		_label("%s  ·  %d 步" % [LEVELS[level],moves],Vector2(850,268),395,26)
@@ -558,6 +569,7 @@ func _water_round(trial: bool) -> void:
 	rig = Rig.new()
 	add_child(rig)
 	rig.arcade_next = "继续控回流" if trial and level==2 else "再来一题"
+	if level!=2 or not trial: rig.round_won.connect(_award)
 	rig.setup(RainStage.TEST if trial else RainStage.FLOWERS,last_setting,rain_art.textures)
 	rig.leave.connect(_water_exit)
 	rig._button("回合集",Rect2(1082,5,164,54),_gallery)

@@ -14,3 +14,5 @@ for image in assets/{windmill,snow,workshop,tide,garden,rain,first_snow}/*.webp;
   sed -i "s|<!-- WINDMILL_ART -->|<meta name=\"$name\" content=\"$hash\"><!-- WINDMILL_ART -->|" "$site/index.html"
 done
 grep -Fq '<!-- WINDMILL_ART -->' "$site/index.html"
+mkdir -p "$site/album"
+cp references/photos/yangyang/yangyang-*.webp "$site/album/"

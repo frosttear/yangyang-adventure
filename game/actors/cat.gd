@@ -22,6 +22,7 @@ const MOUTH_POSITIONS := {
 	&"swat": [Vector2(201, 99), Vector2(204, 102), Vector2(203, 110), Vector2(204, 118), Vector2(202, 101), Vector2(205, 99)],
 }
 
+var accessory := preload("res://game/collection/accessory.gd").new()
 var sprite := AnimatedSprite2D.new()
 var landing_time := 0.0
 var touch_direction := 0.0
@@ -63,6 +64,11 @@ func _ready() -> void:
 	sprite.frame_changed.connect(_on_frame_changed)
 	add_child(sprite)
 	sprite.play(&"groom")
+	sprite.add_child(accessory)
+	var collection := preload("res://game/collection/collection.gd").new()
+	if collection.reload() and collection.data.wear >= 0:
+		accessory.item = collection.data.wear
+		_place_accessory()
 
 	scarf_anchor.hide()
 	scarf_anchor.add_child(carried_scarf)
@@ -92,7 +98,18 @@ func set_carrying_plank(carrying: bool) -> void:
 		_update_carried_items()
 
 
+func _place_accessory() -> void:
+	var direction := -1.0 if sprite.flip_h else 1.0
+	var poses: Array = MOUTH_POSITIONS.get(sprite.animation, MOUTH_POSITIONS[&"idle"])
+	var mouth: Vector2 = poses[sprite.frame]
+	if sprite.animation==&"groom": mouth = Vector2(200,113)
+	if sprite.animation==&"crawl": mouth = Vector2(208,136)
+	var offset := Vector2(-27,-56) if accessory.item>=96 else Vector2(-32,8)
+	accessory.position = (mouth+offset-Vector2(125,105))*Vector2(direction,1)
+	accessory.scale.x = direction
+
 func _process(_delta: float) -> void:
+	if accessory.item>=0: _place_accessory()
 	if scarf_anchor.visible or lantern_anchor.visible or plank_anchor.visible:
 		_update_carried_items()
 

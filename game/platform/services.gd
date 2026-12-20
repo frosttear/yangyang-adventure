@@ -16,6 +16,8 @@ func title_view(window: Window, logical_size: Vector2i, _home := false) -> void:
 	window.content_scale_size = logical_size
 
 func texture(_host: Node, path: String) -> Texture2D:
+	if path.begins_with("album/"):
+		return load("res://references/photos/yangyang/" + path.get_file()) as Texture2D
 	return load("res://assets/" + path) as Texture2D
 
 func exists(path: String) -> bool:

@@ -82,7 +82,7 @@ func prefetch_windmill(folder := "windmill") -> void:
 
 func texture(host: Node, path: String) -> Texture2D:
 	var folder := path.get_base_dir()
-	if folder not in BOOKS:
+	if folder not in BOOKS and folder != "album":
 		return super.texture(host, path)
 	if sdk == null: return _art_failure("W01", path)
 	if common_textures.has(path): return common_textures[path]

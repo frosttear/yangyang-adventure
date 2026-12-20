@@ -58,7 +58,9 @@ func run() -> void:
 				board._test(0)
 				assert(board.walk==null and board.feedback=="试演成功！")
 			if entry in [G.Kind.FLASH,G.Kind.COMPARE]:
+				assert(arcade.rewards.data.blue==1 if entry==G.Kind.FLASH else arcade.rewards.data.blue==2)
 				for mark in (5 if entry==G.Kind.FLASH else 7): board._pick(mark)
+				assert(arcade.rewards.data.blue==2)
 				board._assist()
 				assert(not arcade.active_round)
 				await process_frame
@@ -216,6 +218,7 @@ func run() -> void:
 			arcade._gallery()
 			await process_frame
 	assert(FileAccess.get_file_as_bytes(Save.SAVE_PATH)==before)
+	assert(arcade.rewards.reload() and arcade.rewards.data.blue==2)
 	arcade.queue_free()
 	await process_frame
 	# Allow the audio mixer to release the last played effect before exiting.

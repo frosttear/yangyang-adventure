@@ -1,5 +1,7 @@
 extends Control
 
+signal round_won
+
 signal leave(stage: int,data: int)
 
 const R := preload("res://game/levels/rain/rain_state.gd")
@@ -88,6 +90,7 @@ func _done() -> bool:
 
 func _refresh() -> void:
 	if _done():
+		round_won.emit()
 		for i in 11: buttons[i].hide()
 		var next_button := buttons[11]
 		next_button.disabled = false

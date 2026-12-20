@@ -1,5 +1,7 @@
 extends "res://game/core/story_book.gd"
 
+signal round_won
+
 signal finished
 var campaign := false
 var remaining := -1
@@ -351,6 +353,7 @@ func _tap(cell: int) -> void:
 	if remaining>0: remaining -= 1
 	tide += waves.size()
 	if progress==order.length():
+		round_won.emit()
 		message = ENDINGS[level] if mode==Mode.CLASSIC else "光序全部点亮了！"
 	elif remaining==0:
 		message = "铜簧用完了，还有灯没亮。"

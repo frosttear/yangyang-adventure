@@ -1,0 +1,388 @@
+extends Control
+
+const Store := preload("res://game/collection/collection.gd")
+const C := Store.Catalog
+const Art := preload("res://game/collection/art.gd")
+const Parcel := preload("res://game/collection/parcel.gd")
+const Buttons := preload("res://game/ui/button_style.gd")
+const Platform := Store.Platform
+const FONT := preload("res://assets/ui/town-ui.otf")
+const PAPER := "#fff1d4"
+const INK := "#523526"
+const GREEN := "#246159"
+const TABS := ["邮包","贴纸","装扮","照片","规则"]
+var store := Store.new()
+var sheet := Control.new()
+var tab := 0
+var page := 0
+var selected := 0
+var pack := 0
+var results := false
+var confirm := false
+var enlarged := false
+var opening := false
+var left: Panel
+var right: Panel
+var cache := {}
+var pending := {}
+var wide := true
+var parcel: Node2D
+var day := Store.today()
+var chime := AudioStreamPlayer.new()
+
+func _ready() -> void:
+	store.sync()
+	if not store.stock(0): pack = 1 if store.stock(1) else (2 if store.stock(2) else 0)
+	chime.stream = preload("res://assets/audio/lantern-click.wav")
+	chime.volume_db = -7
+	add_child(chime)
+	var bg := TextureRect.new()
+	bg.texture = preload("res://assets/ui/title.webp")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.modulate = Color("#544238")
+	add_child(bg)
+	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(sheet)
+	get_window().size_changed.connect(_layout,CONNECT_DEFERRED)
+	_layout()
+	var timer := Timer.new()
+	add_child(timer)
+	timer.timeout.connect(_midnight)
+	timer.start(2)
+
+func _midnight() -> void:
+	if not opening and day!=Store.today():
+		day = Store.today()
+		pack = 0
+		_render()
+
+func _layout() -> void:
+	if not is_inside_tree(): return
+	var ratio := get_window().size.aspect()
+	if ratio<=0 or not is_finite(ratio): return
+	wide = ratio>=1
+	sheet.size = Vector2(1280,640) if wide else Vector2(684,1140)
+	var view := Vector2i(roundi(maxf(sheet.size.x,sheet.size.y*ratio)),roundi(maxf(sheet.size.y,sheet.size.x/ratio)))
+	Platform.current.title_view(get_window(),view)
+	size = Vector2(view)
+	sheet.position = (size-sheet.size)/2
+	_render()
+
+func _panel(r: Rect2) -> Panel:
+	var p := Panel.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(PAPER)
+	style.set_corner_radius_all(22)
+	style.border_color = Color("#c99558")
+	style.set_border_width_all(3)
+	p.add_theme_stylebox_override("panel",style)
+	p.position = r.position
+	p.size = r.size
+	sheet.add_child(p)
+	return p
+
+func _text(parent: Control,s: String,r: Rect2,pt := 24,ink := INK) -> Label:
+	var l := Label.new()
+	l.text = s
+	l.position = r.position
+	l.size = r.size
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font",FONT)
+	l.add_theme_font_size_override("font_size",pt)
+	l.add_theme_color_override("font_color",Color(ink))
+	l.mouse_filter = MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+func _button(parent: Control,s: String,r: Rect2,action: Callable,palette := Buttons.TEAL,off := false) -> Button:
+	var b := Button.new()
+	b.text = s
+	b.add_theme_font_override("font",FONT)
+	b.add_theme_font_size_override("font_size",25)
+	Buttons.paint(b,palette)
+	b.size = r.size
+	b.position = r.position
+	b.disabled = off or opening
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and not opening:
+		if enlarged or confirm:
+			enlarged = false
+			confirm = false
+			_render()
+		elif results or tab!=0: _navigate(0)
+		else: _home()
+
+func _home() -> void:
+	get_tree().change_scene_to_file("res://game/ui/title_screen.tscn")
+
+func _navigate(index: int) -> void:
+	if opening: return
+	tab = index
+	results = false
+	confirm = false
+	enlarged = false
+	if tab in [1,2,3]:
+		_select(store.data.wear if tab==2 and store.data.wear>=0 else [0,0,84,100][tab])
+	else: _render()
+
+func _select(id: int) -> void:
+	selected = id
+	page = C.page_of(id)
+	tab = 1 if page<9 else (2 if page<11 else 3)
+	confirm = false
+	results = false
+	_render()
+
+func _render() -> void:
+	for child in sheet.get_children():
+		sheet.remove_child(child)
+		child.queue_free()
+	var w := sheet.size.x
+	_text(sheet,"旅行手账",Rect2(20,8,172,66),36,PAPER)
+	_text(sheet,"收藏 %d / 106   ·   星屑 %d" % [store.data.items.size(),store.data.stars],Rect2(188,10,w-375,64),23,PAPER)
+	_button(sheet,"返回主菜单",Rect2(w-183,12,164,56),_home,Buttons.PAPER)
+	var step := (w-36)/5
+	for i in 5:
+		_button(sheet,TABS[i],Rect2(22+i*step,85,step-8,57),_navigate.bind(i),Buttons.HONEY if i==tab else Buttons.TEAL)
+	if enlarged:
+		var p := _panel(Rect2(20,160,w-40,sheet.size.y-180))
+		_art(p,selected,Rect2(14,12,p.size.x-28,p.size.y-102))
+		_button(p,"收起照片",Rect2(p.size.x/2-100,p.size.y-76,200,60),_zoom)
+		return
+	left = _panel(Rect2(14 if wide else 32,160,620,460))
+	right = _panel(Rect2(646,160,620,460) if wide else Rect2(32,640,620,460))
+	if store.error:
+		_text(left,store.error,Rect2(0,140,620,100),24)
+		_button(left,"重试",Rect2(185,270,250,68),_retry)
+	elif tab==0:
+		_mail()
+	elif tab==4:
+		_rules()
+	else: _book()
+
+func _retry() -> void:
+	store.sync()
+	_render()
+
+func _mail() -> void:
+	if results:
+		_text(left,"来自小镇的礼物",Rect2(0,14,620,50),31,GREEN)
+		var gifts: Array = store.data.latest
+		for i in gifts.size():
+			var row := i/3
+			var count := mini(3,gifts.size()-row*3)
+			var x := 310-count*96+i%3*192
+			var y := (78 if gifts.size()>3 else 156)+row*178
+			var gift: Array = gifts[i]
+			var area := Rect2(158,80,304,316) if gifts.size()==1 else Rect2(x,y,182,164)
+			_card(left,gift[0],area,"新收藏" if gift[1]==0 else "+%d 星屑"%gift[1])
+		_text(left,"点选礼物，在手账里查看",Rect2(0,422,620,28),20,GREEN)
+	else:
+		_text(left,Store.PACKS[pack],Rect2(0,18,620,56),33,GREEN)
+		_text(left,["每日一件惊喜","三件礼物，至少一件稀有或以上","五件礼物，至少一件史诗或以上"][pack],Rect2(0,76,620,40))
+		parcel = Parcel.new()
+		parcel.pack = pack
+		parcel.position = Vector2(305,235)
+		left.add_child(parcel)
+		_art(left,25,Rect2(26,136,146,198))
+		_art(left,81,Rect2(404,160,204,180))
+		var n := store.stock(pack)
+		_button(left,"正在拆封…" if opening else ("拆开盲盒" if n else "暂时没有邮包"),Rect2(160,357,300,76),_open,Buttons.HONEY,n==0)
+	_text(right,"小镇邮局",Rect2(0,10,620,52),31,GREEN)
+	var days: int = store.data.days if Store.week_of(day)==store.data.week else 0
+	var notes := ["每日免费一次","合集每日首胜","每关首次通关"]
+	for i in 3:
+		_button(right,"%s  × %d"%[Store.PACKS[i],store.stock(i)],Rect2(22,75+i*76,298,63),_pick.bind(i),Buttons.HONEY if pack==i and not results else Buttons.TEAL)
+		_text(right,notes[i],Rect2(323,75+i*76,276,63))
+	_text(right,"本周 %d / 3 天首胜，满三天再送金色礼盒"%mini(days,3),Rect2(0,305,620,48),23,GREEN)
+	_button(right,"上次拆封",Rect2(24,370,275,62),_recent,Buttons.PAPER,store.data.latest.is_empty() or results)
+	_button(right,"查看概率与保底",Rect2(314,370,282,62),_navigate.bind(4),Buttons.PAPER)
+
+func _pick(i: int) -> void:
+	pack = i
+	_navigate(0)
+
+func _recent() -> void:
+	if opening: chime.play()
+	opening = false
+	results = true
+	_render()
+
+func _open() -> void:
+	if opening: return
+	if not store.open(pack):
+		_render()
+		return
+	opening = true
+	_render()
+	var t := create_tween()
+	var previous := 0.0
+	for angle in [-0.14,0.14,-0.09,0.09,0.0]:
+		t.tween_method(_shake,previous,angle,0.09)
+		previous = angle
+	t.tween_method(_lift,0.0,1.0,0.32)
+	t.tween_callback(_recent)
+
+func _shake(angle: float) -> void:
+	parcel.rotation = angle
+
+func _lift(f: float) -> void:
+	parcel.position.y = 235-42*f
+	parcel.scale = Vector2.ONE*(1+0.18*f)
+	parcel.modulate.a = 1-f*f
+
+func _rules() -> void:
+	_text(left,"盲盒里有什么？",Rect2(0,18,620,48),32,GREEN)
+	_text(left,"品质　　　 基础概率　　 重复所得　　 兑换",Rect2(0,82,620,42),23)
+	for i in 5:
+		var values := [C.RANK[i],["50%","30%","15%","4.5%","0.5%"][i],str(Store.DUST[i]),str(Store.COST[i])]
+		for j in 4:
+			_text(left,values[j],Rect2(12+j*150,136+i*52,150,48),24,C.INK[i])
+	_text(left,"重复品自动换成星屑，可指定兑换缺少的收藏。",Rect2(0,396,620,42),22,GREEN)
+	_text(right,"离下一次保底",Rect2(0,18,620,48),32,GREEN)
+	for i in 3:
+		var quality: String = C.RANK[i+2]+("或以上" if i<2 else "")
+		_text(right,"最多再拆 %d 件，必得 %s"%[Store.PITY[i]-store.data.pity[i],quality],Rect2(0,83+i*53,620,48),25,C.INK[i+2])
+	_text(right,"所有盲盒累计计数，抽到对应或更高品质后重计。\n同品质等概率。蓝包、金盒若前面没出保底品质，\n最后一件至少为稀有、史诗，取更高的保底。\n\n免费领取，首次打开手账送蓝包。\n北京时间零点换日，周一重新累计首胜天数。",Rect2(8,237,604,208),22)
+
+func _card(parent: Control,id: int,r: Rect2,note := "") -> void:
+	var rank := C.rank(id)
+	var owned: bool = id in store.data.items
+	var fill: String = C.TINT[rank] if owned else "#efdfc3"
+	var edge: String = C.INK[rank]
+	var b := _button(parent,"",r,_select.bind(id),[fill,"#fffbef","#ffdda6",INK,"#167365" if id==selected and not results else edge])
+	if id==selected and not results:
+		b.get_theme_stylebox("normal").set_border_width_all(5)
+	var w := r.size.x
+	_text(b,C.RANK[rank],Rect2(0,6,w,28),19,edge)
+	if owned:
+		_art(b,id,Rect2(6,35,w-12,r.size.y-71-(25 if note else 0)))
+	else:
+		_text(b,"?",Rect2(0,34,w,r.size.y-70),37,"#997959")
+	_text(b,C.NAMES[id] if owned else "未收藏",Rect2(0,r.size.y-(60 if note else 35),w,30),18 if w<136 else 21)
+	if note:
+		_text(b,note,Rect2(0,r.size.y-33,w,29),20,GREEN)
+		b.pivot_offset = r.size/2
+		b.scale = Vector2.ONE*0.8
+		var t := b.create_tween()
+		t.tween_property(b,"scale",Vector2.ONE,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if rank>=3:
+			t.set_loops(3)
+			t.tween_property(b,"modulate",Color(1.15,1.1,1.0),0.45)
+			t.tween_property(b,"modulate",Color.WHITE,0.45)
+
+func _book() -> void:
+	var ids := C.page_ids(page)
+	var total := 0
+	for id in ids:
+		if id in store.data.items: total += 1
+	_text(left,"%s    %d / %d"%[C.PAGES[page],total,ids.size()],Rect2(0,12,620,55),29,GREEN)
+	var cols := 5 if ids.size()==10 else (3 if page==11 else 4)
+	var step := 590.0/cols
+	for i in ids.size():
+		_card(left,ids[i],Rect2(18+step*(i%cols),(138 if page==8 else 72)+i/cols*148,step-7,141))
+	if page!=11:
+		var pages := 9 if tab==1 else 2
+		var base := 0 if tab==1 else 9
+		for direction in [-1,1]:
+			var dest := base+posmod(page-base+direction,pages)
+			_button(left,"上一页" if direction<0 else "下一页",Rect2(24 if direction<0 else 412,382,184,58),_select.bind(C.page_ids(dest)[0]))
+		_text(left,"%d / %d"%[page-base+1,pages],Rect2(210,382,200,58))
+	else: _text(left,"六张羊羊的真实照片",Rect2(0,382,620,58),24,GREEN)
+	var rank := C.rank(selected)
+	var owned: bool = selected in store.data.items
+	var wearable := tab==2
+	_text(right,C.NAMES[selected]+"   ·   "+C.RANK[rank],Rect2(0,14,620,53),30,C.INK[rank])
+	if owned or wearable:
+		_art(right,selected,Rect2(26,74,568,222),wearable)
+	else:
+		_text(right,"?",Rect2(0,74,620,213),100,"#bb945e")
+	if not owned:
+		var cost: int = Store.COST[rank]
+		var enough: bool = store.data.stars>=cost
+		_text(right,"花费 %d 星屑兑换这件收藏？"%cost if confirm else ("试穿中，兑换后即可佩戴" if wearable else "从邮包中获得，或用星屑兑换"),Rect2(0,305,620,49))
+		if confirm:
+			_button(right,"取消",Rect2(30,367,260,68),_select.bind(selected),Buttons.PAPER)
+			_button(right,"确认兑换",Rect2(327,367,260,68),_exchange,Buttons.HONEY)
+		else:
+			_button(right,"%d 星屑兑换"%cost if enough else "还差 %d 星屑"%(cost-store.data.stars),Rect2(142,367,336,68),_ask,Buttons.HONEY,not enough)
+	elif wearable:
+		_text(right,"冒险中佩戴，随时可以换下",Rect2(0,305,620,49))
+		_button(right,"取下装扮" if store.data.wear==selected else "给羊羊戴上",Rect2(140,367,340,68),_equip)
+	elif page==11:
+		_text(right,C.PHOTO_NOTES[selected-100],Rect2(0,305,620,49))
+		_button(right,"放大照片",Rect2(140,367,340,68),_zoom)
+	elif total==ids.size():
+		var story := _text(right,"",Rect2(32,296,556,150),22,GREEN)
+		story.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		story.text = C.SHORTS[page]
+		story.size = Vector2(556,150)
+	else:
+		_text(right,"再收集本页 %d 张贴纸，解锁一段小故事。"%(ids.size()-total),Rect2(0,319,620,84),23,GREEN)
+
+func _zoom() -> void:
+	enlarged = not enlarged
+	_render()
+
+func _ask() -> void:
+	confirm = true
+	_render()
+
+func _exchange() -> void:
+	store.exchange(selected)
+	confirm = false
+	_render()
+
+func _equip() -> void:
+	store.equip(-1 if store.data.wear==selected else selected)
+	_render()
+
+func _art(parent: Control,id: int,r: Rect2,preview := false) -> void:
+	if id>=84 and id<100:
+		Art.wear(parent,id,r,preview)
+		return
+	var path: String = Art.SOURCES[id] if id<84 else Art.PHOTOS[id-100]
+	var target := TextureRect.new()
+	target.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	target.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	target.mouse_filter = MOUSE_FILTER_IGNORE
+	target.position = r.position
+	target.size = r.size
+	parent.add_child(target)
+	if path.get_extension():
+		target.texture = load("res://assets/"+path)
+		return
+	if cache.has(path):
+		_assign(target,id,cache[path])
+		return
+	var busy := _text(target,"加载中",Rect2(Vector2.ZERO,r.size),17)
+	if pending.has(path):
+		pending[path].append([target,id,busy])
+		return
+	pending[path] = [[target,id,busy]]
+	var image := await Platform.current.texture(self,path+".webp")
+	if image:
+		if cache.size()>=6: cache.erase(cache.keys()[0])
+		cache[path] = image
+	for row in pending[path]:
+		if not is_instance_valid(row[0]) or not row[0].is_inside_tree(): continue
+		if image:
+			row[2].hide()
+			_assign(row[0],row[1],image)
+		else: row[2].text = "点卡重试"
+	pending.erase(path)
+
+func _assign(target: TextureRect,id: int,image: Texture2D) -> void:
+	var source := Art.region(id)
+	if source.has_area():
+		var tile := AtlasTexture.new()
+		tile.atlas = image
+		tile.region = source
+		target.texture = tile
+	else: target.texture = image
