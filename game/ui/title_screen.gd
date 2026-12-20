@@ -73,10 +73,12 @@ func _ready() -> void:
 		var arcade := _menu_button("小游戏合集")
 		arcade.pressed.connect(_show_arcade)
 		var gallery := _menu_button("场景回顾")
-		var manage := _menu_button("存档管理")
-		manage.pressed.connect(func(): load("res://game/ui/save_manager.gd").new().open(self,manage))
 		gallery.pressed.connect(_show_gallery.bind(gallery,memories))
-		title_buttons.append_array([start,replay_button,arcade,gallery,manage])
+		title_buttons.append_array([start,replay_button,arcade,gallery])
+		if not Platform.current is Platform.WeChat:
+			var manage := _menu_button("存档管理")
+			manage.pressed.connect(func(): load("res://game/ui/save_manager.gd").new().open(self,manage))
+			title_buttons.append(manage)
 	title_buttons[0].grab_focus()
 	Buttons.apply(title_buttons[0], true)
 	_layout_touch_title()
@@ -349,10 +351,10 @@ func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := 
 		loading = MarketLoading.new()
 		get_tree().root.add_child(loading)
 		get_viewport().gui_release_focus()
-		await loading.prepare(checkpoint == ChapterSave.Checkpoint.WINDMILL)
+		await loading.prepare(checkpoint - ChapterSave.Checkpoint.WINDMILL)
 	Platform.current.game_view(get_window(), 548, 548, false)
 	var tree := get_tree()
-	if loading and checkpoint == ChapterSave.Checkpoint.WINDMILL:
+	if loading and checkpoint >= ChapterSave.Checkpoint.WINDMILL:
 		print("[Windmill] overlay ms=", Time.get_ticks_msec() - started_ms)
 		var book_root := (load("res://game/core/adventure_root.gd") as GDScript).new() as Node
 		book_root.checkpoint = checkpoint

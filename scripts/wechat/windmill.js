@@ -1,9 +1,9 @@
 // Offsets refer to uncompressed entries in the exact art.zip shipped by build.py.
 // Runtimes without range reads keep one archive in JS, never in the WASM FS.
-function installWindmill(sdk, api, index) {
-  const filePath = "windmill/art.zip";
+function installWindmill(sdk, api, indexes) {
+  const packs = new Map();
   const reads = new Map();
-  let pack, archive;
+  let archive, cachedName;
   function request(phase, start, cleanup) {
     const result = {state: "loading", phase};
     const begin = Date.now();
@@ -30,16 +30,21 @@ function installWindmill(sdk, api, index) {
     catch (e) { fail(e); }
     return result;
   }
-  sdk.loadWindmill = function () {
+  sdk.loadWindmill = function (prefetch = false, name = "windmill") {
+    let pack = packs.get(name);
     if (!pack || pack.state === "failed") {
       pack = request("download", ({success, fail}) => api.loadSubpackage({
-        name: "windmill", success, fail
+        name, success, fail
       }), () => {});
+      packs.set(name, pack);
     }
     return pack;
   };
   sdk.readWindmill = function (path) {
-    if (!Object.prototype.hasOwnProperty.call(index, path)) return {state: "failed"};
+    const name = path.split("/")[0];
+    const filePath = name + "/art.zip";
+    const index = indexes[name];
+    if (!index || !Object.prototype.hasOwnProperty.call(index, path)) return {state: "failed"};
     if (reads.has(path)) return reads.get(path);
     const [position, length] = index[path];
     const image = request("read", ({success, fail, pending}) => {
@@ -50,11 +55,11 @@ function installWindmill(sdk, api, index) {
         const bytes = new Uint8Array(data, whole ? position : 0, 12);
         if (bytes[0] !== 82 || bytes[1] !== 73 || bytes[2] !== 70 || bytes[3] !== 70 ||
             bytes[8] !== 87 || bytes[9] !== 69 || bytes[10] !== 66 || bytes[11] !== 80) return false;
-        if (whole) archive = data;
+        if (whole) { archive = data; cachedName = name; }
         success(whole ? data.slice(position, position + length) : data);
         return true;
       }
-      if (archive && accept(archive)) return;
+      if (cachedName === name && archive && accept(archive)) return;
       const fs = api.getFileSystemManager();
       const fullRead = () => {
         if (!pending()) return;
@@ -73,8 +78,8 @@ function installWindmill(sdk, api, index) {
     if (image.state === "loading") reads.set(path, image);
     return image;
   };
-  sdk.invalidateWindmill = function () {
-    pack = null;
-    archive = null;
+  sdk.invalidateWindmill = function (name = "windmill") {
+    packs.delete(name);
+    if (cachedName === name) archive = null;
   };
 }

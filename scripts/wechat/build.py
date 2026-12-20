@@ -1,9 +1,10 @@
-"""Build the two-level WeChat edition without changing the Web preset."""
+"""Build the eight-level WeChat edition without changing the Web preset."""
 import hashlib, json, os, pathlib, shutil, subprocess, tempfile, urllib.request, zipfile
 
 Path = pathlib.Path
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = Path(os.environ.get("YY_WX_CACHE", ROOT / "build/wechat-tools")).resolve()
+BOOKS = ("windmill", "snow", "workshop", "tide", "garden", "rain", "first_snow")
 GODOT = os.environ.get("GODOT", "godot")
 
 
@@ -93,7 +94,7 @@ def build(work):
     configure_imports(project)
     shutil.copy(ROOT / "project.godot", project)
     preset = (ROOT / "export_presets.cfg").read_text()
-    preset = preset.replace('custom_features=""', 'custom_features="wechat,windmill_demo"')
+    preset = preset.replace('custom_features=""', 'custom_features="wechat"')
     preset = preset.replace('exclude_filter="', 'exclude_filter="addons/*,')
     preset = preset.replace('html/custom_html_shell="res://web/loading_shell.html"', 'html/custom_html_shell=""')
     (project / "export_presets.cfg").write_text(preset)
@@ -117,47 +118,56 @@ def build(work):
         raise ValueError("Unexpected AppID")
     with zipfile.ZipFile(output / "engine/godot.zip") as package:
         settings = package.read("project.binary")
-        if b"wechat" not in settings or b"windmill_demo" not in settings or package.testzip():
+        if b"wechat" not in settings or b"windmill_demo" in settings or package.testzip():
             raise ValueError("Invalid WeChat market package")
-        if any(name.startswith("assets/windmill/") for name in package.namelist()):
-            raise ValueError("Windmill art duplicated in startup pack")
+        for name in (*BOOKS, "arcade"):
+            directory = "game/arcade" if name == "arcade" else f"game/levels/{name}"
+            if f"{directory}/{name}.gdc" not in package.namelist():
+                raise ValueError(f"Missing script for {name}")
+        prefixes = tuple(f"assets/{name}/" for name in BOOKS)
+        if any(name.startswith(prefixes) for name in package.namelist()):
+            raise ValueError("Book art duplicated in startup pack")
     for index in range(8):
         shutil.copy(ROOT / f"scripts/wechat/previews/{index}.jpg", output / f"images/scene-{index}.jpg")
     shutil.copy(ROOT / "web/icons/loading-walk.png", output / "images")
-    folder = output / "windmill"
-    folder.mkdir()
-    (folder / "game.js").touch()
-    source_art = ROOT / "assets/windmill"
     pack_art = work / "pack_art.gd"
     shutil.copy(ROOT / "scripts/wechat/pack_art.gd.txt", pack_art)
-    scaled = work / "mobile"
-    scaled.mkdir()
-    godot("--script", str(pack_art), "--", str(source_art), str(scaled))
-    archive = folder / "art.zip"
-    index = {}
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as art:
-        for image in sorted(source_art.glob("*.webp")):
-            mobile = scaled / image.name
-            data = (mobile if mobile.exists() else image).read_bytes()
-            art.writestr(image.name, data)
-            # ZIP_STORED writes the payload immediately before the next entry.
-            index["windmill/" + image.name] = [art.fp.tell() - len(data), len(data)]
-    with zipfile.ZipFile(archive) as art, archive.open("rb") as raw:
-        if len(index) != 12:
-            raise ValueError("Incomplete windmill art")
-        for path, (offset, size) in index.items():
-            raw.seek(offset)
-            if raw.read(size) != art.read(Path(path).name):
-                raise ValueError(f"Invalid image range: {path}")
-    index["archiveSize"] = archive.stat().st_size
+    indexes = {}
+    for name in BOOKS:
+        folder = output / name
+        folder.mkdir()
+        (folder / "game.js").touch()
+        source_art = ROOT / "assets" / name
+        scaled = work / name
+        scaled.mkdir()
+        if name == "windmill":
+            godot("--script", str(pack_art), "--", str(source_art), str(scaled))
+        archive = folder / "art.zip"
+        index = {}
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as art:
+            for image in sorted(source_art.glob("*.webp")):
+                mobile = scaled / image.name
+                data = (mobile if mobile.exists() else image).read_bytes()
+                art.writestr(image.name, data)
+                # ZIP_STORED writes the payload immediately before the next entry.
+                index[name + "/" + image.name] = [art.fp.tell() - len(data), len(data)]
+        with zipfile.ZipFile(archive) as art, archive.open("rb") as raw:
+            if not index or (name == "windmill" and len(index) != 12):
+                raise ValueError(f"Incomplete art for {name}")
+            for path, (offset, size) in index.items():
+                raw.seek(offset)
+                if raw.read(size) != art.read(Path(path).name):
+                    raise ValueError(f"Invalid image range: {path}")
+        index["archiveSize"] = archive.stat().st_size
+        indexes[name] = index
     loader = output / "js/loader.js"
     source = loader.read_text()
     if source.count("__WINDMILL_INDEX__") != 1:
         raise ValueError("Missing windmill archive index")
-    loader.write_text(source.replace("__WINDMILL_INDEX__", json.dumps(index)))
+    loader.write_text(source.replace("__WINDMILL_INDEX__", json.dumps(indexes)))
     config = output / "game.json"
     game = json.loads(config.read_text())
-    game["subpackages"].append({"root": "windmill/", "name": "windmill"})
+    game["subpackages"].extend({"root": name + "/", "name": name} for name in indexes)
     config.write_text(json.dumps(game, indent=2) + "\n")
     if "installWindmill(godotSdk" not in (output / "js/loader.js").read_text():
         raise ValueError("Missing windmill loader")

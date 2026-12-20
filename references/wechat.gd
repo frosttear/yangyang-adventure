@@ -7,17 +7,17 @@ class Storage:
 	var records := {}
 	var state := "ready"
 	var prefetched := false
-	func loadWindmill(prefetch := false):
+	func loadWindmill(prefetch := false, _folder := "windmill"):
 		if prefetch: prefetched = true
 		return self
-	func invalidateWindmill(): pass
+	func invalidateWindmill(_folder := "windmill"): pass
 	var files := []
 	func readWindmill(path: String):
 		files.append(path)
 		var directory := OS.get_environment("YY_TEST_WX_ART")
 		if directory:
 			var zip := ZIPReader.new()
-			if zip.open(directory.path_join("art.zip")) != OK: return {"state":"failed"}
+			if zip.open(directory.get_base_dir().path_join(path.get_base_dir()).path_join("art.zip")) != OK: return {"state":"failed"}
 			var data := zip.read_file(path.get_file())
 			zip.close()
 			return {"state":"ready", "data":data}

@@ -14,7 +14,7 @@ const api = {
   }
 };
 vm.runInNewContext(script + '\ninstallWindmill(sdk, api, index);', {
-  sdk, api, index: {"windmill/places.webp":[40,16],"windmill/map.webp":[88,16],archiveSize:140}, Uint8Array, setTimeout: f => { timer = f; }, clearTimeout() {},
+  sdk, api, index: {snow: {"snow/map.webp":[40,16],archiveSize:140}, windmill: {"windmill/places.webp":[40,16],"windmill/map.webp":[88,16],archiveSize:140}}, Uint8Array, setTimeout: f => { timer = f; }, clearTimeout() {},
   console: {warn() {}, log() {}}
 });
 const first = sdk.loadWindmill();
@@ -75,4 +75,15 @@ sdk.invalidateWindmill();
 const ignoredRange = sdk.readWindmill(image);
 reads[6].success({data: whole.buffer});
 assert.deepEqual(new Uint8Array(ignoredRange.data), bytes);
+// Same file name and archive size must not reuse a different book's bytes.
+const snow = sdk.loadWindmill(true, 'snow');
+assert.equal(requests.at(-1).name, 'snow');
+requests.at(-1).success();
+assert.equal(snow.state, 'ready');
+const map = sdk.readWindmill('snow/map.webp');
+assert.equal(reads[7].filePath, 'snow/art.zip');
+reads[7].success({data: whole.buffer});
+assert.deepEqual(new Uint8Array(map.data), bytes);
+sdk.invalidateWindmill('windmill');
+assert.equal(sdk.loadWindmill(false, 'snow'), snow);
 console.log('WECHAT PACKAGE PASS');

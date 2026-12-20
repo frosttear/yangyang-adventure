@@ -37,7 +37,8 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	_build_save_notice(hud)
-	_start_windmill(replay_detail if replaying else ChapterSave.load_windmill())
+	var books := [_start_windmill, _start_snow, _start_workshop, _start_tide, _start_garden, _start_rain, _start_first_snow]
+	books[checkpoint - ChapterSave.Checkpoint.WINDMILL].call(replay_detail if replaying else ChapterSave.load_detail(checkpoint))
 
 
 func _bind_controls() -> void:
@@ -118,31 +119,38 @@ func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO, 
 	return saved
 
 
+func _prepare_next(story: Control, art: RefCounted) -> void:
+	if Platform.current is Platform.WeChat:
+		story.ending_shown.connect(Platform.current.prefetch_windmill.bind(art.folder))
+	else:
+		story.ending_shown.connect(art.start.bind(self))
+
+
 func _start_windmill(detail := Vector2i.ZERO) -> void:
 	var story := preload("res://game/levels/windmill/windmill.gd").new()
 	if not Platform.windmill_demo:
-		story.ending_shown.connect(snow_art.start.bind(self))
+		_prepare_next(story, snow_art)
 		story.next_level.connect(_start_snow)
 	_start_book(story, detail, second_art, ChapterSave.Checkpoint.WINDMILL, story.S.END)
 
 
 func _start_snow(detail := Vector2i.ZERO) -> void:
 	var story: Control = load("res://game/levels/snow/snow.gd").new()
-	story.ending_shown.connect(workshop_art.start.bind(self))
+	_prepare_next(story, workshop_art)
 	story.next_level.connect(_start_workshop)
 	_start_book(story, detail, snow_art, ChapterSave.Checkpoint.SNOW, story.S.END)
 
 
 func _start_workshop(detail := Vector2i.ZERO) -> void:
 	var story: Control = load("res://game/levels/workshop/workshop.gd").new()
-	story.ending_shown.connect(tide_art.start.bind(self))
+	_prepare_next(story, tide_art)
 	story.next_level.connect(_start_tide)
 	_start_book(story, detail, workshop_art, ChapterSave.Checkpoint.WORKSHOP, story.S.END)
 
 
 func _start_tide(detail := Vector2i.ZERO) -> void:
 	var story: Control = load("res://game/levels/tide/tide.gd").new()
-	story.ending_shown.connect(garden_art.start.bind(self))
+	_prepare_next(story, garden_art)
 	story.next_level.connect(_start_garden)
 	if not replaying: story.moves = ChapterSave.load_moves()
 	_start_book(story, detail, tide_art, ChapterSave.Checkpoint.TIDE, story.S.END)
@@ -150,7 +158,7 @@ func _start_tide(detail := Vector2i.ZERO) -> void:
 
 func _start_garden(detail := Vector2i.ZERO) -> void:
 	var story: Control = load("res://game/levels/garden/garden.gd").new()
-	story.ending_shown.connect(rain_art.start.bind(self))
+	_prepare_next(story, rain_art)
 	story.next_level.connect(_start_rain)
 	story.music = music
 	_start_book(story, detail, garden_art, ChapterSave.Checkpoint.GARDEN, story.S.END)
@@ -158,7 +166,7 @@ func _start_garden(detail := Vector2i.ZERO) -> void:
 
 func _start_rain(detail := Vector2i.ZERO) -> void:
 	var story: Control = load("res://game/levels/rain/rain.gd").new()
-	story.ending_shown.connect(first_snow_art.start.bind(self))
+	_prepare_next(story, first_snow_art)
 	story.next_level.connect(_start_first_snow)
 	_start_book(story, detail, rain_art, ChapterSave.Checkpoint.RAIN, story.S.END)
 
@@ -168,6 +176,10 @@ func _start_first_snow(detail := Vector2i.ZERO) -> void:
 
 
 func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: ChapterSave.Checkpoint, ending: int) -> void:
+	if Platform.current is Platform.WeChat:
+		for previous in [second_art, snow_art, workshop_art, tide_art, garden_art, rain_art, first_snow_art]:
+			if previous != art: previous.textures.clear()
+		if art != second_art: Platform.current.release_windmill()
 	var shade := _open_story_layer()
 	shade.color = Color("#38251c")
 	opening_layer.process_mode = Node.PROCESS_MODE_ALWAYS

@@ -1,4 +1,5 @@
 extends "res://game/core/story_book.gd"
+const HostPlatform := preload("res://game/platform/platform.gd")
 
 signal ending_shown
 signal next_level
@@ -49,7 +50,7 @@ var comment := ""
 var hint_index := 0
 var album := -1
 func _required_art(stage: int) -> Array:
-	if not preload("res://game/platform/platform.gd").windmill_demo:
+	if not HostPlatform.current is HostPlatform.WeChat:
 		return art.names
 	var needed := ["cast", "places"]
 	if stage in River.OBJECTIVES or stage in [S.DOOR, S.GROUP]:
@@ -119,7 +120,7 @@ func _enter(stage: int, save := true) -> void:
 	album = -1
 	comment = ""
 	_refresh()
-	if preload("res://game/platform/platform.gd").windmill_demo:
+	if HostPlatform.current is HostPlatform.WeChat:
 		# Retire scenery after leaving its part of the route.
 		var expired := {
 			S.LANDING: ["view", "old", "river"],

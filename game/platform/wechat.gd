@@ -68,22 +68,25 @@ func _charge_decode(frame: int, elapsed_us: int) -> void:
 
 func _art_failure(code: String, path: String) -> Texture2D:
 	windmill_error = code
-	if sdk != null and code in ["W03", "W04", "W06", "W07"]: sdk.invalidateWindmill()
+	if sdk != null and code in ["W03", "W04", "W06", "W07"]: sdk.invalidateWindmill(path.get_base_dir())
 	push_warning("[Windmill] %s %s" % [code, path])
 	return null
 
 func release_windmill() -> void:
 	common_textures.clear()
 
-func prefetch_windmill() -> void:
-	if sdk != null: sdk.loadWindmill(true)
+const BOOKS := ["windmill", "snow", "workshop", "tide", "garden", "rain", "first_snow"]
+
+func prefetch_windmill(folder := "windmill") -> void:
+	if sdk != null: sdk.loadWindmill(true, folder)
 
 func texture(host: Node, path: String) -> Texture2D:
-	if not path.begins_with("windmill/"):
+	var folder := path.get_base_dir()
+	if folder not in BOOKS:
 		return super.texture(host, path)
 	if sdk == null: return _art_failure("W01", path)
 	if common_textures.has(path): return common_textures[path]
-	var pack = sdk.loadWindmill()
+	var pack = sdk.loadWindmill(false, folder)
 	var tree := host.get_tree()
 	while pack.state == "loading" or reading:
 		await tree.process_frame

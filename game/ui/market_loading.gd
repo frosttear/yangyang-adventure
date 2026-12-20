@@ -9,6 +9,7 @@ const FRAMES := [
 	preload("res://assets/characters/walk_3.png"),
 	preload("res://assets/characters/walk_4.png"),
 ]
+var book_name := ""
 var label := Label.new()
 var fill := ColorRect.new()
 var cat := TextureRect.new()
@@ -68,18 +69,20 @@ func _progress(ratio: float) -> void:
 
 
 func show_progress(done: int, total: int) -> void:
-	label.text = "正在加载第二关  %d / %d" % [done, total]
+	label.text = "正在加载%s  %d / %d" % [book_name, done, total]
 	_progress(float(done) / total)
 
 
-func prepare(windmill: bool) -> void:
-	if windmill:
-		label.text = "正在准备第二关…"
+func prepare(book: int) -> void:
+	if book >= 0:
+		book_name = "第%s关" % "二三四五六七八"[book]
+		label.text = "正在准备%s…" % book_name
 	# The single-threaded WebAssembly player must present before synchronous loads.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if windmill:
-		preload("res://game/platform/platform.gd").current.prefetch_windmill()
+	if book >= 0:
+		var wx := preload("res://game/platform/platform.gd").current
+		wx.prefetch_windmill(wx.BOOKS[book])
 		return
 	preload("res://game/platform/platform.gd").current.release_windmill()
 	var paths := PackedStringArray()

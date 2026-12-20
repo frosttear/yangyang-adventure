@@ -101,7 +101,7 @@ python3 -m http.server 8000 --directory build/web
 
 EdgeOne 产物以 gzip 形式发布引擎，由浏览器流式解压。引擎和加载脚本按内容哈希命名，可长期缓存。打包时递归检查全部发布文件，任一文件达到 25,000,000 字节即中止构建。
 
-### 微信小游戏双关测试版
+### 微信小游戏八关测试版
 
 使用 Godot 4.7.2、Python 3 和 Git。在仓库根目录运行以下命令。
 
@@ -113,20 +113,21 @@ GODOT=godot python3 scripts/wechat/build.py
 
 首次构建从 GitHub 下载 [godot_for_minigame](https://github.com/AnranS/godot_for_minigame) v0.3.4 和 4.7.2 r2 模板并核对 SHA-256。可将脚本指定的两个原始 ZIP 放到 build/wechat-tools 或 YY_WX_CACHE 指定目录离线构建。
 
-微信开发者工具选择小游戏，导入 build/wechat。此目录每次构建都会重建，修改请保留在源码中。横屏测试首关通关后进入第二关、重启续玩、重玩保护及两关的结局回顾。存档使用微信本地存储，与 Web 版独立。
+微信开发者工具选择小游戏，导入 build/wechat。此目录每次构建都会重建，修改请保留在源码中。横屏测试八关衔接、重启续玩、重玩保护、场景回顾及小游戏合集。合集沿用冒险解锁进度，试玩项目无需解锁。微信版暂不显示存档管理。存档使用微信本地存储，与 Web 版独立。
 
 ```sh
 godot --headless -s references/wechat.gd
 XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s references/market/regression.gd -- --market-only
 ```
 
-上面两条分别验证模拟存储和旧版首关流程。双关版还需运行以下测试。
+上面两条分别验证模拟存储和旧版首关流程。八关版还需运行以下测试。
 
 ```sh
 node references/wechat_package.cjs
 export YY_TEST_WX_ART="$PWD/build/wechat/windmill"
 XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s references/windmill/regression.gd -- --wechat
 XDG_DATA_HOME=$(mktemp -d) godot --headless -s references/wechat_resume.gd
+XDG_DATA_HOME=$(mktemp -d) godot --headless -s references/wechat_full.gd
 ```
 
-游戏启动只需要主包及 engine。第二关的 12 张 WebP 存放在 windmill/art.zip，优先按区间读取。若不支持区间读取，JS 将缓存整个 ZIP，仍逐张向 Godot 传图。更新时请完整解压到新目录，确保 js/loader.js 中的索引与 ZIP 一致。集市结局、已有第二关存档时的主菜单空闲预加载、续玩及场景回顾共用下载状态。失败后重试会重新请求分包，保留已解码图片。设置 YY_TEST_WX_ART 后，测试会使用刚构建的图片，未设置则使用仓库原图。验证时清除分包缓存并保留存档，检查弱网下直读第二关、重试和回到标题。
+游戏启动只需要主包及 engine。第二至八关各自使用独立的 art.zip 分包，例如 windmill/art.zip，优先按区间读取。若不支持区间读取，JS 将最多缓存一个完整 ZIP，仍逐张向 Godot 传图。更新时请完整解压到新目录，确保 js/loader.js 中的索引与 ZIP 一致。集市结局、已有第二关存档时的主菜单空闲预加载、续玩及场景回顾共用下载状态。失败后重试会重新请求分包，保留已解码图片。设置 YY_TEST_WX_ART 后，测试会使用刚构建的图片，未设置则使用仓库原图。验证时清除分包缓存并保留存档，检查弱网下直读第二关、重试和回到标题。
