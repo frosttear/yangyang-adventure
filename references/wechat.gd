@@ -1,0 +1,131 @@
+extends SceneTree
+
+const Platform := preload("res://game/platform/platform.gd")
+const Save := preload("res://game/core/chapter_save.gd")
+
+class Storage:
+	var records := {}
+	var state := "ready"
+	var prefetched := false
+	func loadWindmill(prefetch := false, _folder := "windmill"):
+		if prefetch: prefetched = true
+		return self
+	func invalidateWindmill(_folder := "windmill"): pass
+	var files := []
+	func readWindmill(path: String):
+		files.append(path)
+		var directory := OS.get_environment("YY_TEST_WX_ART")
+		if directory:
+			var zip := ZIPReader.new()
+			if zip.open(directory.get_base_dir().path_join(path.get_base_dir()).path_join("art.zip")) != OK: return {"state":"failed"}
+			var data := zip.read_file(path.get_file())
+			zip.close()
+			return {"state":"ready", "data":data}
+		return {"state":"ready", "data":FileAccess.get_file_as_bytes("res://assets/" + path)}
+	var full := false
+	func storageGet(key, fallback): return records.get(key, fallback)
+	func storageSet(key, value):
+		if not full: records[key] = value
+	func storageRemove(key): records.erase(key)
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	var wx := Platform.WeChat.new()
+	wx.sdk = Storage.new()
+	wx._charge_decode(1, 3000)
+	assert(wx.resume_frame == 0)
+	wx._charge_decode(1, 3500)
+	assert(wx.resume_frame == 2)
+	wx._charge_decode(2, 80000)
+	assert(wx.resume_frame == 5)
+	wx.resume_frame = 0
+	Platform.current = wx
+	assert(wx.write(Save.SAVE_PATH, PackedByteArray([1,5])))
+	assert(Save.load_checkpoint() == Save.Checkpoint.MARKET_LIT)
+	assert(Save.validate(PackedByteArray([1,6,0,0])) == Save.Checkpoint.WINDMILL)
+	wx.sdk.full = true
+	assert(not wx.write(Save.SAVE_PATH, PackedByteArray([1,1])))
+	assert(Save.load_checkpoint() == Save.Checkpoint.MARKET_LIT)
+	wx.sdk.full = false
+	preload("res://game/core/memories.gd").remember(1)
+	var title = load("res://game/ui/title_screen.tscn").instantiate()
+	root.add_child(title)
+	await process_frame
+	assert(title.title_buttons.size() == 5 and title.title_buttons[3].text == "小游戏合集")
+	title.title_buttons[4].pressed.emit()
+	await process_frame
+	assert(title.get_node("SceneGallery").pictures.has(0))
+	assert(wx.write(Save.SAVE_PATH, PackedByteArray()) and not wx.exists(Save.SAVE_PATH))
+	title.queue_free()
+	await process_frame
+	assert(wx.write(Save.SAVE_PATH, PackedByteArray([1,6,16,3])))
+	title = load("res://game/ui/title_screen.tscn").instantiate()
+	root.add_child(title)
+	await process_frame
+	title.title_buttons[4].pressed.emit()
+	await process_frame
+	var gallery = title.get_node("SceneGallery")
+	assert(gallery.cards.size() == 8 and gallery.pictures.size() == 2)
+	gallery.closed.emit()
+	await process_frame
+	current_scene = title
+	wx.sdk.state = "failed"
+	assert(title.title_buttons[0].text == "继续游戏")
+	title.title_buttons[0].pressed.emit()
+	assert(root.has_node("MarketLoading") and current_scene == title)
+	assert("第二关" in root.get_node("MarketLoading").label.text)
+	await process_frame
+	assert(current_scene == title and not wx.sdk.prefetched)
+	await scene_changed
+	assert(wx.sdk.prefetched)
+	var town = current_scene
+	assert(not "chapter" in town and not "cat" in town)
+	await process_frame
+	var book = town.opening_layer.get_child(0).get_child(0)
+	assert(book.busy and "W02" in book.loading and not wx.sdk.files.has("windmill/cast.webp"))
+	assert(Save.load_windmill() == Vector2i(16,3))
+	await create_timer(0.35).timeout
+	assert(not root.has_node("MarketLoading"))
+	wx.sdk.state = "ready"
+	for button in book.buttons.get_children():
+		if button.text == "重试": button.pressed.emit()
+	for i in 20: await process_frame
+	assert(not book.busy and book.game.stage == Save.Wind.END)
+	assert(book.art.textures.size() == 4 and book.art.textures.has("new"))
+	assert(wx.common_textures.size() == 2)
+	assert(await wx.texture(book, "windmill/cast.webp") == book.art.textures["cast"])
+	town.queue_free()
+	await process_frame
+	await create_timer(0.5).timeout
+	wx.release_windmill()
+	wx.sdk.files.clear()
+	title = load("res://game/ui/title_screen.tscn").instantiate()
+	root.add_child(title)
+	await create_timer(0.5).timeout
+	title._input(InputEventScreenTouch.new())
+	await create_timer(0.5).timeout
+	assert(wx.sdk.files.is_empty())
+	await create_timer(1.6).timeout
+	assert(wx.sdk.files == Platform.WeChat.COMMON and wx.common_textures.size() == 2)
+	title.queue_free()
+	await process_frame
+	assert(wx.write(Save.SAVE_PATH, PackedByteArray()))
+	title = load("res://game/ui/title_screen.tscn").instantiate()
+	root.add_child(title)
+	current_scene = title
+	title.title_buttons[0].pressed.emit()
+	title.title_buttons[0].pressed.emit()
+	assert(root.has_node("MarketLoading") and current_scene == title)
+	await scene_changed
+	assert(wx.common_textures.is_empty())
+	assert(current_scene.show_opening and root.has_node("MarketLoading"))
+	await create_timer(0.4).timeout
+	assert(not root.has_node("MarketLoading"))
+	current_scene.queue_free()
+	await process_frame
+	OS.delay_msec(200)
+	await process_frame
+	print("WECHAT PASS")
+	quit()

@@ -2,6 +2,8 @@ extends Control
 const Faces := preload("res://game/ui/dialogue_faces.gd")
 
 signal checkpoint(detail: Vector2i)
+signal loading_progress(done: int, total: int)
+signal loading_finished
 
 const ClearScreen := preload("res://game/ui/clear_screen.gd")
 const FONT := preload("res://assets/ui/town-ui.otf")
@@ -16,6 +18,7 @@ const GOLD := Color("#ffc766")
 
 const Art := preload("res://game/levels/windmill/windmill_art.gd")
 var art: Art
+var started_ms := 0
 var loading := ""
 var sound := AudioStreamPlayer.new()
 var buttons := Control.new()
@@ -94,28 +97,43 @@ func begin(detail: Vector2i, cache: Art) -> void:
 	journal.opening.connect(_fill_journal)
 	if preload("res://game/ui/touch_controls.gd").device_has_touch():
 		journal.use_touch_label()
-	_load_art(detail)
+	_load_art(_required_art(detail.x), _resume.bind(detail))
 
-func _load_art(detail: Vector2i) -> void:
+func _required_art(_stage: int) -> Array:
+	return art.names
+
+func _load_art(required: Array, ready_action: Callable) -> void:
 	busy = true
 	loading = "正在加载" + level_name
 	queue_redraw()
 	for b in buttons.get_children():
 		b.hide()
 		b.queue_free()
-	art.start(self)
-	while art.pending > 0:
-		loading = "正在加载%s  %d / %d" % [level_name, art.textures.size(), art.names.size()]
+	# A previous prefetch may still be decoding. Only block on this screen's files.
+	while art.pending and not art.textures.has_all(required):
+		await art.updated
+	art.start(self, required)
+	while art.pending > 0 and not art.textures.has_all(required):
+		var done := art.loaded_count(required)
+		loading = "正在加载%s  %d / %d" % [level_name, done, required.size()]
+		loading_progress.emit(done, required.size())
 		queue_redraw()
 		await art.updated
-	if art.textures.size() < art.names.size():
-		loading = level_name + "加载失败，请检查网络后重试"
-		_button("重试", Rect2(455,314,175,65), _load_art.bind(detail), true)
+	if not art.textures.has_all(required):
+		loading = preload("res://game/platform/platform.gd").current.loading_failure(level_name)
+		queue_redraw()
+		_button("重试", Rect2(455,314,175,65), _load_art.bind(required, ready_action), true)
 		_button("回到标题", Rect2(650,314,175,65), _title)
+		loading_finished.emit()
 		return
 	loading = ""
 	busy = false
-	_resume(detail)
+	ready_action.call()
+	loading_progress.emit(required.size(), required.size())
+	loading_finished.emit()
+	if started_ms:
+		print("[Windmill] playable ms=", Time.get_ticks_msec() - started_ms, " textures=", art.textures.size())
+		started_ms = 0
 
 func _resume(_detail: Vector2i) -> void:
 	pass
@@ -170,6 +188,9 @@ func _tool_row(action: Callable, y: int, can_undo: bool, hint := "") -> void:
 func _ending_controls(title: String, proceed: Callable, message: String, speaker := "") -> void:
 	ClearScreen.stamp(buttons,title,Vector2(1010,30))
 	ClearScreen.spoken(buttons,art.textures,speaker,message,Vector2(1007,108 if speaker.is_empty() else 148),22)
+	if not proceed.is_valid():
+		_button("回到标题",Rect2(1007,342,240,70),_title,true)
+		return
 	_button("进入下一关",Rect2(1007,342,240,70),proceed,true)
 	_button("回到标题",Rect2(1007,432,240,70),_title)
 

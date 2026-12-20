@@ -7,9 +7,12 @@ const Logo := preload("res://game/ui/title_logo.gd")
 const ChapterSave := preload("res://game/core/chapter_save.gd")
 const TouchControls := preload("res://game/ui/touch_controls.gd")
 const FONT := preload("res://assets/ui/town-ui.otf")
-const STREET := preload("res://game/levels/market/market_scene.tscn")
+const MarketLoading := preload("res://game/ui/market_loading.gd")
+const STREET := "res://game/levels/market/market_scene.tscn"
 
 
+var starting := false
+var idle_timer: Timer
 var cancel_start: Button
 var portrait_title := false
 var title_buttons: Array[Button] = []
@@ -56,17 +59,43 @@ func _ready() -> void:
 	replay_button = _menu_button("章节重玩")
 	replay_button.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	replay_button.pressed.connect(_show_chapters)
+	var memories := preload("res://game/core/memories.gd").sync()
 	var arcade := _menu_button("小游戏合集")
 	arcade.pressed.connect(_show_arcade)
-	var memories := preload("res://game/core/memories.gd").sync()
 	var gallery := _menu_button("场景回顾")
-	var manage := _menu_button("存档管理")
-	manage.pressed.connect(func(): preload("res://game/ui/save_manager.gd").new().open(self,manage))
 	gallery.pressed.connect(_show_gallery.bind(gallery,memories))
-	title_buttons.append_array([start,replay_button,arcade,gallery,manage])
+	title_buttons.append_array([start,replay_button,arcade,gallery])
+	if not Platform.current is Platform.WeChat:
+		var manage := _menu_button("存档管理")
+		manage.pressed.connect(func(): load("res://game/ui/save_manager.gd").new().open(self,manage))
+		title_buttons.append(manage)
 	title_buttons[0].grab_focus()
 	Buttons.apply(title_buttons[0], true)
 	_layout_touch_title()
+	if Platform.current is Platform.WeChat and checkpoint == ChapterSave.Checkpoint.WINDMILL:
+		idle_timer = Timer.new()
+		idle_timer.one_shot = true
+		idle_timer.wait_time = 0.8
+		add_child(idle_timer)
+		_warm_windmill()
+
+
+func _input(event: InputEvent) -> void:
+	if idle_timer and not starting and (event is InputEventKey or event is InputEventScreenTouch or event is InputEventMouseButton):
+		idle_timer.start()
+
+
+func _warm_windmill() -> void:
+	var wx := Platform.current as Platform.WeChat
+	for path in wx.COMMON:
+		if wx.common_textures.has(path): continue
+		idle_timer.start()
+		await idle_timer.timeout
+		if starting or not title_buttons[0].is_visible_in_tree(): break
+		if not await wx.texture(self, path): break
+	if idle_timer:
+		idle_timer.queue_free()
+		idle_timer = null
 
 
 func _add_version() -> void:
@@ -144,7 +173,7 @@ func _confirm_start(resume: Button) -> void:
 func _show_gallery(entry: Button,count: int) -> void:
 	var menu := get_children().filter(func(child): return child is Button)
 	for item in menu: item.hide()
-	var album := preload("res://game/ui/scene_gallery.gd").new()
+	var album: Control = load("res://game/ui/scene_gallery.gd").new()
 	add_child(album)
 	album.closed.connect(func() -> void:
 		album.queue_free()
@@ -154,7 +183,7 @@ func _show_gallery(entry: Button,count: int) -> void:
 
 
 func _show_arcade() -> void:
-	var arcade := preload("res://game/arcade/arcade.gd").new()
+	var arcade: Node = load("res://game/arcade/arcade.gd").new()
 	get_tree().change_scene_to_node(arcade)
 
 
@@ -291,13 +320,34 @@ func _menu_button(label: String, y := 0.0) -> Button:
 
 
 func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := Vector2i.ZERO) -> void:
+	if starting: return
+	starting = true
+	var started_ms := Time.get_ticks_msec()
+	var loading: MarketLoading
+	if Platform.current is Platform.WeChat:
+		loading = MarketLoading.new()
+		get_tree().root.add_child(loading)
+		get_viewport().gui_release_focus()
+		await loading.prepare(checkpoint - ChapterSave.Checkpoint.WINDMILL)
 	Platform.current.game_view(get_window(), 548, 548, false)
-	var street := STREET.instantiate()
+	var tree := get_tree()
+	if loading and checkpoint >= ChapterSave.Checkpoint.WINDMILL:
+		print("[Windmill] overlay ms=", Time.get_ticks_msec() - started_ms)
+		var book_root := (load("res://game/core/adventure_root.gd") as GDScript).new() as Node
+		book_root.checkpoint = checkpoint
+		book_root.replaying = replay
+		book_root.replay_detail = detail
+		book_root.started_ms = started_ms
+		book_root.initial_loading = loading
+		tree.change_scene_to_node(book_root)
+		return
+	if loading: tree.scene_changed.connect(loading.finish, CONNECT_ONE_SHOT)
+	var street := (load(STREET) as PackedScene).instantiate()
 	street.checkpoint = checkpoint
 	street.replaying = replay
 	street.replay_detail = detail
 	street.show_opening = checkpoint == ChapterSave.Checkpoint.NONE
-	get_tree().change_scene_to_node(street)
+	tree.change_scene_to_node(street)
 
 
 func _layout_touch_title() -> void:
@@ -339,7 +389,7 @@ func _layout_landscape(logo: Control, viewport: Vector2) -> void:
 	logo.size = Vector2(width,150)
 	logo.position = Vector2(center-width/2,top-182)
 	# With no save, the only start action occupies both columns.
-	var single := title_buttons.size()==5
+	var single := title_buttons.size()%2 == 1
 	for i in title_buttons.size():
 		var button := title_buttons[i]
 		var slot := i+int(single)

@@ -41,6 +41,7 @@ var time := 0.0
 var finished := false
 const SIDEBAR := 306.0
 var photo := TextureRect.new()
+var glow := GradientTexture2D.new()
 var air := Control.new()
 var reveal: Array[Control] = []
 var focus_after: Control
@@ -88,6 +89,17 @@ func _ready() -> void:
 	clip_contents = true
 	photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	photo.mouse_filter = MOUSE_FILTER_IGNORE
+	photo.size = photo.texture.get_size()
+	photo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# One radial texture replaces twelve overlapping circles for every lamp.
+	glow.gradient = Gradient.new()
+	glow.gradient.offsets = PackedFloat32Array([0.0,0.5,1.0])
+	glow.gradient.colors = PackedColorArray([Color(1,1,1,0.38),Color(1,1,1,0.12),Color(1,1,1,0)])
+	glow.fill = GradientTexture2D.FILL_RADIAL
+	glow.fill_from = Vector2(0.5,0.5)
+	glow.fill_to = Vector2(1,0.5)
+	glow.width = 96
+	glow.height = 96
 	add_child(photo)
 	add_child(air)
 	air.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -152,24 +164,27 @@ func _compose() -> void:
 	if not reveal.is_empty() and size.x > size.y:
 		frame.x -= SIDEBAR
 	var final_fit := Vector2(aspect,1)*minf(frame.y,frame.x/aspect)
-	photo.size = (fit*zoom).lerp(final_fit,pull)
-	photo.position = size.lerp(frame,pull)/2-photo.size*target.lerp(Vector2(0.5,0.5),pull)
+	var extent := (fit*zoom).lerp(final_fit,pull)
+	photo.scale = extent/photo.texture.get_size()
+	photo.position = size.lerp(frame,pull)/2-extent*target.lerp(Vector2(0.5,0.5),pull)
 	air.queue_redraw()
 
 func _glow(at: Vector2,r: float,phase: float) -> void:
 	var power := 0.84+0.09*sin(time*2.8+phase)+0.07*sin(time*6.5+phase)
-	for ring in range(12,0,-1):
-		air.draw_circle(at,r*ring/12.0,Color(1,0.79,0.31,power*(13-ring)*0.006))
+	air.draw_texture_rect(glow,Rect2(at-Vector2.ONE*r,Vector2.ONE*2*r),false,Color(1,0.79,0.31,power))
+
+func _glow_steam(at: Vector2,r: float,u: float) -> void:
+	air.draw_texture_rect(glow,Rect2(at-Vector2.ONE*r,Vector2.ONE*2*r),false,Color(1,0.98,0.88,0.56*sin(u*PI)))
 
 func _market() -> void:
 	for point in [Vector2(84,48),Vector2(38,279),Vector2(320,110),Vector2(465,107)]:
 		_glow(point,47 if point.x<100 else 23,point.x)
 	# Two rising ribbons above the teapot, drifting apart as they cool.
 	for i in 2:
-		for j in 25:
-			var u := j/25.0
+		for j in 12:
+			var u := j/12.0
 			var x := 381+sin(time*1.9-u*7+i)*u*9+i*4
-			air.draw_circle(Vector2(x,253-u*44),1.3+u*2.7,Color(1,0.98,0.88,0.095*sin(u*PI)))
+			_glow_steam(Vector2(x,253-u*44),3.5+u*5.0,u)
 	for i in 32:
 		var pos := Vector2(fposmod(i*97+sin(i+time*0.6)*13,620),fposmod(i*47-time*(4+i%6),349))
 		if pos.x>105 and pos.x<515 and pos.y>135: continue
@@ -205,8 +220,8 @@ func _letter() -> void:
 	air.draw_set_transform(Vector2.ZERO)
 
 func _paint() -> void:
-	if photo.size.x<1: return
-	air.draw_set_transform(photo.position,0,photo.size/Vector2(620,349))
+	if not photo.texture: return
+	air.draw_set_transform(photo.position,0,photo.texture.get_size()*photo.scale/Vector2(620,349))
 	match level:
 		Level.MARKET: _market()
 		Level.RIVER: _river()

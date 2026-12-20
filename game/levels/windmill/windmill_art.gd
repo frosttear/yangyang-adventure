@@ -17,13 +17,20 @@ func _init(directory := "windmill", files := NAMES) -> void:
 
 
 # The town owns the requests so changing or closing the illustration keeps them alive.
-func start(host: Node) -> void:
+func start(host: Node, required: Array = []) -> void:
 	if pending > 0:
 		return
-	pending = names.size() - textures.size()
-	for key in names:
+	var batch := names if required.is_empty() else required
+	pending = batch.size() - loaded_count(batch)
+	for key in batch:
 		if not textures.has(key):
 			_load_one(host, key)
+
+func loaded_count(batch: Array) -> int:
+	var count := 0
+	for key in batch:
+		if textures.has(key): count += 1
+	return count
 
 func _load_one(host: Node, key: String) -> void:
 	await _fetch(host, key)

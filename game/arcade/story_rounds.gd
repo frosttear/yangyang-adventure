@@ -4,6 +4,9 @@ extends RefCounted
 class RiverRound extends "res://game/levels/windmill/windmill.gd":
 	signal finished
 
+	func _prefetch(_stage: int) -> void:
+		pass
+
 	func _next(_title_text: String, _target: int) -> void:
 		_button("完成 · 回合集",Rect2(868,456,364,58),finished.emit,true)
 

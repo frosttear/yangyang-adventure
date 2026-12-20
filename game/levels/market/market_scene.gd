@@ -1,13 +1,9 @@
-extends Node2D
+extends "res://game/core/adventure_root.gd"
 
 const Cat := preload("res://game/actors/cat.gd")
-const TouchControls := preload("res://game/ui/touch_controls.gd")
 const TaskJournal := preload("res://game/ui/task_journal.gd")
 const ClearScreen := preload("res://game/ui/clear_screen.gd")
-const EndingCamera := preload("res://game/ui/ending_camera.gd")
-const Memories := preload("res://game/core/memories.gd")
 const Market := preload("res://game/levels/market/market.gd")
-const ChapterSave := preload("res://game/core/chapter_save.gd")
 const SCARF_TASK := &"zaizai_scarf"
 const SCARF_COMPLETE := "一阵风把仔仔的围巾吹上了雨棚。羊羊爬上去拨下围巾，跑回街上捡给他。仔仔刚围好，耳朵又竖了起来。都这个时候了，怎么还没听见铃声？"
 const GROUND_Y := 471.0
@@ -15,9 +11,6 @@ const SCARF_ON_AWNING := Vector2(1088, 305)
 const SCARF_ON_STREET := Vector2(1138, GROUND_Y)
 const DOG_POSITION := Vector2(219, GROUND_Y)
 const AWNING_FLOOR_Y := 310.0
-const Hud := preload("res://game/ui/hud_style.gd")
-const INK := Hud.INK
-const UI_FONT := preload("res://assets/ui/town-ui.otf")
 
 enum ScarfState { HUNG, FALLING, ON_STREET, CARRIED, RETURNED }
 enum Speaker { YANGYANG, ZAIZAI, MAPLE, MOUSE, PANDA, RABBIT, BEAR }
@@ -28,12 +21,7 @@ var dog := AnimatedSprite2D.new()
 var scarf := Sprite2D.new()
 var dog_scarf := Node2D.new()
 var scarf_state := ScarfState.HUNG
-var replaying := false
-var replay_detail := Vector2i.ZERO
-var checkpoint := ChapterSave.Checkpoint.NONE
-var saved_book_chapter := -1
 var show_opening := false
-var opening_layer: CanvasLayer
 var hud_layer: CanvasLayer
 var met_dog := false
 var objective: Label
@@ -41,21 +29,9 @@ var hint: Label
 var objective_panel: PanelContainer
 var hint_panel: PanelContainer
 var controls_panel: PanelContainer
-var save_notice: PanelContainer
-var save_notice_icon: TextureRect
-var save_notice_label: Label
-var save_notice_tween: Tween
 var touch_controls := TouchControls.new()
 var journal := TaskJournal.new()
 var chapter := Market.new()
-var music := AudioStreamPlayer.new()
-var first_snow_art := preload("res://game/levels/windmill/windmill_art.gd").new("first_snow", ChapterSave.FirstSnow.ART)
-var rain_art := preload("res://game/levels/windmill/windmill_art.gd").new("rain", preload("res://game/levels/rain/rain_state.gd").ART)
-var garden_art := preload("res://game/levels/windmill/windmill_art.gd").new("garden", preload("res://game/levels/garden/garden_state.gd").ART)
-var tide_art := preload("res://game/levels/windmill/windmill_art.gd").new("tide", preload("res://game/levels/tide/tide_state.gd").ART)
-var workshop_art := preload("res://game/levels/windmill/windmill_art.gd").new("workshop", preload("res://game/levels/workshop/workshop_state.gd").ART)
-var snow_art := preload("res://game/levels/windmill/windmill_art.gd").new("snow", ["slope", "posthouse", "winterletter", "parcel"])
-var second_art := preload("res://game/levels/windmill/windmill_art.gd").new()
 var location_label: Label
 var dialogue: Label
 var dialogue_name: Label
@@ -63,19 +39,11 @@ var dialogue_portrait: TextureRect
 var dialogue_item: TextureRect
 var portraits: Dictionary[Speaker, AtlasTexture]
 var dialogue_panel: PanelContainer
-var hud_theme := Theme.new()
 var dialogue_timer := Timer.new()
 
 
 func _ready() -> void:
-	_bind_keys(&"left", [KEY_A, KEY_LEFT])
-	_bind_keys(&"right", [KEY_D, KEY_RIGHT])
-	_bind_keys(&"jump", [KEY_SPACE])
-	_bind_keys(&"drop", [KEY_DOWN, KEY_S])
-	_bind_keys(&"run", [KEY_SHIFT])
-	_bind_keys(&"interact", [KEY_E])
-	_bind_keys(&"swat", [KEY_F])
-
+	_bind_controls()
 	_draw_street()
 	_solid(Vector2(Market.STREET_WIDTH / 2, GROUND_Y + 35), Vector2(Market.STREET_WIDTH, 70))
 	_solid(Vector2(34, 274), Vector2(68, 548))
@@ -94,7 +62,7 @@ func _ready() -> void:
 
 	scarf.texture = preload("res://assets/market/scarf_hung.png")
 	scarf.position = SCARF_ON_AWNING
-	scarf.scale = Vector2.ONE * 0.077
+	scarf.scale = Vector2(752,727) * 0.077 / scarf.texture.get_size()
 	add_child(scarf)
 
 	dog.sprite_frames = SpriteFrames.new()
@@ -115,12 +83,7 @@ func _ready() -> void:
 	cat.paw_contact.connect(_on_paw_contact)
 	add_child(cat)
 	cat.z_index = 2
-	var theme: AudioStreamOggVorbis = preload("res://assets/audio/stone-market.ogg").duplicate()
-	theme.loop = true
-	music.stream = theme
-	music.volume_db = -13.0
-	add_child(music)
-	music.play()
+	_start_music()
 	_build_hud()
 	chapter.town = self
 	add_child(chapter)
@@ -206,6 +169,7 @@ func _on_paw_contact() -> void:
 	scarf_state = ScarfState.FALLING
 	journal.update_task(SCARF_TASK, "到街上捡起围巾")
 	scarf.texture = preload("res://assets/market/scarf_falling.png")
+	scarf.scale = Vector2(864,722) * 0.077 / scarf.texture.get_size()
 	var fall := create_tween().set_parallel()
 	fall.tween_property(scarf, "position:x", SCARF_ON_STREET.x, 0.66)
 	fall.tween_property(scarf, "position:y", SCARF_ON_STREET.y - 16.0, 0.66).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -216,6 +180,7 @@ func _on_paw_contact() -> void:
 func _land_scarf() -> void:
 	scarf_state = ScarfState.ON_STREET
 	scarf.texture = preload("res://assets/market/scarf_ground.png")
+	scarf.scale = Vector2(862,635) * 0.077 / scarf.texture.get_size()
 	scarf.rotation = 0.0
 	scarf.position.y = GROUND_Y - scarf.texture.get_height() * scarf.scale.y * 0.5
 
@@ -248,12 +213,13 @@ func _talk_to_dog() -> void:
 func _build_dog_scarf() -> void:
 	# A front-facing neck wrap and hanging end reuse the original knit texture.
 	var knit := preload("res://assets/market/scarf_ground.png")
+	var ratio := knit.get_size() / Vector2(862,635)
 	var ends := Sprite2D.new()
 	ends.texture = knit
 	ends.region_enabled = true
-	ends.region_rect = Rect2(492, 270, 370, 365)
+	ends.region_rect = Rect2(Vector2(492,270) * ratio, Vector2(370,365) * ratio)
 	ends.position = Vector2(50, 28)
-	ends.scale = Vector2(0.11, 0.16)
+	ends.scale = Vector2(0.11, 0.16) / ratio
 	dog_scarf.add_child(ends)
 
 	var wrap := Polygon2D.new()
@@ -262,10 +228,12 @@ func _build_dog_scarf() -> void:
 		Vector2(22, -17), Vector2(33, -11), Vector2(59, -9), Vector2(75, -18),
 		Vector2(70, 1), Vector2(61, 11), Vector2(39, 9), Vector2(25, 1),
 	])
-	wrap.uv = PackedVector2Array([
+	var coords := PackedVector2Array([
 		Vector2(173, 160), Vector2(225, 188), Vector2(355, 231), Vector2(469, 213),
 		Vector2(448, 282), Vector2(403, 327), Vector2(302, 318), Vector2(208, 253),
 	])
+	for i in coords.size(): coords[i] *= ratio
+	wrap.uv = coords
 	dog_scarf.add_child(wrap)
 	dog_scarf.hide()
 	dog.add_child(dog_scarf)
@@ -287,7 +255,7 @@ func _on_dog_frame_changed() -> void:
 		cat.set_carrying_scarf(false)
 		scarf.position = Vector2(247, 430)
 		scarf.texture = preload("res://assets/market/scarf_ground.png")
-		scarf.scale = Vector2.ONE * 0.032
+		scarf.scale = Vector2(862,635) * 0.032 / scarf.texture.get_size()
 		scarf.show()
 	elif dog.frame == 4:
 		scarf.hide()
@@ -473,65 +441,6 @@ func _build_hud() -> void:
 		_enable_touch_controls()
 
 
-func _build_save_notice(hud: CanvasLayer) -> void:
-	var overlay := Control.new()
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(overlay)
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	save_notice = _panel(overlay, Vector2.ZERO, Color("#fff4dd"))
-	save_notice.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	save_notice.offset_left = -218
-	save_notice.offset_right = -18
-	_place_save_notice(63)
-
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 10)
-	save_notice.add_child(row)
-	save_notice_icon = TextureRect.new()
-	save_notice_icon.texture = portraits[Speaker.YANGYANG]
-	save_notice_icon.custom_minimum_size = Vector2(30, 30)
-	save_notice_icon.pivot_offset = Vector2(15, 15)
-	save_notice_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	save_notice_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	save_notice_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(save_notice_icon)
-	save_notice_label = Label.new()
-	save_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	save_notice_label.add_theme_font_size_override("font_size", 18)
-	save_notice_label.add_theme_color_override("font_color", INK)
-	row.add_child(save_notice_label)
-	save_notice.hide()
-
-
-func _place_save_notice(bottom_margin: float) -> void:
-	save_notice.offset_top = -bottom_margin - 51
-	save_notice.offset_bottom = -bottom_margin
-
-
-func save_checkpoint(progress: ChapterSave.Checkpoint, detail := Vector2i.ZERO, moves := PackedByteArray()) -> bool:
-	if replaying:
-		return false
-	if ChapterSave.trial:
-		return ChapterSave.save_checkpoint(progress,detail,moves)
-	if save_notice_tween and save_notice_tween.is_running():
-		save_notice_tween.kill()
-	save_notice.modulate.a = 1.0
-	save_notice_icon.rotation = 0.0
-	save_notice_label.text = "自动保存中…"
-	save_notice.show()
-	var saved := ChapterSave.save_checkpoint(progress, detail, moves)
-	save_notice_tween = create_tween()
-	if saved:
-		save_notice_tween.tween_property(save_notice_icon, "rotation", TAU, 0.95)
-	else:
-		save_notice_label.text = "自动保存失败"
-		save_notice_tween.tween_interval(2.1)
-	save_notice_tween.tween_property(save_notice, "modulate:a", 0.0, 0.22)
-	save_notice_tween.tween_callback(save_notice.hide)
-	return saved
-
-
 func _show_opening() -> void:
 	_show_story_text(
 		"石板集市开张前",
@@ -589,114 +498,23 @@ func _show_market_ending_illustration() -> void:
 	next.position = Vector2(1007,255)
 	next.size = Vector2(240,70)
 	shade.add_child(next)
-	EndingCamera.mount(shade,preload("res://assets/market/market-ending.webp"),EndingCamera.Level.MARKET,next)
-	second_art.start(self)
-
-
-func _start_windmill(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/windmill/windmill.gd").new()
-	story.ending_shown.connect(snow_art.start.bind(self))
-	story.next_level.connect(_start_snow)
-	_start_book(story, detail, second_art, ChapterSave.Checkpoint.WINDMILL, story.S.END)
-
-
-func _start_snow(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/snow/snow.gd").new()
-	story.ending_shown.connect(workshop_art.start.bind(self))
-	story.next_level.connect(_start_workshop)
-	_start_book(story, detail, snow_art, ChapterSave.Checkpoint.SNOW, story.S.END)
-
-
-func _start_workshop(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/workshop/workshop.gd").new()
-	story.ending_shown.connect(tide_art.start.bind(self))
-	story.next_level.connect(_start_tide)
-	_start_book(story, detail, workshop_art, ChapterSave.Checkpoint.WORKSHOP, story.S.END)
-
-
-func _start_tide(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/tide/tide.gd").new()
-	story.ending_shown.connect(garden_art.start.bind(self))
-	story.next_level.connect(_start_garden)
-	if not replaying: story.moves = ChapterSave.load_moves()
-	_start_book(story, detail, tide_art, ChapterSave.Checkpoint.TIDE, story.S.END)
-
-
-func _start_garden(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/garden/garden.gd").new()
-	story.ending_shown.connect(rain_art.start.bind(self))
-	story.next_level.connect(_start_rain)
-	story.music = music
-	_start_book(story, detail, garden_art, ChapterSave.Checkpoint.GARDEN, story.S.END)
-
-
-func _start_rain(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/rain/rain.gd").new()
-	story.ending_shown.connect(first_snow_art.start.bind(self))
-	story.next_level.connect(_start_first_snow)
-	_start_book(story, detail, rain_art, ChapterSave.Checkpoint.RAIN, story.S.END)
-
-func _start_first_snow(detail := Vector2i.ZERO) -> void:
-	var story := preload("res://game/levels/first_snow/first_snow.gd").new()
-	_start_book(story, detail, first_snow_art, ChapterSave.Checkpoint.FIRST_SNOW, story.S.END)
-
-
-func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: ChapterSave.Checkpoint, ending: int) -> void:
-	var shade := _open_story_layer()
-	shade.color = Color("#38251c")
-	opening_layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	touch_controls.set_process_input(false)
-	set_process_unhandled_input(false)
-	# Only chapter boundaries and the ending may write or show the save notice.
-	# Loading an old mid-chapter save must not roll it back at a room transition.
-	var starts: Array = ChapterSave.BOOK_STARTS[level]
-	saved_book_chapter = -1
-	if checkpoint==level:
-		saved_book_chapter = starts.size() if detail.x==ending else ChapterSave.book_chapter(level,detail.x)
-	story.checkpoint.connect(func(data: Vector2i) -> void:
-		if data.x==ending:
-			var number := level-ChapterSave.Checkpoint.WINDMILL+2
-			Memories.remember(number)
-			if detail.x!=ending and level!=ChapterSave.Checkpoint.FIRST_SNOW:
-				EndingCamera.play_story(story,story.buttons,number,art.textures)
-		var milestone := starts.size() if data.x==ending else starts.find(data.x)
-		if replaying or milestone<=saved_book_chapter: return
-		var margin := 112 if data.x==ending else 8
-		if level==ChapterSave.Checkpoint.RAIN and not story.walk: margin = 115
-		if level==ChapterSave.Checkpoint.FIRST_SNOW and not story.walk:
-			margin = 335 if data.x==ChapterSave.FirstSnow.Stage.HIDE else 115
-		if get_window().content_scale_size.y > TouchControls.SCENE_HEIGHT:
-			margin += TouchControls.STRIP_HEIGHT
-		_place_save_notice(margin)
-		if save_checkpoint(level,data):
-			saved_book_chapter = milestone)
-	shade.add_child(story)
-	save_notice.get_parent().reparent(opening_layer)
-	_place_save_notice(8 + maxi(0, get_window().content_scale_size.y - TouchControls.SCENE_HEIGHT))
-	story.journal.replaying = replaying
-	story.begin(detail, art)
+	var camera := EndingCamera.mount(shade,preload("res://assets/market/market-ending.webp"),EndingCamera.Level.MARKET,next)
+	if Platform.current is Platform.WeChat:
+		Platform.current.prefetch_windmill()
+		camera.settled.connect(second_art.start.bind(self, ["cast", "places", "river", "old", "map"]), CONNECT_ONE_SHOT)
+	else:
+		second_art.start(self)
 
 
 func _open_story_layer() -> ColorRect:
-	if opening_layer:
-		opening_layer.hide()
-		opening_layer.queue_free()
 	cat.set_physics_process(false)
 	journal.set_process_unhandled_key_input(false)
 	touch_controls.reset_input()
 	hud_layer.hide()
 	if touch_controls.visible:
 		TouchControls.fit_game(get_window(), false)
-	opening_layer = CanvasLayer.new()
-	opening_layer.layer = 5
-	add_child(opening_layer)
-	var shade := ColorRect.new()
-	shade.color = Color("#241913aa")
-	opening_layer.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Anchor recap and ending controls above the hidden touch strip.
-	shade.offset_bottom = -maxi(0, get_window().content_scale_size.y - TouchControls.SCENE_HEIGHT)
-	return shade
+	touch_controls.set_process_input(false)
+	return super._open_story_layer()
 
 
 func _story_button(label: String, action: Callable, primary := true) -> Button:
@@ -785,26 +603,6 @@ func _swat_prompt() -> String:
 	return prompt
 
 
-func _portrait(texture: Texture2D, region: Rect2) -> AtlasTexture:
-	var portrait := AtlasTexture.new()
-	portrait.atlas = texture
-	portrait.region = region
-	portrait.filter_clip = true
-	return portrait
-
-
-func _panel(parent: Node, at: Vector2, color: Color) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.position = at
-	panel.theme = hud_theme
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := Hud.paper()
-	style.bg_color = color
-	panel.add_theme_stylebox_override("panel", style)
-	parent.add_child(panel)
-	return panel
-
-
 func _draw_street() -> void:
 	# One panorama. Scale the blank stretch between buildings independently to
 	# keep both illustrated windows over their existing playable ledges.
@@ -868,13 +666,3 @@ func _solid(at: Vector2, dimensions: Vector2, one_way := false) -> StaticBody2D:
 	body.add_child(collision)
 	add_child(body)
 	return body
-
-
-func _bind_keys(action: StringName, keys: Array[int]) -> void:
-	if InputMap.has_action(action):
-		return
-	InputMap.add_action(action)
-	for key in keys:
-		var event := InputEventKey.new()
-		event.physical_keycode = key
-		InputMap.action_add_event(action, event)

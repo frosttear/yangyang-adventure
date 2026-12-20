@@ -1,6 +1,8 @@
 extends SceneTree
 const Save = preload("res://game/core/chapter_save.gd")
 const S = preload("res://game/levels/windmill/windmill_puzzles.gd").Stage
+const Platform := preload("res://game/platform/platform.gd")
+var wechat := "--wechat" in OS.get_cmdline_user_args()
 var town
 var w
 
@@ -50,21 +52,35 @@ func press(label):
 	check(false)
 
 func run():
+	if wechat:
+		var wx := Platform.WeChat.new()
+		wx.sdk = preload("res://references/wechat.gd").Storage.new()
+		Platform.current = wx
+		check(Save.validate(PackedByteArray([1,7,0,0])) == Save.Checkpoint.SNOW)
 	Save.save_checkpoint(Save.Checkpoint.MARKET_LIT)
 	town=load("res://game/levels/market/market_scene.tscn").instantiate()
 	town.checkpoint=Save.load_checkpoint()
 	root.add_child(town)
+	if wechat: await frames(20)
 	await process_frame
 	town._show_market_ending_illustration()
 	var ending = town.opening_layer.find_child("EndingCamera",true,false)
-	await frames(550)
+	if wechat:
+		await frames(120)
+		check(town.second_art.textures.is_empty() and town.second_art.pending == 0)
+		await frames(460)
+	else:
+		await frames(550)
 	check(ending.finished)
 	await render_stage()
 	var proceed = town.opening_layer.find_children("*","Button",true,false)[0]
 	check(proceed.text == "进入下一关" and proceed.position.x > 900)
 	check(town.opening_layer.find_children("*","Label",true,false)[0].text == "第一关 cleared")
 	check(Save.load_checkpoint() == Save.Checkpoint.MARKET_LIT)
-	check(town.second_art.textures.size() == town.second_art.NAMES.size())
+	if wechat:
+		check(town.second_art.textures.size() == 5 and not town.second_art.textures.has("beacon"))
+	else:
+		check(town.second_art.textures.size() == town.second_art.NAMES.size())
 	proceed.pressed.emit()
 	w=town.opening_layer.get_child(0).get_child(0)
 	await render_stage()
@@ -212,6 +228,7 @@ func run():
 	town=load("res://game/levels/market/market_scene.tscn").instantiate()
 	town.checkpoint=Save.load_checkpoint()
 	root.add_child(town)
+	if wechat: await frames(20)
 	await process_frame
 	w=town.opening_layer.get_child(0).get_child(0)
 	press("摆铜猫")
@@ -233,10 +250,13 @@ func run():
 	town=load("res://game/levels/market/market_scene.tscn").instantiate()
 	town.checkpoint=Save.load_checkpoint()
 	root.add_child(town)
+	if wechat: await frames(20)
 	await render_stage()
 	w=town.opening_layer.get_child(0).get_child(0)
 	check(w.game.stage==S.END and w.album == -1)
 	check(w.buttons.find_children("*","Button",true,false).any(func(l): return l.text == "进入下一关"))
+	if wechat:
+		check(town.snow_art.pending == 0 and town.snow_art.textures.is_empty())
 	town.queue_free()
 	await process_frame
 	await create_timer(0.25).timeout

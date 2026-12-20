@@ -16,9 +16,10 @@ func _init() -> void:
 	var faces: Array[PackedInt32Array] = []
 	for row in ROWS + 1:
 		for col in COLS + 1:
-			var pixel := texture.get_size() * Vector2(float(col)/COLS, float(row)/ROWS)
-			coords.append(pixel)
-			var p := pixel - BITE
+			var fraction := Vector2(float(col)/COLS, float(row)/ROWS)
+			coords.append(texture.get_size() * fraction)
+			# Simulate the original cloth geometry even with smaller mobile textures.
+			var p := Vector2(864,722) * fraction - BITE
 			rest.append(Vector2(p.x * 0.058 - maxf(p.y, 0.0) * 0.012, p.y * 0.098 + absf(p.x) * 0.039))
 			if row < ROWS and col < COLS:
 				var i := row * (COLS + 1) + col

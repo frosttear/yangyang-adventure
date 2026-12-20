@@ -67,3 +67,6 @@ func request_code(_done: Callable) -> bool:
 
 func walking_hud(_heading: String, _goal: String, _speech: String, _action: String) -> bool:
 	return false
+
+func loading_failure(level_name: String) -> String:
+	return level_name + "加载失败，请检查网络后重试"
