@@ -1,4 +1,16 @@
 function installCommon(sdk, api) {
+  // Both APIs use logical screen pixels. Godot may use a higher pixel ratio.
+  sdk.menuBounds = function () {
+    try {
+      const info = api.getWindowInfo ? api.getWindowInfo() : api.getSystemInfoSync();
+      const {windowWidth: w, windowHeight: h} = info;
+      if (!(w > 0 && h > 0)) return "";
+      const r = api.getMenuButtonBoundingClientRect();
+      if (!(r.left > 0 && r.left < r.right && r.right <= w &&
+            r.top >= 0 && r.bottom > r.top && r.bottom <= h)) return "";
+      return JSON.stringify([(r.left - 6) / w, (r.bottom + 6) / h]);
+    } catch (_) { return ""; }
+  };
   sdk.savePhoto = function (base64) {
     const result = { done: false, ok: false };
     try {

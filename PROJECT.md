@@ -2,6 +2,10 @@
 
 Web 与微信共用八关剧情和合集。微信通过独立构建特征启用本地存储和分包或 CDN 加载，普通 Web 导出保持浏览器存储及分图加载。已移除首关、双关测试限制。
 
+### 微信系统菜单避让
+
+`scripts/wechat/common.js` 读取微信胶囊位置，`game/platform/wechat.gd` 结合窗口留边换算可用空间。手账优先缩短标题栏，步行漫游优先左移工具栏，其他固定布局按需等比避让。验证使用 `node references/wechat_package.cjs` 与 `godot --resolution 1280x590 -s references/wechat_menu.gd`，真机复核右上角、排行榜和合影。
+
 ### 微信 CDN 构建
 
 `WX_CDN_BASE` 在环境变量或根目录 `.local` 中设置。未设置时默认使用 `https://yangyang-adv.frosttear.fun/wx-assets`。EdgeOne 构建自动生成同路径资源，`scripts/wechat/build.py` 将 `cdn.js` 嵌入微信工程，主包和引擎保留第一关，第二至八关及相册共 120 张 WebP 另存到 `build/wechat-cdn`。微信项目约 11.43 MiB。清单随包内嵌，单图使用 SHA-256 文件名、长度和 CRC32 校验。结局预取、前台优先、最多三路并发、按内容缓存。缓存写入失败仍可显示。显式传入空环境变量 `WX_CDN_BASE=''` 时沿用本地 art.zip 方案，下文分包说明适用于该模式。部署和验证步骤见 README，上线后核对清单、微信 downloadFile 合法域名和真机下载。Pages 只发布当前提交的资源，替换图片时需考虑旧包兼容。

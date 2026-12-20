@@ -1,6 +1,8 @@
 @abstract
 extends RefCounted
 
+var walk_inset := 0.0
+
 func has_touch() -> bool:
 	return DisplayServer.is_touchscreen_available()
 
@@ -14,6 +16,10 @@ func game_view(window: Window, visible_height: int, _backing_height: int, _walki
 func title_view(window: Window, logical_size: Vector2i, _home := false) -> void:
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
 	window.content_scale_size = logical_size
+
+func album_view(window: Window, logical_size: Vector2i, _sheet: Vector2) -> float:
+	title_view(window, logical_size)
+	return 0.0
 
 func texture(_host: Node, path: String) -> Texture2D:
 	if path.begins_with("album/"):

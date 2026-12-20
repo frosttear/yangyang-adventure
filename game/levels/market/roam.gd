@@ -62,6 +62,7 @@ func _ready() -> void:
 
 func _update_hud() -> void:
 	if mode!=Mode.WALK: return
+	toolbar.position.x = -Platform.current.walk_inset
 	location_label.text = "小镇漫游　·　"+(Bank.TITLES[bank.place] if bank else chapter.heading())
 	objective.hide()
 	var who := _nearby()
@@ -162,6 +163,7 @@ func _home() -> void:
 	get_tree().change_scene_to_file("res://game/ui/title_screen.tscn")
 
 func _clear() -> void:
+	toolbar.position = Vector2.ZERO
 	for child in toolbar.get_children():
 		toolbar.remove_child(child)
 		child.queue_free()
@@ -356,6 +358,11 @@ func _capture() -> void:
 	if not image or image.is_empty():
 		_saved("无法读取画面，请重试")
 		return
+	# Exclude margins reserved for the host menu from the saved photo.
+	var layout := get_window().global_canvas_transform
+	if layout!=Transform2D.IDENTITY:
+		var pixels := Vector2(image.get_size())/Vector2(get_window().content_scale_size)
+		image = image.get_region(Rect2i((layout.origin*pixels).round(),(layout.get_scale()*Vector2(image.get_size())).floor()))
 	# Web touch hosts may retain a taller backing canvas for the virtual pad.
 	var height := roundi(image.get_height()*548.0/get_window().content_scale_size.y)
 	if height<image.get_height(): image.crop(image.get_width(),height)

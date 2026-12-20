@@ -17,6 +17,12 @@ vm.runInNewContext(script + '\ninstallWindmill(sdk, api, index);', {
   sdk, api, index: {snow: {"snow/map.webp":[40,16],archiveSize:140}, windmill: {"windmill/places.webp":[40,16],"windmill/map.webp":[88,16],archiveSize:140}}, Uint8Array, setTimeout: f => { timer = f; }, clearTimeout() {},
   console: {warn() {}, log() {}}
 });
+assert.equal(sdk.menuBounds(), "");
+api.getWindowInfo = () => ({windowWidth:800,windowHeight:400,pixelRatio:3});
+api.getMenuButtonBoundingClientRect = () => ({left:650,right:775,top:10,bottom:46});
+assert.deepEqual(JSON.parse(sdk.menuBounds()),[644/800,52/400]);
+api.getMenuButtonBoundingClientRect = () => ({left:0,right:0,top:0,bottom:0});
+assert.equal(sdk.menuBounds(), "");
 const first = sdk.loadWindmill();
 assert.equal(first.state, 'loading');
 assert.equal(requests[0].name, 'windmill');

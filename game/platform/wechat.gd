@@ -10,9 +10,103 @@ func has_touch() -> bool:
 func compact_controls(_window: Window) -> bool:
 	return true
 
-func title_view(window: Window, logical_size: Vector2i, _home := false) -> void:
+# The top-right system menu is outside Godot. Convert its inside corner
+# into design coordinates after accounting for KEEP letterboxing.
+var safe_transform := Transform2D.IDENTITY
+var album_sheet := Vector2.ZERO
+var walking := false
+var borders: CanvasLayer
+
+# The world extends beyond the camera in walking scenes. Mask any parts
+# uncovered by the host transform, without intercepting touch events.
+func _borders(window: Window, view: Vector2) -> void:
+	if safe_transform==Transform2D.IDENTITY:
+		if is_instance_valid(borders): borders.hide()
+		return
+	if not is_instance_valid(borders):
+		borders = CanvasLayer.new()
+		borders.layer = 120
+		for i in 4:
+			var bar := ColorRect.new()
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bar.color = Color("#30231d")
+			borders.add_child(bar)
+		window.add_child.call_deferred(borders)
+	borders.show()
+	var outer := safe_transform.affine_inverse()*Rect2(Vector2.ZERO,view)
+	var edges := [Rect2(outer.position,Vector2(outer.size.x,-outer.position.y)),
+		Rect2(outer.position,Vector2(-outer.position.x,outer.size.y)),
+		Rect2(view.x,outer.position.y,outer.end.x-view.x,outer.size.y),
+		Rect2(outer.position.x,view.y,outer.size.x,outer.end.y-view.y)]
+	for i in 4:
+		var bar := borders.get_child(i) as ColorRect
+		bar.position = edges[i].position
+		bar.size = Vector2(edges[i].size).max(Vector2.ZERO)
+
+
+func _menu_corner() -> Vector2:
+	if sdk is JavaScriptObject:
+		var bounds: String = sdk.menuBounds()
+		if not bounds.is_empty():
+			var pair: Array = JSON.parse_string(bounds)
+			return Vector2(pair[0],pair[1])
+	return Vector2(0.78,0.18)
+
+static func menu_cut(screen: Vector2, view: Vector2, corner: Vector2) -> Vector2:
+	if screen.x<=0 or screen.y<=0: return Vector2.ZERO
+	var fit := minf(screen.x/view.x,screen.y/view.y)
+	var point := (screen*corner-(screen-view*fit)/2)/fit
+	return Vector2(maxf(0,view.x-point.x),maxf(0,point.y))
+
+static func fit_menu(view: Vector2, cut: Vector2) -> Transform2D:
+	if cut.x<=0 or cut.y<=0: return Transform2D.IDENTITY
+	# Reserve whichever edge takes less space, preserving the scene aspect.
+	var top := cut.y/view.y <= cut.x/view.x
+	var factor := 1.0-(cut.y/view.y if top else cut.x/view.x)
+	var gap := view*(1.0-factor)
+	var offset := Vector2(gap.x/2,gap.y) if top else Vector2(0,gap.y/2)
+	return Transform2D(0,Vector2.ONE*factor,0,offset)
+
+func _resize(window: Window) -> float:
+	var view := Vector2(window.content_scale_size)
+	var cut := menu_cut(Vector2(window.size),view,_menu_corner())
+	var inset := 0.0
+	walk_inset = 0.0
+	# Touch walking puts the journal in the bottom strip. Only the roam
+	# toolbar occupies the top right; leave space for the journal overlay.
+	if walking and cut.y<=80 and cut.x<=250:
+		walk_inset = maxf(0,cut.x-88) if cut.y>0 else 0.0
+		cut = Vector2.ZERO
+	if album_sheet.x>0:
+		var overlap := cut-(view-album_sheet)/2
+		if overlap.x<=0 or overlap.y<=0:
+			cut = Vector2.ZERO
+		elif overlap.y<79 and album_sheet.x-overlap.x>=900:
+			inset = overlap.x
+			cut = Vector2.ZERO
+	safe_transform = fit_menu(view,cut)
+	window.global_canvas_transform = safe_transform
+	_borders(window,view)
+	return inset
+
+func _fit(window: Window, logical_size: Vector2i, sheet := Vector2.ZERO, walk := false) -> float:
+	walking = walk
+	album_sheet = sheet
+	var resize := _resize.bind(window)
+	if not window.size_changed.is_connected(resize):
+		window.size_changed.connect(resize)
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	window.content_scale_size = logical_size
+	return _resize(window)
+
+func album_view(window: Window, logical_size: Vector2i, sheet: Vector2) -> float:
+	return _fit(window,logical_size,sheet)
+
+func game_view(window: Window, visible_height: int, _backing_height: int, walk: bool) -> void:
+	_fit(window,Vector2i(1280,visible_height),Vector2.ZERO,walk)
+
+func title_view(window: Window, logical_size: Vector2i, _home := false) -> void:
+	_fit(window,logical_size)
 
 func _key(path: String) -> String:
 	return PREFIX + path.trim_prefix("user://")
@@ -150,6 +244,7 @@ func rank_message(message: Dictionary) -> bool:
 	return sdk != null and sdk.rankMessage(JSON.stringify(message))
 
 func draw_rank(area: Rect2, extent: Vector2) -> bool:
+	area = safe_transform * area
 	return sdk != null and sdk.drawRank(area.position.x,area.position.y,area.size.x,area.size.y,extent.x,extent.y)
 
 func save_photo(host: Node, jpg: PackedByteArray, done: Callable) -> void:

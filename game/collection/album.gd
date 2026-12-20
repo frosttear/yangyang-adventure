@@ -34,6 +34,7 @@ var right: Panel
 var cache := {}
 var pending := {}
 var wide := true
+var header_inset := 0.0
 var parcel: Node2D
 var day := Store.today()
 var chime := AudioStreamPlayer.new()
@@ -73,7 +74,7 @@ func _layout() -> void:
 	wide = ratio>=1
 	sheet.size = Vector2(1280,640) if wide else Vector2(684,1140)
 	var view := Vector2i(roundi(maxf(sheet.size.x,sheet.size.y*ratio)),roundi(maxf(sheet.size.y,sheet.size.x/ratio)))
-	Platform.current.title_view(get_window(),view)
+	header_inset = Platform.current.album_view(get_window(),view,sheet.size)
 	size = Vector2(view)
 	sheet.position = (size-sheet.size)/2
 	_render()
@@ -176,8 +177,8 @@ func _render() -> void:
 		child.queue_free()
 	var w := sheet.size.x
 	_text(sheet,"旅行手账",Rect2(20,8,172,66),36,PAPER)
-	_text(sheet,"收藏 %d / 106   ·   星屑 %d" % [store.data.items.size(),store.data.stars],Rect2(188,10,w-375,64),23,PAPER)
-	_button(sheet,"返回主菜单",Rect2(w-183,12,164,56),_home,Buttons.PAPER)
+	_text(sheet,"收藏 %d / 106   ·   星屑 %d" % [store.data.items.size(),store.data.stars],Rect2(188,10,w-375-header_inset,64),23,PAPER)
+	_button(sheet,"返回主菜单",Rect2(w-183-header_inset,12,164,56),_home,Buttons.PAPER)
 	var step := (w-36)/TABS.size()
 	for i in TABS.size():
 		var unread: bool = store.data.new.any(func(id): return _tab_for(id)==i)
