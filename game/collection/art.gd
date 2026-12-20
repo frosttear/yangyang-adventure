@@ -24,7 +24,7 @@ static func region(id: int) -> Rect2:
 	if id>=60 and id<=65: return [Rain.BUCKET,Rain.SPOOL,Rain.POLES,Rain.STEP,Rain.WINCH,Rain.AWNING][id-60]
 	return Rect2()
 
-static func wear(parent: Control,id: int,box: Rect2,preview: bool) -> void:
+static func wear(parent: Control,id: int,box: Rect2,preview: bool,outfit: Array) -> void:
 	var piece := Accessory.new()
 	piece.item = id
 	piece.position = box.get_center()
@@ -37,15 +37,22 @@ static func wear(parent: Control,id: int,box: Rect2,preview: bool) -> void:
 		cat.position = piece.position
 		cat.scale = Vector2.ONE*minf(box.size.x/250,box.size.y/210)
 		parent.add_child(cat)
-		cat.add_child(piece)
-		piece.scale = Vector2.ONE
-		cat.frame_changed.connect(_pose.bind(cat,piece,id))
+		for part in Accessory.Catalog.fitted(outfit,id):
+			var layer := piece if part==id else Accessory.new()
+			layer.item = part
+			cat.add_child(layer)
+			layer.scale = Vector2.ONE
+		cat.frame_changed.connect(_pose.bind(cat))
 		cat.play(&"walk")
-		_pose(cat,piece,id)
+		_pose(cat)
 		return
+	elif id>=106 and id<110:
+		piece.scale *= 1.6
+		piece.position.y -= 4*piece.scale.y
 	elif id<88:
 		piece.position.x += 10*piece.scale.x
 	parent.add_child(piece)
 
-static func _pose(cat: AnimatedSprite2D,piece: Node2D,id: int) -> void:
-	piece.position = Accessory.offset_for(id,cat.animation,cat.frame)
+static func _pose(cat: AnimatedSprite2D) -> void:
+	for piece in cat.get_children():
+		piece.place(cat.animation,cat.frame,false)

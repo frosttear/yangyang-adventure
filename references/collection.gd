@@ -56,6 +56,26 @@ func run() -> void:
 	var cat := preload("res://game/actors/cat.gd").new()
 	root.add_child(cat)
 	assert(cat.accessory.item==99)
+	var old := store.data.duplicate(true)
+	old.erase("outfit")
+	assert(Store._valid(old) and old.outfit==[99])
+	assert(store.equip(84) and store.equip(108) and store.equip(112))
+	assert(store.reload() and store.data.outfit==[99,84,108,112])
+	const Transfer := preload("res://game/core/save_transfer.gd")
+	var saved := Transfer.current()
+	assert(Transfer.parse(Transfer.export_json(saved))==saved)
+	var invalid := store.data.duplicate(true)
+	invalid.outfit[0] = 85
+	assert(not Store._valid(invalid))
+	assert(store.equip(107) and store.data.outfit==[99,84,112,107])
+	assert(store.equip(-1,84) and store.data.outfit==[99,112,107])
+	assert(store.equip(92))
+	cat.set_outfit(store.data.outfit)
+	assert(cat.pieces.size()==4)
+	for piece in cat.pieces:
+		assert(piece.visible and piece.item in store.data.outfit)
+	assert(store.equip(-1) and store.data.outfit.is_empty())
+	assert(store.equip(99))
 	cat.queue_free()
 	if not OS.get_environment("YY_TEST_WX_ART"):
 		Platform.current = native

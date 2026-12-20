@@ -2,7 +2,15 @@ extends Node2D
 
 const COLORS := ["#d84439","#609248","#e7a936","#3d92bb","#9974b5","#ed7442","#238579","#374e99","#f4bc50","#db5555","#65b590","#599fdc","#fff5cb","#bd91d5","#a3d2ee","#ffc449"]
 const EDGE := Color("#603727")
+const Catalog := preload("res://game/collection/catalog.gd")
 var item := -1
+
+func place(animation: StringName, frame: int, flip: bool) -> void:
+	var direction := -1.0 if flip else 1.0
+	position = offset_for(item,animation,frame)*Vector2(direction,1)
+	scale = Vector2(direction,1)
+	if item>=110:
+		scale *= 0.92 if animation!=&"crawl" else 0.8
 
 func _shape(points: PackedVector2Array, color: Color) -> void:
 	draw_colored_polygon(points,color)
@@ -14,7 +22,54 @@ func _gem(p: Vector2, color: Color, radius := 5.0) -> void:
 	draw_circle(p,radius,color,true,-1,true)
 	draw_circle(p-Vector2(1.5,1.5),radius*0.32,Color.WHITE,true,-1,true)
 
+func _star(p: Vector2, radius: float) -> void:
+	var points := PackedVector2Array()
+	for i in 10:
+		points.append(p+Vector2.from_angle(i*PI/5-PI/2)*radius*(1 if i%2==0 else 0.5))
+	_shape(points,Color("#ffdc76"))
+
+func _ear() -> void:
+	draw_arc(Vector2(0,-3),5,0,TAU,16,EDGE,3,true)
+	draw_arc(Vector2(0,-3),5,0,TAU,16,Color("#efbd67"),1.5,true)
+	match item:
+		106:
+			for side in [-1,1]:
+				draw_line(Vector2.ZERO,Vector2(side*5,9),Color("#50703f"),2,true)
+				_gem(Vector2(side*5,10),Color("#e64843"),4.5)
+		107:
+			_shape([Vector2(0,0),Vector2(7,9),Vector2(0,17),Vector2(-7,9)],Color("#4cacc8"))
+			draw_line(Vector2(-3,8),Vector2(0,4),Color.WHITE,2,true)
+		108:
+			for i in 5: _gem(Vector2(0,4)+Vector2.from_angle(i*TAU/5)*6,Color("#fff7df"),3.6)
+			_gem(Vector2(0,4),Color("#ffbf36"),3.8)
+		109:
+			_star(Vector2(0,8),10)
+
+func _bag() -> void:
+	var cloth := Color(["#bc7141","#63906b","#b94336","#344882"][item-110])
+	var trim := Color("#e6af65")
+	draw_polyline([Vector2(-10,-14),Vector2(-10,-22),Vector2(8,-22),Vector2(10,-13)],EDGE,6,true)
+	draw_polyline([Vector2(-10,-14),Vector2(-10,-22),Vector2(8,-22),Vector2(10,-13)],trim,3,true)
+	_shape([Vector2(-22,-16),Vector2(19,-16),Vector2(22,12),Vector2(16,18),Vector2(-16,18),Vector2(-22,12)],cloth.darkened(0.14))
+	_shape([Vector2(-22,-16),Vector2(19,-16),Vector2(21,-5),Vector2(0,5),Vector2(-22,-4)],cloth.lightened(0.18))
+	draw_line(Vector2(-16,13),Vector2(15,13),trim,1.6,true)
+	if item==113: _star(Vector2(0,2),10)
+	elif item==112:
+		draw_rect(Rect2(-11,-4,22,14),EDGE)
+		draw_rect(Rect2(-10,-3,20,12),Color("#fff1d2"))
+		draw_polyline([Vector2(-10,-3),Vector2(0,4),Vector2(10,-3)],EDGE,1.5,true)
+	else:
+		for x in ([-11,10] if item==111 else [0]):
+			draw_rect(Rect2(x-3,-12,6,21),trim)
+			_gem(Vector2(x,4),Color("#ffd568"),3)
+
 func _draw() -> void:
+	if item>=106 and item<110:
+		_ear()
+		return
+	if item>=110 and item<Catalog.COUNT:
+		_bag()
+		return
 	if item<84 or item>=100: return
 	var n := item-84
 	var cloth := Color(COLORS[n])
@@ -58,7 +113,15 @@ const POSES := {
 static func offset_for(id: int,animation: StringName,frame: int) -> Vector2:
 	var pose: Vector4 = POSES[animation][frame]
 	var point := Vector2(pose.z,pose.w)
-	if id>=96:
+	if id>=110:
+		point += Vector2(-66,0)
+		if animation==&"jump" and frame in [1,2]: point.y += 22
+		if animation==&"groom": point += Vector2(0,9)
+		elif animation==&"crawl": point += Vector2(-4,-12)
+		elif animation==&"run": point.y -= 7
+	elif id>=106:
+		point = Vector2(pose.x-25,pose.y+7)
+	elif id>=96:
 		point = Vector2(pose.x,pose.y+(5 if id<98 else 0))
 	elif id>=92:
 		point += Vector2(8,5)

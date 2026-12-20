@@ -22,7 +22,9 @@ const MOUTH_POSITIONS := {
 	&"swat": [Vector2(201, 99), Vector2(204, 102), Vector2(203, 110), Vector2(204, 118), Vector2(202, 101), Vector2(205, 99)],
 }
 
-var accessory := preload("res://game/collection/accessory.gd").new()
+const Piece := preload("res://game/collection/accessory.gd")
+var accessory := Piece.new()
+var pieces := [accessory]
 var sprite := AnimatedSprite2D.new()
 var landing_time := 0.0
 var touch_direction := 0.0
@@ -66,9 +68,7 @@ func _ready() -> void:
 	sprite.play(&"groom")
 	sprite.add_child(accessory)
 	var collection := preload("res://game/collection/collection.gd").new()
-	if collection.reload() and collection.data.wear >= 0:
-		accessory.item = collection.data.wear
-		_place_accessory()
+	if collection.reload(): set_outfit(collection.data.outfit)
 
 	scarf_anchor.hide()
 	scarf_anchor.add_child(carried_scarf)
@@ -98,10 +98,21 @@ func set_carrying_plank(carrying: bool) -> void:
 		_update_carried_items()
 
 
+func set_outfit(ids: Array) -> void:
+	while pieces.size()<ids.size():
+		var piece := Piece.new()
+		sprite.add_child(piece)
+		pieces.append(piece)
+	for i in pieces.size():
+		var part: Piece = pieces[i]
+		part.item = ids[ids.size()-1-i] if i<ids.size() else -1
+		part.visible = part.item>=0
+		part.queue_redraw()
+	_place_accessory()
+
 func _place_accessory() -> void:
-	var direction := -1.0 if sprite.flip_h else 1.0
-	accessory.position = preload("res://game/collection/accessory.gd").offset_for(accessory.item,sprite.animation,sprite.frame)*Vector2(direction,1)
-	accessory.scale.x = direction
+	for piece in pieces:
+		if piece.visible: piece.place(sprite.animation,sprite.frame,sprite.flip_h)
 
 func _process(_delta: float) -> void:
 	if accessory.item>=0: _place_accessory()

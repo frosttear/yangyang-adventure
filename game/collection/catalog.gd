@@ -1,7 +1,7 @@
 extends RefCounted
 
 # IDs are permanent. Pages and display names may change independently.
-const PAGES := ["石板集市","双拱桥边","雪坡驿站","弹弹工坊","潮汐窗","积木花园","雨夜树屋","初雪聚会","羊羊日常","围巾衣架","领结与花冠","镜头里的羊羊"]
+const PAGES := ["石板集市","双拱桥边","雪坡驿站","弹弹工坊","潮汐窗","积木花园","雨夜树屋","初雪聚会","羊羊日常","围巾衣架","领结与花冠","耳饰与背包","镜头里的羊羊"]
 const RANK := ["C 普通","R 稀有","SR 史诗","SSR 传说","UR 典藏"]
 const INK := ["#5b534b","#235e96","#744398","#94530b","#aa335b"]
 const TINT := ["#ede6d8","#cce9fb","#ebd9ff","#ffe093","#ffd5dd"]
@@ -17,7 +17,8 @@ const NAMES := [
 	"舔舔爪","轻轻拨爪","踏着风","轻轻一跃",
 	"莓果围巾","青草围巾","柠檬围巾","海盐围巾","丁香方巾","晚霞方巾","松石方巾","星夜方巾",
 	"蜜糖领结","樱桃领结","薄荷领结","晴空领结","雏菊花冠","紫藤花冠","月光王冠","太阳王冠",
-	"闪亮的奖杯","午安，小爪子","睁开眼睛","绿垫上的梦","睡个午觉","猫抓盆里的夜晚"]
+	"闪亮的奖杯","午安，小爪子","睁开眼睛","绿垫上的梦","睡个午觉","猫抓盆里的夜晚",
+	"樱桃耳夹","海蓝耳坠","雏菊耳夹","星光耳坠","栗子挎包","青苔背包","邮差背包","星夜行囊"]
 const SHORTS := [
 	"小熊收摊时，篮底还剩一只苹果。仔仔刚想拿，小熊把它切成了两半。「另一半给楼上那位。今天的钟，是谁敲的呀？」",
 	"水獭挨个儿问谁要照片。数到四，喝喝把他的爪子也举了起来。后来，桥边的相馆里多了一张五个朋友的合影。",
@@ -31,19 +32,31 @@ const SHORTS := [
 const PHOTO_NOTES := ["星星归谁？羊羊决定先咬一口。","趁它睡着，数数小肉垫。","刚睡醒，耳朵先听见了快门。","这个位置，今天也给羊羊留着。","屋里安静下来，呼噜声就响了。","小小的猫抓盆，刚好装下一只羊羊。"]
 const WEAR := 84
 const PHOTOS := 100
-const COUNT := 106
+const COUNT := 114
+const SLOTS := ["颈饰","头饰","耳饰","身体"]
+
+static func slot(id: int) -> int:
+	if id>=WEAR and id<PHOTOS: return 0 if id<96 else 1
+	if id>=106 and id<COUNT: return 2 if id<110 else 3
+	return -1
+
+static func fitted(outfit: Array, id: int) -> Array:
+	var result := outfit.filter(func(other): return slot(other)!=slot(id))
+	result.append(id)
+	return result
 
 static func page_ids(page: int) -> Array:
 	if page<8: return range(page*10,page*10+10)
-	return [range(80,84),range(84,92),range(92,100),range(100,106)][page-8]
+	return [range(80,84),range(84,92),range(92,100),range(106,COUNT),range(100,106)][page-8]
 
 static func page_of(id: int) -> int:
 	if id<80: return id/10
 	if id<WEAR: return 8
 	if id<PHOTOS: return 9+(id-WEAR)/8
-	return 11
+	return 11 if id>=106 else 12
 
 static func rank(id: int) -> int:
+	if id>=106: return [0,1,2,3,0,1,2,4][id-106]
 	if id>=PHOTOS: return 4
 	if id>=WEAR: return [0,0,0,0,1,1,2,2,0,0,1,1,2,2,3,4][id-WEAR]
 	if id>=80: return 2

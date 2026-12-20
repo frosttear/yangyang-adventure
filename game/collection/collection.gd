@@ -12,7 +12,7 @@ const SIZES := [1,3,5]
 const MILESTONES := [10,30,60,90,106]
 const Badges := preload("res://game/collection/achievements.gd")
 const Friends := preload("res://game/collection/companions.gd")
-const FRESH := {"letters":[],"badges":[],"claimed":[],"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
+const FRESH := {"letters":[],"badges":[],"claimed":[],"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"outfit":[],"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
 var data := FRESH.duplicate(true)
 var error := ""
 var rng := RandomNumberGenerator.new()
@@ -32,6 +32,8 @@ static func _valid(d) -> bool:
 	var legacy: bool = not d.has("letters")
 	for key in ["letters","new","milestones","scores","badges","claimed"]:
 		if not d.has(key): d[key] = 0 if key=="milestones" else []
+	if not d.has("outfit") and d.has("wear"):
+		d.outfit = [] if d.wear==-1 else [d.wear]
 	if d.size()!=FRESH.size() or not d.has_all(FRESH.keys()) or not _integer(d.v,1,1): return false
 	if not Friends.valid(d) or not Badges.valid(d): return false
 	d.v = 1
@@ -72,7 +74,16 @@ static func _valid(d) -> bool:
 	if legacy:
 		for i in range(d.scores.size()-1,-1,-1): Friends.daily(d,d.scores[i][0])
 		Friends.catch_up(d)
-	if d.wear!=-1 and (d.wear<Catalog.WEAR or d.wear>=Catalog.PHOTOS or not seen.has(d.wear)): return false
+	if not d.outfit is Array or d.outfit.size()>Catalog.SLOTS.size(): return false
+	var used := {}
+	for i in d.outfit.size():
+		if not _integer(d.outfit[i],Catalog.WEAR,Catalog.COUNT-1): return false
+		var part := int(d.outfit[i])
+		var slot := Catalog.slot(part)
+		if slot<0 or used.has(slot) or not seen.has(part): return false
+		used[slot] = true
+		d.outfit[i] = part
+	if d.wear!=(-1 if d.outfit.is_empty() else d.outfit.back()): return false
 	if not d.latest is Array or d.latest.size()>5: return false
 	for entry in d.latest:
 		if not entry is Array or entry.size()!=2 or not _integer(entry[0],0,Catalog.COUNT-1) or not _integer(entry[1],0,60): return false
@@ -186,10 +197,18 @@ func exchange(id: int) -> bool:
 	next.new.append(id)
 	return _commit(next)
 
-func equip(id: int) -> bool:
-	if not reload() or (id!=-1 and (id<Catalog.WEAR or id>=Catalog.PHOTOS or id not in data.items)): return false
+func equip(id: int, remove := -1) -> bool:
+	if not reload(): return false
 	var next := data.duplicate(true)
-	next.wear = id
+	if id!=-1:
+		if Catalog.slot(id)<0 or id not in data.items: return false
+		next.outfit = Catalog.fitted(data.outfit,id)
+	elif remove!=-1:
+		if remove not in data.outfit: return false
+		next.outfit.erase(remove)
+	else:
+		next.outfit.clear()
+	next.wear = -1 if next.outfit.is_empty() else next.outfit.back()
 	return _commit(next)
 
 func seen(id: int) -> bool:

@@ -54,7 +54,7 @@ func _ready() -> void:
 	toolbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wardrobe.reload():
 		for id in wardrobe.data.items:
-			if id>=84 and id<100: choices.append(id)
+			if Store.Catalog.slot(id)>=0: choices.append(id)
 	cleared = Memories.sync()
 	coast_unlocked = cleared>=2
 	choices.sort()
@@ -143,8 +143,8 @@ func _interact() -> void:
 	var n: int = chats.get(who,0)
 	var line: String = CHAT[who][n%2]
 	if who==Speaker.ZAIZAI and n%2==0:
-		if cat.accessory.item>=98: line = "陛下，您今天还亲自爬屋顶呀？"
-		elif cat.accessory.item>=96: line = "先别动！我看看你头上的花会不会招蝴蝶。"
+		if 98 in wardrobe.data.outfit or 99 in wardrobe.data.outfit: line = "陛下，您今天还亲自爬屋顶呀？"
+		elif 96 in wardrobe.data.outfit or 97 in wardrobe.data.outfit: line = "先别动！我看看你头上的花会不会招蝴蝶。"
 		elif cat.accessory.item>=84: line = "咱俩都打扮好了。快，趁风没把我的围巾吹走！"
 	elif who==Speaker.MAPLE: chapter.maple.play(&"peek")
 	chats[who] = n+1
@@ -258,9 +258,7 @@ func _frame(factor: float, focus: Vector2) -> void:
 	get_viewport().canvas_transform = Transform2D(0,Vector2.ONE*factor,0,-Vector2(x,y))
 
 func _wear(id: int) -> void:
-	cat.accessory.item = id
-	cat.accessory.queue_redraw()
-	cat._place_accessory()
+	cat.set_outfit([] if id<0 else Store.Catalog.fitted(wardrobe.data.outfit,id))
 
 func _dress(delta: int) -> void:
 	choice = posmod(choice+delta,choices.size())
@@ -271,11 +269,11 @@ func _dress(delta: int) -> void:
 	_clear()
 	_button("上一件",72,154,_dress.bind(-1)).disabled = choices.size()==1
 	_button("下一件",242,154,_dress.bind(1)).disabled = choices.size()==1
-	var equipped: bool = id==wardrobe.data.wear
-	_button("已选择" if equipped else ("摘下" if id==-1 else "戴上"),781,166,_equip,true).disabled = equipped
+	var equipped: bool = id in wardrobe.data.outfit
+	_button("全部取下" if id<0 else ("取下" if equipped else "戴上"),781,166,_equip,true).disabled = id<0 and wardrobe.data.outfit.is_empty()
 	_button("返回漫游",962,211,_cancel_dress)
 	var info := Label.new()
-	info.text = "不戴装饰" if id<0 else Store.Catalog.NAMES[id]
+	info.text = "不戴装饰" if id<0 else Store.Catalog.SLOTS[Store.Catalog.slot(id)]+" · "+Store.Catalog.NAMES[id]
 	info.position = Vector2(410,15)
 	info.size = Vector2(355,65)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -285,14 +283,16 @@ func _dress(delta: int) -> void:
 	info.add_theme_color_override("font_outline_color",Color("#422e21"))
 	info.add_theme_constant_override("outline_size",8)
 	toolbar.add_child(info)
-	_note(wardrobe.error if wardrobe.error else ("到旅行手账拆邮包或兑换装扮吧。" if choices.size()==1 else "选好后点戴上或摘下，试穿不会改变原来的装扮。"))
+	_note(wardrobe.error if wardrobe.error else ("到旅行手账拆邮包或兑换装扮吧。" if choices.size()==1 else "每个部位能戴一件。试穿后点戴上，只替换同一部位。"))
 
 func _cancel_dress() -> void:
-	_wear(wardrobe.data.wear)
+	cat.set_outfit(wardrobe.data.outfit)
 	_walk()
 
 func _equip() -> void:
-	if wardrobe.equip(choices[choice]): _walk()
+	var id: int = choices[choice]
+	var saved := wardrobe.equip(-1,id) if id in wardrobe.data.outfit else wardrobe.equip(id)
+	if saved: _cancel_dress()
 	else: _dress(0)
 
 func _pose() -> void:

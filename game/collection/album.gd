@@ -160,13 +160,13 @@ func _navigate(index: int) -> void:
 	else: _render()
 
 func _tab_for(id: int) -> int:
-	return 1 if id<84 else (2 if id<100 else 3)
+	return 1 if id<84 else (2 if C.slot(id)>=0 else 3)
 
 func _select(id: int) -> void:
 	if id in store.data.new: store.seen(id)
 	selected = id
 	page = C.page_of(id)
-	tab = 1 if page<9 else (2 if page<11 else 3)
+	tab = _tab_for(id)
 	confirm = false
 	results = false
 	_render()
@@ -177,7 +177,7 @@ func _render() -> void:
 		child.queue_free()
 	var w := sheet.size.x
 	_text(sheet,"旅行手账",Rect2(20,8,172,66),36,PAPER)
-	_text(sheet,"收藏 %d / 106   ·   星屑 %d" % [store.data.items.size(),store.data.stars],Rect2(188,10,w-375-header_inset,64),23,PAPER)
+	_text(sheet,"收藏 %d / %d   ·   星屑 %d" % [store.data.items.size(),C.COUNT,store.data.stars],Rect2(188,10,w-375-header_inset,64),23,PAPER)
 	_button(sheet,"返回主菜单",Rect2(w-183-header_inset,12,164,56),_home,Buttons.PAPER)
 	var step := (w-36)/TABS.size()
 	for i in TABS.size():
@@ -332,7 +332,9 @@ func _card(parent: Control,id: int,r: Rect2,note := "") -> void:
 	if id==selected and not results:
 		b.get_theme_stylebox("normal").set_border_width_all(5)
 	var w := r.size.x
-	_text(b,"NEW" if id in store.data.new and not note else C.RANK[rank],Rect2(0,6,w,28),19,edge)
+	var tag: String = "NEW" if id in store.data.new and not note else C.RANK[rank]
+	if id in store.data.outfit and not note: tag = "已佩戴"
+	_text(b,tag,Rect2(0,6,w,28),19,edge)
 	if owned:
 		_art(b,id,Rect2(6,35,w-12,r.size.y-71-(25 if note else 0)))
 	else:
@@ -362,12 +364,12 @@ func _book() -> void:
 	for id in ids:
 		if id in store.data.items: total += 1
 	_text(left,"%s    %d / %d"%[C.PAGES[page],total,ids.size()],Rect2(0,12,620,55),29,GREEN)
-	var cols := 5 if ids.size()==10 else (3 if page==11 else 4)
+	var cols := 5 if ids.size()==10 else (3 if page==12 else 4)
 	var step := 590.0/cols
 	for i in ids.size():
 		_card(left,ids[i],Rect2(18+step*(i%cols),(138 if page==8 else 72)+i/cols*148,step-7,141))
-	if page!=11:
-		var pages := 9 if tab==1 else 2
+	if page!=12:
+		var pages := 9 if tab==1 else 3
 		var base := 0 if tab==1 else 9
 		for direction in [-1,1]:
 			var dest := base+posmod(page-base+direction,pages)
@@ -385,17 +387,19 @@ func _book() -> void:
 	if not owned:
 		var cost: int = Store.COST[rank]
 		var enough: bool = store.data.stars>=cost
-		_text(right,"花费 %d 星屑兑换这件收藏？"%cost if confirm else ("试穿中，兑换后即可佩戴" if wearable else "从邮包中获得，或用星屑兑换"),Rect2(0,305,620,49))
+		_text(right,"花费 %d 星屑兑换这件收藏？"%cost if confirm else (C.SLOTS[C.slot(selected)]+"试穿中，兑换后即可佩戴" if wearable else "从邮包中获得，或用星屑兑换"),Rect2(0,305,620,49))
 		if confirm:
 			_button(right,"取消",Rect2(30,367,260,68),_select.bind(selected),Buttons.PAPER)
 			_button(right,"确认兑换",Rect2(327,367,260,68),_exchange,Buttons.HONEY)
 		else:
 			_button(right,"%d 星屑兑换"%cost if enough else "还差 %d 星屑"%(cost-store.data.stars),Rect2(142,367,336,68),_ask,Buttons.HONEY,not enough)
 	elif wearable:
-		var wearing: String = C.NAMES[store.data.wear] if store.data.wear>=0 else "无"
-		_text(right,"当前佩戴 · "+wearing,Rect2(0,305,620,49))
-		_button(right,"取下装扮" if store.data.wear==selected else "给羊羊戴上",Rect2(140,367,340,68),_equip)
-	elif page==11:
+		var wearing := "无"
+		for part in store.data.outfit:
+			if C.slot(part)==C.slot(selected): wearing = C.NAMES[part]
+		_text(right,C.SLOTS[C.slot(selected)]+" · 当前佩戴 "+wearing,Rect2(0,305,620,49))
+		_button(right,"取下装扮" if selected in store.data.outfit else "给羊羊戴上",Rect2(140,367,340,68),_equip)
+	elif page==12:
 		_text(right,C.PHOTO_NOTES[selected-100],Rect2(0,305,620,49))
 		_button(right,"放大照片",Rect2(140,367,340,68),_zoom)
 	elif total==ids.size():
@@ -420,12 +424,13 @@ func _exchange() -> void:
 	_render()
 
 func _equip() -> void:
-	store.equip(-1 if store.data.wear==selected else selected)
+	if selected in store.data.outfit: store.equip(-1,selected)
+	else: store.equip(selected)
 	_render()
 
 func _art(parent: Control,id: int,r: Rect2,preview := false) -> void:
-	if id>=84 and id<100:
-		Art.wear(parent,id,r,preview)
+	if C.slot(id)>=0:
+		Art.wear(parent,id,r,preview,store.data.outfit)
 		return
 	var path: String = Art.SOURCES[id] if id<84 else Art.PHOTOS[id-100]
 	var target := TextureRect.new()
