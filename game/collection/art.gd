@@ -30,13 +30,23 @@ static func wear(parent: Control,id: int,box: Rect2,preview: bool) -> void:
 	piece.position = box.get_center()
 	piece.scale = Vector2.ONE*minf(box.size.x/80,box.size.y/54)
 	if preview:
-		var cat := Sprite2D.new()
-		cat.texture = preload("res://assets/characters/idle_0.png")
+		const Cat := preload("res://game/actors/cat.gd")
+		var cat := AnimatedSprite2D.new()
+		cat.sprite_frames = SpriteFrames.new()
+		Cat.add_animation(cat.sprite_frames,&"walk",5,6.0,true)
 		cat.position = piece.position
 		cat.scale = Vector2.ONE*minf(box.size.x/250,box.size.y/210)
 		parent.add_child(cat)
-		piece.position += (Vector2(48,-62) if id>=96 else Vector2(45,2))*cat.scale
-		piece.scale = cat.scale
+		cat.add_child(piece)
+		piece.scale = Vector2.ONE
+		cat.frame_changed.connect(_pose.bind(cat,piece,id))
+		cat.play(&"walk")
+		_pose(cat,piece,id)
+		return
 	elif id<88:
 		piece.position.x += 10*piece.scale.x
 	parent.add_child(piece)
+
+static func _pose(cat: AnimatedSprite2D,piece: Node2D,id: int) -> void:
+	var mouth: Vector2 = preload("res://game/actors/cat.gd").MOUTH_POSITIONS[&"walk"][cat.frame]
+	piece.position = Accessory.offset_for(id,mouth)

@@ -3,6 +3,8 @@ extends "res://game/core/story_book.gd"
 signal round_won
 
 signal finished
+var daily_colors := []
+var assisted := false
 var campaign := false
 var remaining := -1
 
@@ -68,12 +70,17 @@ func _ready() -> void:
 
 func _start(index: int) -> void:
 	if busy: return
+	assisted = false
 	level = index
 	error = ""
 	board = BOARDS[mode][index]
 	# In the story B1 opens a second flower match that strands the return lights.
 	if campaign and index==2: board[1] = "3"
 	order = ORDERS[mode][index]
+	# Relabel both sides together to preserve the puzzle's solution.
+	if daily_colors:
+		for i in board.length(): board[i] = str(daily_colors[int(board[i])])
+		for i in order.length(): order[i] = str(daily_colors[int(order[i])])
 	remaining = 4 if campaign and index==1 else -1
 	progress = 0
 	tide = 0
@@ -399,6 +406,7 @@ func _help() -> void:
 	error = ""
 	_cancel_preview()
 	selected = -1
+	assisted = true
 	help_level = (help_level+1)%5
 	suggestion = _hint_move(board,progress,tide)
 	if suggestion.x<0:
@@ -438,15 +446,15 @@ func _refresh() -> void:
 	for child in buttons.get_children():
 		buttons.remove_child(child)
 		child.queue_free()
-	if not campaign: _button("回合集",Rect2(1065,32,156,60),finished.emit)
+	if not campaign: _button("回委托页" if daily_colors else "回合集",Rect2(1065,32,156,60),finished.emit)
 	_button(["常速","慢速","逐波"][speed],Rect2(924,32,126,60),_cycle_speed,speed!=Speed.NORMAL)
-	if not campaign:
+	if not campaign and not daily_colors:
 		var tabs := ["轻松","进阶","挑战"]
 		for i in 3:
 			_choice(tabs[i],Rect2(719+i*170,109,160,58),_start.bind(i),level==i)
 	if busy:
 		for child in buttons.get_children():
-			if child.text=="回合集": continue
+			if child.text in ["回合集","回委托页"]: continue
 			child.disabled = true
 		if waiting:
 			_button("下一波",Rect2(720,448,490,62),_next_wave,true)
@@ -456,11 +464,11 @@ func _refresh() -> void:
 		_button("带我做",Rect2(972,448,241,62),_help,true)
 		return
 	_button("撤销",Rect2(719,448,133,62),_undo_step)
-	buttons.get_child(-1).disabled = history.is_empty()
-	_button("重来",Rect2(865,448,133,62),_start.bind(level))
+	buttons.get_child(-1).disabled = history.is_empty() or (not daily_colors.is_empty() and progress==order.length())
+	_button("重来",Rect2(865,448,133,62),_start.bind(level)).disabled = not daily_colors.is_empty() and progress==order.length()
 	if progress==order.length():
-		if campaign:
-			_button("收起窗框",Rect2(1011,448,202,62),finished.emit,true)
+		if campaign or daily_colors:
+			_button("交委托" if daily_colors else "收起窗框",Rect2(1011,448,202,62),finished.emit,true)
 		else: _button(("下一扇窗" if mode==Mode.CLASSIC else "下一难度") if level<2 else "再玩一次",Rect2(1011,448,202,62),_start.bind((level+1)%3),true)
 	else:
 		_button(GUIDE[help_level],Rect2(1011,448,202,62),_help,true)
@@ -552,6 +560,7 @@ func _draw() -> void:
 	_text_line([TITLES[level],"镜像窗","涨落潮"][mode],72,25,TEAL)
 	if mode==Mode.TIDAL and (busy or progress<order.length()):
 		_label("涨潮 ↑ 上浮" if rises(phase) else "退潮 ↓ 下落",Vector2(954,213),243,22,TEAL)
+	if daily_colors: _text_line("每日委托  ·  %d 步"%history.size(),141,23,TEAL)
 	if campaign:
 		var info: String = ["横竖三连透光。","哥哥「四次……还差一盏。」","同时照亮来路和回路。"][level]
 		_text_line(info,131,22,INK)

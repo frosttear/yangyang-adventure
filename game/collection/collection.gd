@@ -9,7 +9,8 @@ const DUST := [2,5,12,30,60]
 const COST := [10,25,60,150,300]
 const PACKS := ["牛皮纸包裹","蓝色邮包","金色礼盒"]
 const SIZES := [1,3,5]
-const FRESH := {"v":1,"items":[],"stars":0,"wear":-1,"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
+const MILESTONES := [10,30,60,90,106]
+const FRESH := {"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
 var data := FRESH.duplicate(true)
 var error := ""
 var rng := RandomNumberGenerator.new()
@@ -25,7 +26,11 @@ static func _integer(n, lo: int, hi: int) -> bool:
 	return (n is float or n is int) and n>=lo and n<=hi and int(n)==n
 
 static func _valid(d) -> bool:
-	if not d is Dictionary or not d.has_all(FRESH.keys()) or not _integer(d.v,1,1): return false
+	if not d is Dictionary: return false
+	for key in ["new","milestones","scores"]:
+		if not d.has(key): d[key] = 0 if key=="milestones" else []
+	if d.size()!=FRESH.size() or not d.has_all(FRESH.keys()) or not _integer(d.v,1,1): return false
+	d.v = 1
 	for key in ["stars","blue","gold","ends","days","daily","wins","week","wear"]:
 		if not _integer(d[key],-1 if key in ["daily","wins","week","wear"] else 0,100000000): return false
 		d[key] = int(d[key])
@@ -42,6 +47,24 @@ static func _valid(d) -> bool:
 		if seen.has(id): return false
 		d.items[i] = id
 		seen[id] = true
+	if not _integer(d.milestones,0,MILESTONES.size()): return false
+	d.milestones = int(d.milestones)
+	if not d.new is Array or d.new.size()>seen.size(): return false
+	var marked := {}
+	for i in d.new.size():
+		if not _integer(d.new[i],0,Catalog.COUNT-1): return false
+		d.new[i] = int(d.new[i])
+		if not seen.has(d.new[i]) or marked.has(d.new[i]): return false
+		marked[d.new[i]] = true
+	if not d.scores is Array or d.scores.size()>30: return false
+	var last := 100000000
+	for row in d.scores:
+		if not row is Array or row.size()!=3: return false
+		for i in 3:
+			if not _integer(row[i],-1,9999999): return false
+			row[i] = int(row[i])
+		if row[0]<0 or row[0]>=last or (row[1]<0 and row[2]<0): return false
+		last = row[0]
 	if d.wear!=-1 and (d.wear<Catalog.WEAR or d.wear>=Catalog.PHOTOS or not seen.has(d.wear)): return false
 	if not d.latest is Array or d.latest.size()>5: return false
 	for entry in d.latest:
@@ -65,7 +88,13 @@ func reload() -> bool:
 	data = saved
 	return true
 
+static func _milestone(d: Dictionary) -> bool:
+	return d.milestones<MILESTONES.size() and d.items.size()>=MILESTONES[d.milestones]
+
 func _commit(next: Dictionary) -> bool:
+	while _milestone(next):
+		next.milestones += 1
+		next.gold += 1
 	if not Platform.current.write(PATH,JSON.stringify(next).to_utf8_buffer()):
 		error = "手账保存失败，奖励未扣除。请重试。"
 		return false
@@ -75,10 +104,10 @@ func _commit(next: Dictionary) -> bool:
 func sync() -> bool:
 	if not reload(): return false
 	var ends := Memories.sync()
-	if ends<=data.ends: return true
+	if ends<=data.ends and not _milestone(data): return true
 	var next := data.duplicate(true)
-	next.gold += ends-next.ends
-	next.ends = ends
+	next.gold += maxi(0,ends-next.ends)
+	next.ends = maxi(ends,next.ends)
 	return _commit(next)
 
 func win(day := today()) -> bool:
@@ -119,6 +148,7 @@ func _draw(next: Dictionary, minimum: int) -> int:
 		next.stars += dust
 	else:
 		next.items.append(item)
+		next.new.append(item)
 	next.latest.append([item,dust])
 	return rank
 
@@ -143,10 +173,39 @@ func exchange(id: int) -> bool:
 	var next := data.duplicate(true)
 	next.stars -= cost
 	next.items.append(id)
+	next.new.append(id)
 	return _commit(next)
 
 func equip(id: int) -> bool:
 	if not reload() or (id!=-1 and (id<Catalog.WEAR or id>=Catalog.PHOTOS or id not in data.items)): return false
 	var next := data.duplicate(true)
 	next.wear = id
+	return _commit(next)
+
+func seen(id: int) -> bool:
+	if not reload() or id not in data.new: return false
+	var next := data.duplicate(true)
+	next.new.erase(id)
+	return _commit(next)
+
+func week_count(day: int) -> int:
+	var count := 0
+	for row in data.scores:
+		if week_of(row[0])==week_of(day): count += 1
+	return count
+
+# Each row stores the town date and the best unaided and assisted scores.
+func record(day: int, moves: int, assisted: bool) -> bool:
+	if not reload() or moves<0 or moves>9999999: return false
+	var next := data.duplicate(true)
+	if not next.scores or next.scores[0][0]!=day:
+		if next.scores and day<next.scores[0][0]: return false
+		if week_count(day)==4: next.gold += 1
+		next.blue += 1
+		next.scores.push_front([day,-1,-1])
+		if next.scores.size()>30: next.scores.pop_back()
+	var slot := 2 if assisted else 1
+	var best: int = next.scores[0][slot]
+	if best>=0 and best<=moves: return false
+	next.scores[0][slot] = moves
 	return _commit(next)

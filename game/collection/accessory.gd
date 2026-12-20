@@ -42,3 +42,7 @@ func _draw() -> void:
 		_shape([Vector2(-15,5),Vector2(-20,-15),Vector2(-7,-7),Vector2(0,-21),Vector2(9,-6),Vector2(20,-15),Vector2(15,5)],cloth)
 		draw_line(Vector2(-13,1),Vector2(13,1),light,3,true)
 		_gem(Vector2(0,-6),Color("#e35441") if n==15 else Color("#4578b5"),4)
+
+static func offset_for(id: int,mouth: Vector2) -> Vector2:
+	var offset := Vector2(-27,-56) if id>=96 else Vector2(-32,8)
+	return mouth+offset-Vector2(125,105)

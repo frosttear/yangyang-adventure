@@ -86,7 +86,7 @@ func slide(pair: Array, who: int, direction: int) -> Array:
 	return result
 
 # Breadth-first search from the actual position, including after detours.
-func route(depth := 0) -> Array:
+func route(depth := 0, fixed_order := false) -> Array:
 	var queue := [state]
 	var paths := {state: []}
 	var i := 0
@@ -99,7 +99,7 @@ func route(depth := 0) -> Array:
 		if depth==0 and pair == destination:
 			return paths[pair]
 		var moves := range(8)
-		if depth>0: moves.shuffle()
+		if depth>0 and not fixed_order: moves.shuffle()
 		for move in moves:
 			var next := slide(pair,move/4,move%4)
 			if not paths.has(next):

@@ -129,7 +129,7 @@ func _home() -> void:
 		_button("复制存档码" if exporting else "粘贴存档码",code_x,code_y,w,
 			_copy if exporting else _paste,exporting and not local)
 	_button("历史备份",34 if portrait else 298,676 if portrait else 380,592 if portrait else 404,_history,Transfer.history().is_empty())
-	notice.text = "换设备时，在新设备上导入文件或粘贴存档码。" if files else "使用存档码在设备间转移进度。"
+	notice.text = "备份包含旅行手账与委托成绩，导入前请核对。" if local.has("album") else "换设备时，在新设备上导入文件或粘贴存档码。" if files else "使用存档码在设备间转移进度。"
 
 func _history() -> void:
 	_begin("历史备份")
@@ -153,9 +153,9 @@ func _preview(value: String) -> void:
 	_text("当前　"+Transfer.describe(local),135 if portrait else 92)
 	_text("导入　"+Transfer.describe(record),207 if portrait else 155).add_theme_color_override("font_color",TEAL)
 	_text("导入的结局　%d / 8　　冬日心愿　%s" % [record.ends,"已写下" if record.wish>=0 else "未写下"],279 if portrait else 211,23)
-	_text("从日志退出临时体验，\n回到主菜单后不保留体验进度。" if portrait else "临时体验可从日志退出，回到标题后不保留体验进度。",378 if portrait else 267,23)
+	_text(("将替换手账及委托记录 · 导入 %d 件收藏"%record.album.items.size()) if record.has("album") else ("从日志退出临时体验，\n回到主菜单后不保留体验进度。" if portrait else "临时体验可从日志退出，回到标题后不保留体验进度。"),378 if portrait else 267,23)
 	_text("替换会保留已解锁结局，\n并备份原存档，最多保留五份。" if portrait else "替换会保留已解锁结局，并备份原存档，最多保留五份。",481 if portrait else 315,23)
-	_button("临时体验",34 if portrait else 120,640 if portrait else 375,282 if portrait else 350,_try.bind(record))
+	_button("临时体验",34 if portrait else 120,640 if portrait else 375,282 if portrait else 350,_try.bind(record),record.raw.is_empty())
 	var replace := _button("替换存档" if local else "导入存档",344 if portrait else 530,640 if portrait else 375,282 if portrait else 350,_replace.bind(record))
 	var styles := preload("res://game/ui/button_style.gd")
 	styles.paint(replace, styles.CLAY if local else styles.HONEY)
@@ -182,7 +182,7 @@ func _copied(success: bool) -> void:
 func _code_page(value: String,copying: bool) -> void:
 	_begin("复制存档码" if copying else "粘贴存档码")
 	_back("返回" if copying else "取消",_home)
-	_text("在另一台设备上选择「粘贴存档码」。" if copying else "请粘贴以 YYA1 开头的完整存档码。",200 if portrait else 110)
+	_text("在另一台设备上选择「粘贴存档码」。" if copying else "请粘贴完整的存档码（YYA1 或 YYA2）。",200 if portrait else 110)
 	code_field = LineEdit.new()
 	code_field.position = Vector2(34,320 if portrait else 200)
 	code_field.size = Vector2(card.size.x-68,92 if portrait else 74)
@@ -199,7 +199,12 @@ func _code_page(value: String,copying: bool) -> void:
 		_button("查看预览",34 if portrait else 350,490 if portrait else 340,592 if portrait else 300,func(): _preview(code_field.text))
 
 func _paste() -> void:
-	if not exchange.request_code(_preview): _code_page("",false)
+	if not exchange.request_code(_pasted): _code_page("",false)
+
+func _pasted(value: String) -> void:
+	if page!="存档管理": return
+	if value: _preview(value)
+	else: _code_page("",false)
 
 func _export() -> void:
 	var data := Transfer.export_json(local)

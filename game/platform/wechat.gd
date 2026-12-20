@@ -129,3 +129,15 @@ func loading_failure(level_name: String) -> String:
 	if windmill_error == "W02": phase = "下载"
 	if windmill_error == "W07": phase = "图片解码"
 	return "%s加载失败（%s · %s），请重试" % [level_name,phase,windmill_error]
+
+func request_code(done: Callable) -> bool:
+	if sdk == null: return false
+	_read_code(sdk.readSaveCode(),done)
+	return true
+
+func _read_code(request,done: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var deadline := Time.get_ticks_msec()+12000
+	while not request.done and Time.get_ticks_msec()<deadline:
+		await tree.process_frame
+	if done.is_valid(): done.call(str(request.value))

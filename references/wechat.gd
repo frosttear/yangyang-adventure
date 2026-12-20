@@ -53,7 +53,7 @@ func run() -> void:
 	var title = load("res://game/ui/title_screen.tscn").instantiate()
 	root.add_child(title)
 	await process_frame
-	assert(title.title_buttons.size() == 5 and title.title_buttons[3].text == "小游戏合集")
+	assert(title.title_buttons.size() == 6 and title.title_buttons[3].text == "小游戏合集")
 	title.title_buttons[4].pressed.emit()
 	await process_frame
 	assert(title.get_node("SceneGallery").pictures.has(0))

@@ -17,6 +17,7 @@ var tab := 0
 var page := 0
 var selected := 0
 var pack := 0
+var milestone := false
 var results := false
 var confirm := false
 var enlarged := false
@@ -128,10 +129,19 @@ func _navigate(index: int) -> void:
 	confirm = false
 	enlarged = false
 	if tab in [1,2,3]:
-		_select(store.data.wear if tab==2 and store.data.wear>=0 else [0,0,84,100][tab])
+		var first: int = store.data.wear if tab==2 and store.data.wear>=0 else [0,0,84,100][tab]
+		for id in store.data.new:
+			if _tab_for(id)==tab:
+				first = id
+				break
+		_select(first)
 	else: _render()
 
+func _tab_for(id: int) -> int:
+	return 1 if id<84 else (2 if id<100 else 3)
+
 func _select(id: int) -> void:
+	if id in store.data.new: store.seen(id)
 	selected = id
 	page = C.page_of(id)
 	tab = 1 if page<9 else (2 if page<11 else 3)
@@ -149,7 +159,8 @@ func _render() -> void:
 	_button(sheet,"返回主菜单",Rect2(w-183,12,164,56),_home,Buttons.PAPER)
 	var step := (w-36)/5
 	for i in 5:
-		_button(sheet,TABS[i],Rect2(22+i*step,85,step-8,57),_navigate.bind(i),Buttons.HONEY if i==tab else Buttons.TEAL)
+		var unread: bool = store.data.new.any(func(id): return _tab_for(id)==i)
+		_button(sheet,TABS[i]+(" ·" if unread else ""),Rect2(22+i*step,85,step-8,57),_navigate.bind(i),Buttons.HONEY if i==tab else Buttons.TEAL)
 	if enlarged:
 		var p := _panel(Rect2(20,160,w-40,sheet.size.y-180))
 		_art(p,selected,Rect2(14,12,p.size.x-28,p.size.y-102))
@@ -172,7 +183,7 @@ func _retry() -> void:
 
 func _mail() -> void:
 	if results:
-		_text(left,"来自小镇的礼物",Rect2(0,14,620,50),31,GREEN)
+		_text(left,"收藏达标，另送金色礼盒！" if milestone else "来自小镇的礼物",Rect2(0,14,620,50),31,GREEN)
 		var gifts: Array = store.data.latest
 		for i in gifts.size():
 			var row := i/3
@@ -194,7 +205,9 @@ func _mail() -> void:
 		_art(left,81,Rect2(404,160,204,180))
 		var n := store.stock(pack)
 		_button(left,"正在拆封…" if opening else ("拆开盲盒" if n else "暂时没有邮包"),Rect2(160,357,300,76),_open,Buttons.HONEY,n==0)
-	_text(right,"小镇邮局",Rect2(0,10,620,52),31,GREEN)
+	var count: int = store.data.milestones
+	var label := "已集齐全部收藏" if count==Store.MILESTONES.size() else "收集 %d 件再送金盒"%Store.MILESTONES[count]
+	_text(right,"小镇邮局  ·  "+label,Rect2(0,10,620,52),26,GREEN)
 	var days: int = store.data.days if Store.week_of(day)==store.data.week else 0
 	var notes := ["每日免费一次","合集每日首胜","每关首次通关"]
 	for i in 3:
@@ -209,16 +222,32 @@ func _pick(i: int) -> void:
 	_navigate(0)
 
 func _recent() -> void:
-	if opening: chime.play()
+	if opening:
+		var top := 0
+		for row in store.data.latest: top = maxi(top,C.rank(row[0]))
+		chime.pitch_scale = 0.85+top*0.18
+		chime.play()
+		if top>=2:
+			var melody := create_tween()
+			for i in range(top-1):
+				melody.tween_interval(0.14)
+				melody.tween_callback(_ring.bind(1.45+0.18*i))
+	else: milestone = false
 	opening = false
 	results = true
 	_render()
 
+func _ring(pitch: float) -> void:
+	chime.pitch_scale = pitch
+	chime.play()
+
 func _open() -> void:
 	if opening: return
+	var previous_count: int = store.data.milestones
 	if not store.open(pack):
 		_render()
 		return
+	milestone = store.data.milestones>previous_count
 	opening = true
 	_render()
 	var t := create_tween()
@@ -260,7 +289,7 @@ func _card(parent: Control,id: int,r: Rect2,note := "") -> void:
 	if id==selected and not results:
 		b.get_theme_stylebox("normal").set_border_width_all(5)
 	var w := r.size.x
-	_text(b,C.RANK[rank],Rect2(0,6,w,28),19,edge)
+	_text(b,"NEW" if id in store.data.new and not note else C.RANK[rank],Rect2(0,6,w,28),19,edge)
 	if owned:
 		_art(b,id,Rect2(6,35,w-12,r.size.y-71-(25 if note else 0)))
 	else:
@@ -272,6 +301,13 @@ func _card(parent: Control,id: int,r: Rect2,note := "") -> void:
 		b.scale = Vector2.ONE*0.8
 		var t := b.create_tween()
 		t.tween_property(b,"scale",Vector2.ONE,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if rank>=2:
+			for i in 2+rank:
+				var a := TAU*i/(2+rank)
+				var star := _text(b,"★",Rect2(r.size/2-Vector2(14,16),Vector2(28,32)),27,edge)
+				var shine := star.create_tween().set_parallel()
+				shine.tween_property(star,"position",star.position+Vector2.from_angle(a)*r.size*0.41,0.55)
+				shine.tween_property(star,"modulate:a",0.0,0.35).set_delay(0.24)
 		if rank>=3:
 			t.set_loops(3)
 			t.tween_property(b,"modulate",Color(1.15,1.1,1.0),0.45)
@@ -313,7 +349,8 @@ func _book() -> void:
 		else:
 			_button(right,"%d 星屑兑换"%cost if enough else "还差 %d 星屑"%(cost-store.data.stars),Rect2(142,367,336,68),_ask,Buttons.HONEY,not enough)
 	elif wearable:
-		_text(right,"冒险中佩戴，随时可以换下",Rect2(0,305,620,49))
+		var wearing: String = C.NAMES[store.data.wear] if store.data.wear>=0 else "无"
+		_text(right,"当前佩戴 · "+wearing,Rect2(0,305,620,49))
 		_button(right,"取下装扮" if store.data.wear==selected else "给羊羊戴上",Rect2(140,367,340,68),_equip)
 	elif page==11:
 		_text(right,C.PHOTO_NOTES[selected-100],Rect2(0,305,620,49))

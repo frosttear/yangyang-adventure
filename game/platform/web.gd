@@ -40,7 +40,7 @@ func _sync(window: Window, height: int, walking: bool, home := false) -> void:
 	canvas.fitScene(float(window.content_scale_size.x)/height, float(window.content_scale_size.y)/height, walking, home)
 
 func request_code(done: Callable) -> bool:
-	var value = JavaScriptBridge.get_interface("window").prompt("粘贴完整的 YYA1 存档码","")
+	var value = JavaScriptBridge.get_interface("window").prompt("粘贴完整的 YYA1 或 YYA2 存档码","")
 	if value is String: done.call(value)
 	return true
 

@@ -104,8 +104,7 @@ func _place_accessory() -> void:
 	var mouth: Vector2 = poses[sprite.frame]
 	if sprite.animation==&"groom": mouth = Vector2(200,113)
 	if sprite.animation==&"crawl": mouth = Vector2(208,136)
-	var offset := Vector2(-27,-56) if accessory.item>=96 else Vector2(-32,8)
-	accessory.position = (mouth+offset-Vector2(125,105))*Vector2(direction,1)
+	accessory.position = preload("res://game/collection/accessory.gd").offset_for(accessory.item,mouth)*Vector2(direction,1)
 	accessory.scale.x = direction
 
 func _process(_delta: float) -> void:

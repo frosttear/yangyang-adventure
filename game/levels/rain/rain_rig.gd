@@ -15,6 +15,7 @@ const TOP := Vector2(425,130)
 const SPOONS := [TOP,Vector2(230,237),Vector2(620,237)]
 const WELLS := [Vector2(126,350),Vector2(327,350),Vector2(522,350),Vector2(723,350)]
 const Sound := preload("res://game/levels/garden/garden_sound.gd")
+var flips := 0
 var setting := 0
 var count := 0
 var hook := 0
@@ -168,6 +169,7 @@ func _flip(i: int) -> void:
 		queue_redraw()
 		return
 	show_part = -1
+	flips += 1
 	setting ^= 1<<i
 	_play(i)
 	_report()

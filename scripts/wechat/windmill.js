@@ -1,6 +1,17 @@
 // Offsets refer to uncompressed entries in the exact art.zip shipped by build.py.
 // Runtimes without range reads keep one archive in JS, never in the WASM FS.
 function installWindmill(sdk, api, indexes) {
+  // Invoked only after the player explicitly chooses Paste.
+  sdk.readSaveCode = function () {
+    const request = { done: false, value: "" };
+    try {
+      api.getClipboardData({
+        success: result => { request.value = result.data || ""; request.done = true; },
+        fail: () => { request.done = true; }
+      });
+    } catch (_) { request.done = true; }
+    return request;
+  };
   const packs = new Map();
   const reads = new Map();
   let archive, cachedName;
