@@ -12,7 +12,8 @@ const SIZES := [1,3,5]
 const MILESTONES := [10,30,60,90,106]
 const Badges := preload("res://game/collection/achievements.gd")
 const Friends := preload("res://game/collection/companions.gd")
-const FRESH := {"letters":[],"badges":[],"claimed":[],"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"outfit":[],"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
+const Visits := preload("res://game/collection/visits.gd")
+const FRESH := {"visits":Visits.FRESH,"letters":[],"badges":[],"claimed":[],"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"outfit":[],"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
 var data := FRESH.duplicate(true)
 var error := ""
 var rng := RandomNumberGenerator.new()
@@ -29,6 +30,8 @@ static func _integer(n, lo: int, hi: int) -> bool:
 
 static func _valid(d) -> bool:
 	if not d is Dictionary: return false
+	if not d.has("visits"): d.visits = Visits.FRESH.duplicate(true)
+	if not Visits.valid(d.visits): return false
 	var legacy: bool = not d.has("letters")
 	for key in ["letters","new","milestones","scores","badges","claimed"]:
 		if not d.has(key): d[key] = 0 if key=="milestones" else []
@@ -147,6 +150,7 @@ func win(day := today()) -> bool:
 	if not reload() or day<=data.wins: return false
 	var next := data.duplicate(true)
 	next.wins = day
+	Visits.mark(next,"win",day)
 	next.blue += 1
 	if next.week!=week_of(day):
 		next.week = week_of(day)
@@ -172,7 +176,7 @@ func _draw(next: Dictionary, minimum: int) -> int:
 	for i in 3:
 		next.pity[i] = 0 if rank>=i+2 else next.pity[i]+1
 	var pool := []
-	for id in Catalog.COUNT:
+	for id in Catalog.REGULAR:
 		if Catalog.rank(id)==rank: pool.append(id)
 	var item: int = pool[rng.randi_range(0,pool.size()-1)]
 	var dust := 0
@@ -192,6 +196,7 @@ func open(pack: int, day := today()) -> bool:
 		0: next.daily = day
 		1: next.blue -= 1
 		2: next.gold -= 1
+	Visits.mark(next,"open",day)
 	next.latest = []
 	var best := 0
 	for i in SIZES[pack]:
@@ -200,7 +205,7 @@ func open(pack: int, day := today()) -> bool:
 	return _commit(next)
 
 func exchange(id: int) -> bool:
-	if id<0 or id>=Catalog.COUNT or not reload() or id in data.items: return false
+	if id<0 or id>=Catalog.REGULAR or not reload() or id in data.items: return false
 	var cost: int = COST[Catalog.rank(id)]
 	if data.stars<cost: return false
 	var next := data.duplicate(true)
@@ -212,6 +217,7 @@ func exchange(id: int) -> bool:
 func save_outfit(parts: Array) -> bool:
 	if not reload(): return false
 	var next := data.duplicate(true)
+	if parts and parts!=data.outfit: Visits.mark(next,"wear",today())
 	next.outfit = parts.duplicate()
 	next.wear = -1 if parts.is_empty() else parts.back()
 	return _valid(next) and _commit(next)
@@ -221,6 +227,7 @@ func equip(id: int, remove := -1) -> bool:
 	var next := data.duplicate(true)
 	if id!=-1:
 		if Catalog.slot(id)<0 or id not in data.items: return false
+		if id not in data.outfit: Visits.mark(next,"wear",today())
 		next.outfit = Catalog.fitted(data.outfit,id)
 	elif remove!=-1:
 		if remove not in data.outfit: return false
@@ -250,6 +257,7 @@ func record(day: int, moves: int, assisted: bool) -> bool:
 		if next.scores and day<next.scores[0][0]: return false
 		if week_count(day)==4: next.gold += 1
 		next.blue += 1
+		Visits.daily(next,day)
 		Friends.daily(next,day)
 		next.scores.push_front([day,-1,-1])
 		if next.scores.size()>30: next.scores.pop_back()
@@ -286,12 +294,48 @@ func claim(index: int) -> bool:
 func unread() -> bool:
 	return data.letters.any(func(row): return not row[2])
 
-func read_letter(id: int) -> bool:
+func read_letter(id: int, day := today()) -> bool:
 	if not reload(): return false
 	var next := data.duplicate(true)
 	for row in next.letters:
 		if row[0]==id:
-			if row[2]: return true
+			if not Visits.mark(next,"read",day) and row[2]: return true
 			row[2] = true
 			return _commit(next)
 	return false
+
+func visit(key: String, who: int, day := today()) -> bool:
+	if Memories.Save.trial or not reload() or key not in ["pose","talk"]: return false
+	var next := data.duplicate(true)
+	return Visits.mark(next,key,day,who) and _commit(next)
+
+func board(day := today()) -> Dictionary:
+	var copy := data.duplicate(true)
+	Visits.prepare(copy,day)
+	return copy.visits
+
+func claim_week(day := today()) -> bool:
+	if Memories.Save.trial or not reload(): return false
+	var next := data.duplicate(true)
+	Visits.prepare(next,day)
+	var v: Dictionary = next.visits
+	if v.week!=week_of(day) or v.tasks!=15 or v.paid: return false
+	v.paid = true
+	next.stars += 30
+	Visits.bond(next,v.host,day,2)
+	return _commit(next)
+
+func claim_set(index: int) -> bool:
+	if Memories.Save.trial or not reload() or not Visits.complete_set(data,index): return false
+	if data.visits.sets & (1<<index): return false
+	var next := data.duplicate(true)
+	next.visits.sets |= 1<<index
+	next.gold += 1
+	return _commit(next)
+
+func bonus(day: int) -> bool:
+	if Memories.Save.trial or day!=today() or not reload() or data.visits.ad>=day: return false
+	var next := data.duplicate(true)
+	next.visits.ad = day
+	next.blue += 1
+	return _commit(next)

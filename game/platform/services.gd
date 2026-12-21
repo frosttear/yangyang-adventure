@@ -3,6 +3,12 @@ extends RefCounted
 
 var walk_inset := 0.0
 
+func has_bonus() -> bool:
+	return false
+
+func watch_bonus(_host: Node) -> String:
+	return "failed"
+
 func pulse() -> void:
 	Input.vibrate_handheld(24)
 

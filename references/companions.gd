@@ -22,20 +22,23 @@ func run() -> void:
 	old.scores = [[10,2,-1],[9,-1,3]]
 	assert(wx.write(Store.PATH,JSON.stringify(old).to_utf8_buffer()))
 	assert(store.reload() and store.data.letters.size()==10)
-	assert(store.read_letter(6) and store.reload() and store.data.letters.has([6,0,true]))
+	assert(store.read_letter(6,10) and store.reload() and store.data.letters.has([6,0,true]))
 	assert(store.record(10,1,false) and store.data.letters.size()==10)
 	assert(store.record(11,4,true) and store.data.letters[0]==[8,11,false])
-	assert(store.read_letter(8) and store.record(11,1,false))
+	assert(store.read_letter(8,11) and store.record(11,1,false))
 	assert(store.data.letters[0]==[8,11,true])
 	wx.sdk.full = true
-	assert(not store.read_letter(7) and store.data.letters.has([7,0,false]))
+	assert(not store.read_letter(7,11) and store.data.letters.has([7,0,false]))
 	wx.sdk.full = false
 	for day in range(12,45): assert(store.record(day,8,false))
-	assert(store.data.letters.size()==29 and store.data.scores.size()==30)
+	assert(store.data.letters.size()==36 and store.data.scores.size()==30)
 	assert(store.earn("credits"))
 	store.data.items = Store.Badges.FRIENDS.duplicate()
 	assert(store._commit(store.data))
 	assert(store.record(365,2,true))
+	for i in range(1,15):
+		Store.Visits.bond(store.data,i,365,4)
+	assert(store._commit(store.data))
 	assert(store.data.letters.size()==Friends.CARDS.size())
 	var record := Transfer.current()
 	assert(Transfer.parse(Transfer.code(record))==record)

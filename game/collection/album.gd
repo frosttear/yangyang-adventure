@@ -23,6 +23,10 @@ var sheet := Control.new()
 var tab := 0
 var page := 0
 var selected := 0
+var set_index := -1
+var bond_info := false
+var bonus_pending := false
+var bonus_note := ""
 var pack := 0
 var milestone := false
 var results := false
@@ -64,6 +68,7 @@ func _ready() -> void:
 func _midnight() -> void:
 	if not opening and day!=Store.today():
 		day = Store.today()
+		bonus_note = ""
 		pack = 0
 		_render()
 
@@ -121,7 +126,9 @@ func _button(parent: Control,s: String,r: Rect2,action: Callable,palette := Butt
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not opening:
-		if enlarged or confirm:
+		if enlarged or confirm or set_index>=0 or bond_info:
+			set_index = -1
+			bond_info = false
 			enlarged = false
 			confirm = false
 			_render()
@@ -134,6 +141,8 @@ func _home() -> void:
 func _navigate(index: int) -> void:
 	if opening: return
 	tab = index
+	set_index = -1
+	bond_info = false
 	results = false
 	confirm = false
 	enlarged = false
@@ -163,6 +172,7 @@ func _tab_for(id: int) -> int:
 	return 1 if id<84 else (2 if C.slot(id)>=0 else 3)
 
 func _select(id: int) -> void:
+	set_index = -1
 	if id in store.data.new: store.seen(id)
 	selected = id
 	page = C.page_of(id)
@@ -182,6 +192,7 @@ func _render() -> void:
 	var step := (w-36)/TABS.size()
 	for i in TABS.size():
 		var unread: bool = store.data.new.any(func(id): return _tab_for(id)==i)
+		if i==2 and _set_reward()>=0: unread = true
 		if i==5: unread = store.available()>0
 		if i==7: unread = store.unread()
 		_button(sheet,TABS[i],Rect2(22+i*step,85,step-8,57),_navigate.bind(i),Buttons.HONEY if i==tab else Buttons.TEAL)
@@ -245,9 +256,14 @@ func _mail() -> void:
 		_art(left,81,Rect2(404,160,204,180))
 		var n := store.stock(pack)
 		_button(left,"正在拆封…" if opening else ("拆开盲盒" if n else "暂时没有邮包"),Rect2(160,357,300,76),_open,Buttons.HONEY,n==0)
-	var count: int = store.data.milestones
-	var label := "已集齐全部收藏" if count==Store.MILESTONES.size() else "收集 %d 件再送金盒"%Store.MILESTONES[count]
-	_text(right,"小镇邮局  ·  "+label,Rect2(0,10,620,52),26,GREEN)
+	if Platform.current.has_bonus() and not results:
+		var received: bool = store.data.visits.ad>=day
+		if bonus_note or received:
+			_text(right,bonus_note if bonus_note else "今日额外蓝包已领取",Rect2(0,10,620,54),24,GREEN)
+		else:
+			_button(right,"观看视频，额外领取一个蓝包",Rect2(30,10,560,54),_bonus,Buttons.PAPER)
+	else:
+		_mail_heading()
 	var days: int = store.data.days if Store.week_of(day)==store.data.week else 0
 	var notes := ["每日免费一次","合集每日首胜","每关首次通关"]
 	for i in 3:
@@ -259,6 +275,31 @@ func _mail() -> void:
 		_text(right,"本周 %d / 3 天首胜，满三天再送金色礼盒"%mini(days,3),Rect2(0,305,620,48),23,GREEN)
 	_button(right,"上次拆封",Rect2(24,370,275,62),_recent,Buttons.PAPER,store.data.latest.is_empty() or results)
 	_button(right,"查看概率与保底",Rect2(314,370,282,62),_navigate.bind(4),Buttons.PAPER)
+
+func _mail_heading() -> void:
+	var count: int = store.data.milestones
+	var label := "已领完收集奖励" if count==Store.MILESTONES.size() else "收集 %d 件再送金盒"%Store.MILESTONES[count]
+	_text(right,"小镇邮局  ·  "+label,Rect2(0,10,620,52),26,GREEN)
+
+func _bonus() -> void:
+	if opening or bonus_pending or not Platform.current.has_bonus() or store.data.visits.ad>=day: return
+	var started := day
+	bonus_pending = true
+	bonus_note = "正在准备视频…"
+	_render()
+	var result: String = await Platform.current.watch_bonus(self)
+	bonus_pending = false
+	if result=="complete" and store.bonus(started):
+		bonus_note = "额外蓝包已送达"
+		pack = 1
+	else:
+		bonus_note = "未看完，未领取" if result=="cancel" else "暂时无法领取，请稍后重试"
+		get_tree().create_timer(2.5).timeout.connect(_dismiss_note)
+	_render()
+
+func _dismiss_note() -> void:
+	bonus_note = ""
+	_render()
 
 func _pick(i: int) -> void:
 	pack = i
@@ -359,6 +400,43 @@ func _card(parent: Control,id: int,r: Rect2,note := "") -> void:
 			t.tween_property(b,"modulate",Color(1.15,1.1,1.0),0.45)
 			t.tween_property(b,"modulate",Color.WHITE,0.45)
 
+func _set_reward() -> int:
+	for i in Store.Visits.SETS.size():
+		if not (store.data.visits.sets & (1<<i)) and Store.Visits.complete_set(store.data,i): return i
+	return -1
+
+func _show_set(index: int) -> void:
+	confirm = false
+	set_index = index
+	_render()
+
+func _collect_set() -> void:
+	if store.claim_set(set_index): _ring(1.25)
+	_render()
+
+func _wear_set() -> void:
+	var parts: Array = Store.Visits.SETS[set_index].slice(1)
+	if store.save_outfit(parts): _ring(1.1)
+	_render()
+
+func _sets() -> void:
+	for i in Store.Visits.SETS.size():
+		var row: Array = Store.Visits.SETS[i]
+		var count := 0
+		for id in row.slice(1):
+			if id in store.data.items: count += 1
+		var label := "%s　%d / 4"%[row[0],count]
+		if count==4: label += "　已领奖" if store.data.visits.sets & (1<<i) else "　可领奖"
+		_button(left,label,Rect2(22,86+i*80,576,68),_show_set.bind(i),Buttons.HONEY if i==set_index else Buttons.TEAL)
+	_text(left,"集齐一套送一个金盒，每套可领一次。",Rect2(0,402,620,48),23,GREEN)
+	var parts: Array = Store.Visits.SETS[set_index].slice(1)
+	Art.wear(right,parts[3],Rect2(24,9,572,204),true,parts)
+	for i in parts.size(): _card(right,parts[i],Rect2(20+i*146,214,140,125))
+	var ready := Store.Visits.complete_set(store.data,set_index)
+	var paid: bool = (store.data.visits.sets & (1<<set_index))!=0
+	_button(right,"已领金盒" if paid else "领取金盒",Rect2(24,366,275,66),_collect_set,Buttons.HONEY,not ready or paid)
+	_button(right,"一键穿戴" if store.data.outfit!=parts else "已穿戴",Rect2(320,366,275,66),_wear_set,Buttons.TEAL,not ready or store.data.outfit==parts)
+
 func _book() -> void:
 	var ids := C.page_ids(page)
 	var total := 0
@@ -371,7 +449,12 @@ func _book() -> void:
 				if id in store.data.outfit or id in store.data.new:
 					target = id
 					break
-			_button(left,C.SLOTS[i],Rect2(18+i*147,13,140,58),_select.bind(selected if i==part else target),Buttons.HONEY if i==part else Buttons.TEAL)
+			_button(left,C.SLOTS[i],Rect2(18+i*117,13,110,58),_select.bind(selected if i==part else target),Buttons.HONEY if i==part and set_index<0 else Buttons.TEAL)
+		var ready := _set_reward()
+		_button(left,"套装" if ready<0 else "套装奖",Rect2(486,13,114,58),_show_set.bind(maxi(0,ready)),Buttons.HONEY if set_index>=0 or ready>=0 else Buttons.TEAL)
+		if set_index>=0:
+			_sets()
+			return
 		var pieces := C.slot_ids(part)
 		var step := 121 if pieces.size()>8 else 160
 		for i in pieces.size():
@@ -400,6 +483,11 @@ func _book() -> void:
 		_art(right,selected,Rect2(26,74,568,222),wearable)
 	else:
 		_text(right,"?",Rect2(0,74,620,213),100,"#bb945e")
+	if not owned and selected>=C.REGULAR:
+		var reason := "任一伙伴好感达到 8 时获得" if selected==114 else "12 月 21 日至 1 月 1 日完成每日委托"
+		_text(right,reason,Rect2(0,313,620,50),24,GREEN)
+		_text(right,"限定礼物  ·  不参与抽取与兑换",Rect2(0,375,620,48),22)
+		return
 	if not owned:
 		var cost: int = Store.COST[rank]
 		var enough: bool = store.data.stars>=cost
@@ -543,7 +631,12 @@ func _pager(index: int,count: int) -> void:
 		_button(left,"上一页" if direction<0 else "下一页",Rect2(24 if direction<0 else 412,382,184,58),_turn_page.bind(dest))
 	_text(left,"%d / %d"%[index+1,pages],Rect2(210,382,200,58))
 
+func _toggle_bond() -> void:
+	bond_info = not bond_info
+	_render()
+
 func _choose_partner(index: int) -> void:
+	bond_info = false
 	partner = index
 	_render()
 
@@ -586,17 +679,26 @@ func _partners() -> void:
 		return
 	_text(right,person[0]+"   ·   "+person[4],Rect2(0,10,620,54),31,GREEN)
 	_portrait(partner,Rect2(172,65,276,158))
-	_paragraph(person[5],Rect2(42,224,536,132))
 	if partner==0:
+		_paragraph(person[5],Rect2(42,224,536,132))
 		_button(right,"羊羊的真实照片",Rect2(130,371,360,64),_navigate.bind(3))
-	elif person[1]>=0:
-		_button(right,"查看伙伴贴纸",Rect2(130,371,360,64),_select.bind(person[1]))
+		return
+	var value: int = store.data.visits.points[partner-1]
+	if bond_info:
+		_text(right,"每天聊天、合影各 +1，完成对方的委托 +1。",Rect2(0,224,620,44),23,GREEN)
+		_text(right,"2 点新对白　·　4 点来信　·　6 点合影姿势",Rect2(0,268,620,44),23)
+		_text(right,"任一伙伴达到 8 点，送爪印小包。",Rect2(0,312,620,43),23)
 	else:
-		_text(right,"第二关   ·   双拱桥边",Rect2(0,371,620,64),24,GREEN)
+		_paragraph(person[5],Rect2(42,224,536,132))
+	_button(right,"回到介绍" if bond_info else "好感 %d / 8"%value,Rect2(24,371,260,64),_toggle_bond,Buttons.HONEY)
+	if person[1]>=0:
+		_button(right,"查看伙伴贴纸",Rect2(302,371,295,64),_select.bind(person[1]))
+	else:
+		_text(right,"第二关 · 双拱桥边",Rect2(302,371,295,64),23,GREEN)
 
 func _read(index: int) -> void:
 	var row: Array = store.data.letters[index]
-	if row[2] or store.read_letter(row[0]):
+	if store.read_letter(row[0]):
 		letter = index
 		_ring(1.15)
 	_render()
@@ -623,6 +725,7 @@ func _letters() -> void:
 	var id: int = entry[0]
 	var message: Array = Friends.CARDS[id]
 	var source := "第 %d 关之后"%(id+1) if id<8 else ("每日委托" if id<29 else "特别来信")
+	if id>=32: source = "初雪节" if id==46 else "好感来信"
 	if entry[1]>0: source += "   ·   "+Time.get_date_string_from_unix_time(entry[1]*86400)
 	_text(right,source,Rect2(38,26,390,45),22,GREEN)
 	_text(right,message[1],Rect2(38,76,390,62),32)

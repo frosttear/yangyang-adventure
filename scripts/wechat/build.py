@@ -142,6 +142,7 @@ def build(work):
     hook = "const godotSdk = new GodotSDK();"
     adapter = "cdn.js" if CDN else "windmill.js"
     bridge = (ROOT / "scripts/wechat/common.js").read_text() + "\n" + (ROOT / "scripts/wechat" / adapter).read_text()
+    bridge += "\ngodotSdk.bonusUnit = " + json.dumps(setting("WX_REWARD_AD_UNIT")) + ";"
     bridge += "\n" + (ROOT / "scripts/wechat/rank_bridge.js").read_text() + "\ninstallRank(godotSdk, _api, () => _canvas);"
     story = (ROOT / "scripts/wechat/story_loader.js").read_text()
     source = loader.read_text()

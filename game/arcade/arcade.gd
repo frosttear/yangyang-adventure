@@ -7,6 +7,7 @@ const Daily := preload("res://game/arcade/daily.gd")
 var daily: Daily
 var direct_daily := false
 var history_page := 0
+var history_view := false
 var daily_note := ""
 var old_kind := 0
 var old_level := 0
@@ -123,7 +124,7 @@ var preview := false
 var photo_size := Vector2i.ZERO
 
 func _ready() -> void:
-	rewards.reload()
+	rewards.sync()
 	var clock := Timer.new()
 	add_child(clock)
 	clock.timeout.connect(_check_date)
@@ -213,6 +214,7 @@ func _check_date() -> void:
 
 func _daily_menu(second := false) -> void:
 	if not daily:
+		history_view = false
 		old_kind = kind
 		old_level = level
 	if second:
@@ -700,6 +702,35 @@ func _daily_history(delta: int) -> void:
 	history_page += delta
 	_refresh()
 
+func _history_toggle() -> void:
+	history_view = not history_view
+	history_page = 0
+	_refresh()
+
+func _claim_week() -> void:
+	if daily.day!=_today():
+		_check_date()
+		return
+	if rewards.claim_week(daily.day):
+		daily_note = "本周奖励已收入手账！"
+	elif rewards.error: daily_note = rewards.error
+	_refresh()
+
+func _weekly(y: int) -> void:
+	var v := rewards.board(daily.day)
+	var id: int = v.host
+	var who: String = Store.Friends.PEOPLE[id][0]
+	var title := "本周约定  ·  "+(who if id else "初来小镇")
+	_label(title,Vector2(45,151+y),504,28,TEAL)
+	_label("「"+Store.Visits.INVITES[id]+"」",Vector2(44,190+y),504,20,TEAL)
+	var rows := ["完成一次每日委托","在小游戏合集赢一局","漫游 · "+Store.Visits.PLACES[id]+"找"+who+"聊天","和对方合影，或换件装扮"]
+	if not id: rows = ["完成一次每日委托","在旅行手账拆一个邮包","在旅行手账读一封来信"]
+	for i in rows.size():
+		var done: bool = (v.tasks & (1<<i))!=0
+		_text(("已完成　" if done else "待完成　")+rows[i],54,230+y+36*i,493,21,TEAL if done else INK)
+	var prize := "30 星屑"+("  ·  好感 +2" if id else "")
+	_label("周一更新　"+prize,Vector2(48,389+y),500,22,TEAL)
+
 func _daily_controls() -> void:
 	if ranking:
 		_rank_controls()
@@ -707,9 +738,15 @@ func _daily_controls() -> void:
 	if Store.Platform.current.has_rank():
 		_button("好友排行",Rect2(55 if vertical_menu else 470,140 if vertical_menu else 25,186,63),_open_rank)
 	_button("返回主菜单" if direct_daily else "回合集",Rect2(472 if vertical_menu else 1000,25,202,63),_leave_daily)
-	var pos := Vector2(55,574) if vertical_menu else Vector2(55,416)
-	_button("上一页",Rect2(pos,Vector2(150,58)),_daily_history.bind(-1)).disabled = history_page==0
-	_button("下一页",Rect2(pos+Vector2(310,0),Vector2(150,58)),_daily_history.bind(1)).disabled = (history_page+1)*5>=rewards.data.scores.size()
+	var pos := Vector2(120,574) if vertical_menu else Vector2(55,416)
+	if history_view:
+		_button("上一页",Rect2(pos,Vector2(150,58)),_daily_history.bind(-1)).disabled = history_page==0
+		_button("下一页",Rect2(pos+Vector2(310,0),Vector2(150,58)),_daily_history.bind(1)).disabled = (history_page+1)*5>=rewards.data.scores.size()
+		_button("本周约定",Rect2(pos+Vector2(155,0),Vector2(150,58)),_history_toggle,true)
+	else:
+		var v := rewards.board(daily.day)
+		_button("历史成绩",Rect2(pos,Vector2(196,58)),_history_toggle)
+		_button("本周已领" if v.paid else "领取本周奖励",Rect2(pos+Vector2(212,0),Vector2(248,58)),_claim_week,true).disabled = v.paid or v.tasks!=15
 	var cache := _assets()
 	var ready := not cache or cache.textures.has_all(cache.names)
 	var caption := "接受委托" if ready else ("加载中" if cache.pending else "重新加载")
@@ -725,16 +762,19 @@ func _draw_daily() -> void:
 	_label("伙伴委托" if direct_daily else "每日委托",Vector2(36,74),228,40,PAPER)
 	_label(Daily.date_label(daily.day),Vector2(265,74),170,30,GOLD)
 	var y := 158 if vertical_menu else 0
-	_panel(Rect2(32,114+y,530,382),PAPER)
-	_label("最近 30 次委托  ·  次数越少越好",Vector2(38,158+y),518,23,TEAL)
-	if not rewards.data.scores:
-		_label("第一封委托还在等你",Vector2(38,285+y),518,25)
-	for j in 5:
-		var index := history_page*5+j
-		if index>=rewards.data.scores.size(): break
-		var row: Array = rewards.data.scores[index]
-		_label("%s  %s  %s"%[Daily.date_label(row[0]),Daily.FRIENDS[(row[0]+3)%7],Daily.score_line(row)],Vector2(34,207+y+j*43),524,22)
-	_label(str(history_page+1),Vector2(211,455+y),146,24)
+	if vertical_menu: draw_set_transform(buttons.position+Vector2(63,0)*buttons.scale,0,buttons.scale)
+	_panel(Rect2(-28 if vertical_menu else 32,114+y,650 if vertical_menu else 530,382),PAPER)
+	if not history_view:
+		_weekly(y)
+	else:
+		_label("历史成绩  ·  第 %d 页"%[history_page+1],Vector2(38,158+y),518,23,TEAL)
+		if not rewards.data.scores:
+			_label("第一封委托还在等你",Vector2(38,285+y),518,25)
+		for j in 5:
+			var index := history_page*5+j
+			if index>=rewards.data.scores.size(): break
+			var row: Array = rewards.data.scores[index]
+			_label("%s  %s  %s"%[Daily.date_label(row[0]),Daily.FRIENDS[(row[0]+3)%7],Daily.score_line(row)],Vector2(34,207+y+j*43),524,22)
 	draw_set_transform(buttons.position+info_offset*buttons.scale,0,buttons.scale)
 	_panel(Rect2(608,114,650,382),PAPER)
 	var title: String = "路牌与汉诺塔" if i==6 else NAMES[kind]
@@ -742,7 +782,11 @@ func _draw_daily() -> void:
 	_text(Daily.LETTERS[i],638,211,588,23)
 	var unit: String = {K.BOX:"推动木箱",K.PHOTO:"交换拼片",K.MIRROR:"交换窗片",K.RAIN:"手动拨斗"}.get(kind,"移动")
 	_text("按"+unit+"次数计分，使用提示单列辅助成绩。",638,265,590,22)
-	_text("每日完成送蓝包，每周满五天再送金盒。",638,308,585,23,TEAL)
+	var season := Store.Visits.winter(daily.day)
+	var bonus := "每日完成送蓝包，每周满五天再送金盒。"
+	if season>=0:
+		bonus = "初雪节 · 今日完成另送初雪背包和来信" if rewards.data.visits.winter<season else "初雪节 · 礼物已送达旅行手账"
+	_text(bonus,638,308,585,23,TEAL)
 	var line := "每日零点换题，可反复挑战。"
 	if rewards.data.scores and rewards.data.scores[0][0]==daily.day:
 		line = "今天已完成  ·  "+Daily.score_line(rewards.data.scores[0])

@@ -12,7 +12,7 @@ const CHAT := {
 	Speaker.MOUSE:["你帮我看看，这个苹果够咱俩吃几天？","演完戏我就想吃苹果。台下咔嚓一声，我差点忘了词儿。"],
 	Speaker.MAPLE:["嘘，别踩那块板子。底下有只小鸟刚睡着。","往里挪半步。对，从这儿刚好看见整条街的灯。"]
 }
-const POSES := [[&"idle",0,"站好"],[&"groom",0,"坐下"],[&"groom",2,"舔爪"],[&"swat",3,"挥爪"]]
+const POSES := [[&"idle",0,"站好"],[&"groom",0,"坐下"],[&"groom",2,"舔爪"],[&"swat",3,"挥爪"],[&"groom",4,"眯眼笑"]]
 const MapArt := preload("res://game/levels/windmill/windmill_art.gd")
 const Bank := preload("res://game/levels/windmill/roam_bank.gd")
 const Place := Bank.Place
@@ -52,7 +52,7 @@ func _ready() -> void:
 	touch_controls.activated.disconnect(_enable_touch_controls)
 	hud_layer.add_child(toolbar)
 	toolbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wardrobe.reload()
+	wardrobe.sync()
 	cleared = Memories.sync()
 	coast_unlocked = cleared>=2
 	_walk()
@@ -129,12 +129,15 @@ func _interact() -> void:
 	if who<0:
 		cat.touch_swat_requested = true
 		return
+	var friend := Store.Visits.partner(_companion(who))
+	wardrobe.visit("talk",friend)
+	var familiar: bool = friend>0 and wardrobe.data.visits.points[friend-1]>=2
 	if bank:
 		var key := _companion(who)
 		var source := Bank.Faces.face(key,bank.images)
 		var face := _portrait(source[0],source[1])
 		var turns: int = chats.get(key,0)
-		_show_line(key,face,Bank.LINES[who][turns%2])
+		_show_line(key,face,Store.Visits.LINES[friend] if familiar and turns%3==0 else Bank.LINES[who][turns%2])
 		chats[key] = turns+1
 		return
 	var n: int = chats.get(who,0)
@@ -144,6 +147,7 @@ func _interact() -> void:
 		elif 96 in wardrobe.data.outfit or 97 in wardrobe.data.outfit: line = "先别动！我看看你头上的花会不会招蝴蝶。"
 		elif cat.accessory.item>=84: line = "咱俩都打扮好了。快，趁风没把我的围巾吹走！"
 	elif who==Speaker.MAPLE: chapter.maple.play(&"peek")
+	if familiar and n%3==0: line = Store.Visits.LINES[friend]
 	chats[who] = n+1
 	_say(who,line)
 
@@ -340,7 +344,9 @@ func _camera() -> void:
 	_note(status)
 
 func _next_pose() -> void:
-	pose = (pose+1)%POSES.size()
+	var id := Store.Visits.partner(_companion(guest)) if together else 0
+	var unlocked: bool = id>0 and wardrobe.data.visits.points[id-1]>=6
+	pose = (pose+1)%(POSES.size() if unlocked else POSES.size()-1)
 	_camera()
 
 func _turn() -> void:
@@ -357,6 +363,14 @@ func _zoom(delta: float) -> void:
 
 func _together() -> void:
 	together = not together
+	status = ""
+	if together:
+		var id := Store.Visits.partner(_companion(guest))
+		var full: bool = id>0 and wardrobe.data.visits.points[id-1]>=8
+		if wardrobe.visit("pose",id):
+			status = _companion(guest)+("  ·  好朋友" if full else "  ·  好感 +1")
+		elif wardrobe.error: status = wardrobe.error
+	elif pose==POSES.size()-1: pose = 0
 	if bank:
 		var x: int = Bank.FRIENDS[bank.place][guest]
 		cat.position.x = Bank.X+x+110 if together else origin.x

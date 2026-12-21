@@ -4,6 +4,17 @@ extends "res://game/platform/services.gd"
 const PREFIX := "yy.market.v1."
 var sdk = JavaScriptBridge.get_interface("godotMiniGameBridgeV1")
 
+func has_bonus() -> bool:
+	return sdk is JavaScriptObject and sdk.hasBonus()
+
+func watch_bonus(host: Node) -> String:
+	if not has_bonus(): return "failed"
+	var job = sdk.watchBonus()
+	while job.state=="pending":
+		await host.get_tree().process_frame
+		if not is_instance_valid(host) or not host.is_inside_tree(): return "cancel"
+	return str(job.state)
+
 func pulse() -> void:
 	if sdk is JavaScriptObject: sdk.feedback()
 

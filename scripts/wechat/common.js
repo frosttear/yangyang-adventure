@@ -1,4 +1,29 @@
 function installCommon(sdk, api) {
+  // Opt in at build time. Loading the menu never starts an ad request.
+  let pendingBonus = false;
+  sdk.hasBonus = () => !!sdk.bonusUnit && typeof api.createRewardedVideoAd === "function";
+  sdk.watchBonus = () => {
+    const result = {state:"pending"};
+    if (!sdk.hasBonus() || pendingBonus) return {state:"failed"};
+    pendingBonus = true;
+    const finish = state => {
+      if (result.state !== "pending") return;
+      clearTimeout(timer);
+      result.state = state;
+      pendingBonus = false;
+    };
+    const timer = setTimeout(() => finish("failed"), 120000);
+    try {
+      sdk.createRewardedAd(sdk.bonusUnit, ok => {
+        if (!ok) return finish("failed");
+        if (result.state !== "pending") return;
+        try {
+          sdk.showRewardedAd((watched,error) => finish(watched === true && !error ? "complete" : error ? "failed" : "cancel"));
+        } catch (_) { finish("failed"); }
+      });
+    } catch (_) { finish("failed"); }
+    return result;
+  };
   sdk.watchGame = callback => {
     for (const [method, event] of [["onHide","hide"],["onShow","show"],["onMemoryWarning","memory"]]) {
       if (typeof api[method] === "function") api[method](() => callback(event));

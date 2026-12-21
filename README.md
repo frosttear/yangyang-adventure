@@ -192,3 +192,9 @@ YY_TEST_WX_ART="$PWD/build/wechat-cdn" XDG_DATA_HOME=$(mktemp -d) godot --headle
 4. Pages 每次发布只包含当前版本的文件。若替换图片且旧客户端仍在使用，需另行保留旧哈希图片，否则旧包清缓存后可能无法下载。
 
 自定义源站可以在 `.local` 或环境变量设置 `WX_CDN_BASE`，环境变量优先。此时自行上传 `build/wechat-cdn/` 的内容，测试命令去掉 `--edgeone`。显式传入空环境变量 `WX_CDN_BASE=''` 可切回本地分包。两种构建都会重建 `build/wechat`。
+
+### 伙伴委托与微信可选视频
+
+从主菜单进入「伙伴委托」查看每日和每周任务。在旅行手账的伙伴、来信和装扮页查看好感及套装奖励。旧档与跨周回归用 `godot-4.7.2 --headless -s references/visits.gd`，视频接口模拟用 `node references/bonus.cjs`。
+
+微信构建默认隐藏视频入口。仅在测试广告时通过环境变量或本机 .local 设置 WX_REWARD_AD_UNIT 后重新构建。入口位于旅行手账的邮包页，每日完整观看可额外领一个蓝包。真机验收需覆盖播放成功、途中关闭、无填充、重复点击与跨日，确认取消或失败不发奖，免费玩法始终可用。Web 不启用此接口。

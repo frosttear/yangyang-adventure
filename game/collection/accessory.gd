@@ -46,14 +46,24 @@ func _ear() -> void:
 			_star(Vector2(0,8),10)
 
 func _bag() -> void:
-	var cloth := Color(["#bc7141","#63906b","#b94336","#344882"][item-110])
+	var cloth := Color(["#bc7141","#63906b","#b94336","#344882","#bb6348","#457d9c"][item-110])
 	var trim := Color("#e6af65")
 	draw_polyline([Vector2(-10,-14),Vector2(-10,-22),Vector2(8,-22),Vector2(10,-13)],EDGE,6,true)
 	draw_polyline([Vector2(-10,-14),Vector2(-10,-22),Vector2(8,-22),Vector2(10,-13)],trim,3,true)
 	_shape([Vector2(-22,-16),Vector2(19,-16),Vector2(22,12),Vector2(16,18),Vector2(-16,18),Vector2(-22,12)],cloth.darkened(0.14))
 	_shape([Vector2(-22,-16),Vector2(19,-16),Vector2(21,-5),Vector2(0,5),Vector2(-22,-4)],cloth.lightened(0.18))
 	draw_line(Vector2(-16,13),Vector2(15,13),trim,1.6,true)
-	if item==113: _star(Vector2(0,2),10)
+	if item==115:
+		for i in 6:
+			var ray := Vector2.UP.rotated(i*TAU/6)
+			draw_line(Vector2.ZERO,ray*11,Color.WHITE,2.2,true)
+			for side in [-1,1]:
+				draw_line(ray*6,ray*6+ray.rotated(side*0.8)*4,Color.WHITE,1.6,true)
+	elif item==114:
+		draw_circle(Vector2(0,4),5,Color("#ffdda0"),true,-1,true)
+		for x in [-7,-2,3,8]:
+			draw_circle(Vector2(x,-6 if abs(x)<5 else -3),2.3,Color("#ffdda0"),true,-1,true)
+	elif item==113: _star(Vector2(0,2),10)
 	elif item==112:
 		draw_rect(Rect2(-11,-4,22,14),EDGE)
 		draw_rect(Rect2(-10,-3,20,12),Color("#fff1d2"))

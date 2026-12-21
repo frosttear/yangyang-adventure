@@ -86,7 +86,8 @@ func _ready() -> void:
 	Buttons.paint(album_entry,Buttons.TEAL)
 	var mail := preload("res://game/collection/collection.gd").new()
 	if mail.reload():
-		if mail.data.scores.is_empty() or mail.data.scores[0][0]<mail.today():
+		var weekly := mail.board()
+		if mail.data.scores.is_empty() or mail.data.scores[0][0]<mail.today() or (weekly.tasks==15 and not weekly.paid):
 			_notify_dot(errands)
 		if mail.stock(0) or mail.stock(1) or mail.stock(2) or memories>mail.data.ends or mail.data.new or mail.pending(memories,checkpoint):
 			_notify_dot(album_entry)
