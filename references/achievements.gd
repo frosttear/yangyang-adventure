@@ -18,6 +18,7 @@ func run() -> void:
 	assert(not store.claim(0) and not store.claim(20))
 	var old := Store.FRESH.duplicate(true)
 	old.erase("badges")
+	old.erase("starter")
 	old.erase("claimed")
 	old.items = range(106)
 	old.ends = 8
@@ -26,7 +27,7 @@ func run() -> void:
 	assert(store.reload() and store.pending(8,0))
 	T.Memories.remember(8)
 	assert(store.sync() and store.available()==13)
-	assert(store.data.gold==0 and store.data.stars==0)
+	assert(store.data.gold==0 and store.data.stars==Store.COST[1])
 	T.Save.trial = {"raw":PackedByteArray([1,1]),"ends":0,"wish":-1}
 	assert(not store.earn("box") and not store.claim(0))
 	T.Save.trial = {}
@@ -51,7 +52,7 @@ func run() -> void:
 	for i in 32: assert(store.record(12+i,2,true))
 	assert(store.available()==20)
 	wx.sdk.full = true
-	assert(not store.claim(0) and store.data.stars==0)
+	assert(not store.claim(0) and store.data.stars==Store.COST[1])
 	wx.sdk.full = false
 	var ui := Album.new()
 	root.add_child(ui)

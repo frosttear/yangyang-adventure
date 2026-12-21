@@ -493,6 +493,7 @@ func _show_story_text(title: String, body: String, button_label: String, action:
 
 
 func _show_market_ending_illustration() -> void:
+	preload("res://game/core/session_stats.gd").finish(1)
 	Memories.remember(1)
 	var shade := _open_story_layer()
 	shade.color = Color("#241913")

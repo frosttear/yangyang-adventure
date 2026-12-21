@@ -365,8 +365,10 @@ func _tap(cell: int) -> void:
 		round_won.emit()
 		message = ENDINGS[level] if mode==Mode.CLASSIC else "光序全部点亮了！"
 	elif remaining==0:
+		preload("res://game/core/session_stats.gd").exhausted += 1
 		message = "铜簧用完了，还有灯没亮。"
 	elif _hint_move(board,progress,tide).x<0:
+		preload("res://game/core/session_stats.gd").exhausted += 1
 		message = "找不到连续点亮的路线，试试撤销。"
 	elif guiding:
 		help_level = 3

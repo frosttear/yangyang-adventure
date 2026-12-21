@@ -1,4 +1,22 @@
 function installCommon(sdk, api) {
+  sdk.artReport = () => "";
+  // The WeChat chooser owns delivery. Never infer a successful share or grant rewards.
+  sdk.canShare = () => typeof api.shareAppMessage === "function";
+  sdk.shareCard = (title, jpeg) => {
+    if (!sdk.canShare()) return false;
+    try {
+      const card = {title};
+      if (jpeg) {
+        if (!api.env || !api.getFileSystemManager) return false;
+        const fs = api.getFileSystemManager();
+        const file = api.env.USER_DATA_PATH + "/yy-share.jpg";
+        fs.writeFileSync(file, jpeg, "base64");
+        card.imageUrl = file;
+      }
+      api.shareAppMessage(card);
+      return true;
+    } catch (_) { return false; }
+  };
   // Opt in at build time. Loading the menu never starts an ad request.
   let pendingBonus = false;
   sdk.hasBonus = () => !!sdk.bonusUnit && typeof api.createRewardedVideoAd === "function";

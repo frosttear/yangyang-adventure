@@ -3,6 +3,15 @@ extends RefCounted
 
 var walk_inset := 0.0
 
+func traffic_report() -> String:
+	return ""
+
+func can_share() -> bool:
+	return false
+
+func share_card(_title: String, _jpeg := PackedByteArray()) -> bool:
+	return false
+
 func has_bonus() -> bool:
 	return false
 
@@ -46,6 +55,11 @@ func read(path: String, limit := -1) -> PackedByteArray:
 
 # An empty record removes an optional save. Never overwrite a good record in place.
 func write(path: String, data: PackedByteArray) -> bool:
+	var ok := _write_data(path,data)
+	if not ok: preload("res://game/core/session_stats.gd").save_failures += 1
+	return ok
+
+func _write_data(path: String, data: PackedByteArray) -> bool:
 	if data.is_empty():
 		return not exists(path) or DirAccess.remove_absolute(path) == OK
 	var temp := path + ".tmp"

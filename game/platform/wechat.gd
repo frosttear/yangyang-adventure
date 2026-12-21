@@ -1,8 +1,21 @@
 extends "res://game/platform/services.gd"
 
 # The exporter installs this bridge before loading project.binary.
+const Stats := preload("res://game/core/session_stats.gd")
 const PREFIX := "yy.market.v1."
 var sdk = JavaScriptBridge.get_interface("godotMiniGameBridgeV1")
+
+func traffic_report() -> String:
+	if not sdk is JavaScriptObject: return ""
+	var cells := str(sdk.artReport()).split(",")
+	if cells.size()!=3: return ""
+	return "\n图片缓存命中 %s 次，下载尝试 %s 次，失败 %s 次（含重试）"%[cells[0],cells[1],cells[2]]
+
+func can_share() -> bool:
+	return sdk is JavaScriptObject and sdk.canShare()
+
+func share_card(title: String, jpeg := PackedByteArray()) -> bool:
+	return can_share() and sdk.shareCard(title,Marshalls.raw_to_base64(jpeg) if not jpeg.is_empty() else "")
 
 func has_bonus() -> bool:
 	return sdk is JavaScriptObject and sdk.hasBonus()
@@ -162,6 +175,11 @@ func read(path: String, limit := -1) -> PackedByteArray:
 	return encoded.hex_decode()
 
 func write(path: String, data: PackedByteArray) -> bool:
+	var ok := _write_data(path,data)
+	if not ok: Stats.save_failures += 1
+	return ok
+
+func _write_data(path: String, data: PackedByteArray) -> bool:
 	if sdk == null: return false
 	var key := _key(path)
 	var encoded := data.hex_encode()
@@ -200,6 +218,7 @@ func _charge_decode(frame: int, elapsed_us: int) -> void:
 
 func _art_failure(code: String, path: String) -> Texture2D:
 	windmill_error = code
+	Stats.failed(code)
 	if sdk != null and code in ["W03", "W04", "W06", "W07"]: sdk.invalidateWindmill(path.get_base_dir())
 	push_warning("[Windmill] %s %s" % [code, path])
 	return null
@@ -213,6 +232,7 @@ func prefetch_windmill(folder := "windmill") -> void:
 	if sdk != null: sdk.loadWindmill(true, folder)
 
 func texture(host: Node, path: String) -> Texture2D:
+	var requested := Time.get_ticks_msec()
 	var folder := path.get_base_dir()
 	if folder not in BOOKS and folder != "album":
 		return super.texture(host, path)
@@ -259,6 +279,8 @@ func texture(host: Node, path: String) -> Texture2D:
 	var decoded_at := Time.get_ticks_usec()
 	var texture := ImageTexture.create_from_image(image)
 	var finished := Time.get_ticks_usec()
+	Stats.pictures += 1
+	Stats.peak_image_ms = maxi(Stats.peak_image_ms,Time.get_ticks_msec()-requested)
 	_charge_decode(Engine.get_process_frames(), finished - read_at)
 	print("[Windmill] ", path, " read/decode/upload us=", read_at-start, "/", decoded_at-read_at, "/", finished-decoded_at)
 	if path in COMMON: common_textures[path] = texture

@@ -88,9 +88,11 @@ async function wait(job) {
   const before = count;
   assert.equal((await wait(sdk.readWindmill(path))).state,"ready");
   assert.equal(count,before);
+  assert.equal(sdk.artReport(),"1,0,0");
   disk.set(local,new ArrayBuffer(entries[path].size));
   assert.equal((await wait(sdk.readWindmill(path))).state,"failed");
   assert.equal(count,before+3);
+  assert.equal(sdk.artReport(),"1,3,3");
   offline = false;
   full = corrupt = true;
   assert.equal((await wait(sdk.readWindmill(path))).state,"ready");

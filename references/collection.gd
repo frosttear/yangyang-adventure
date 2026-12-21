@@ -51,7 +51,7 @@ func run() -> void:
 	all.gold = 1
 	assert(store._commit(all))
 	assert(not store.equip(99) and store.exchange(99) and not store.exchange(99))
-	assert(store.data.stars==0 and store.equip(99) and not store.equip(100))
+	assert(store.data.stars==Store.COST[1] and store.equip(99) and not store.equip(100))
 	assert(store.reload() and store.data.wear==99 and Save.bytes()==before)
 	var cat := preload("res://game/actors/cat.gd").new()
 	root.add_child(cat)

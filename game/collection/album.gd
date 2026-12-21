@@ -20,6 +20,7 @@ const Badges := Store.Badges
 var badge := 0
 var store := Store.new()
 var sheet := Control.new()
+var guide_tab := -1
 var open_festival_letter := false
 var tab := 0
 var page := 0
@@ -67,6 +68,7 @@ func _ready() -> void:
 	add_child(sheet)
 	get_window().size_changed.connect(_layout,CONNECT_DEFERRED)
 	_layout()
+	if guide_tab>=0: _navigate(guide_tab)
 	var timer := Timer.new()
 	add_child(timer)
 	timer.timeout.connect(_midnight)
@@ -241,7 +243,7 @@ func _retry() -> void:
 
 func _mail() -> void:
 	if results:
-		_text(left,"收藏达标，另送金色礼盒！" if milestone else "来自小镇的礼物",Rect2(0,14,620,50),31,GREEN)
+		_text(left,("收集十件！金盒和 25 星屑已送达" if store.data.milestones==1 else "收藏达标，另送金色礼盒！") if milestone else "来自小镇的礼物",Rect2(0,14,620,50),31,GREEN)
 		var gifts: Array = store.data.latest
 		for i in gifts.size():
 			var row := i/3
@@ -357,6 +359,13 @@ func _lift(f: float) -> void:
 	parcel.scale = Vector2.ONE*(1+0.18*f)
 	parcel.modulate.a = 1-f*f
 
+func _share_collectible() -> void:
+	if selected not in store.data.items: return
+	var ok := Store.Platform.current.share_card("羊羊的旅行手账 · 我收集到了「"+C.NAMES[selected]+"」！")
+	if not ok:
+		for child in right.get_children()+left.get_children():
+			if child is Button and child.text=="分享收藏": child.text = "重试分享"
+
 func _rules() -> void:
 	_text(left,"盲盒里有什么？",Rect2(0,18,620,48),32,GREEN)
 	_text(left,"品质　　　 基础概率　　 重复所得　　 兑换",Rect2(0,82,620,42),23)
@@ -369,7 +378,7 @@ func _rules() -> void:
 	for i in 3:
 		var quality: String = C.RANK[i+2]+("或以上" if i<2 else "")
 		_text(right,"最多再拆 %d 件，必得 %s"%[Store.PITY[i]-store.data.pity[i],quality],Rect2(0,83+i*53,620,48),25,C.INK[i+2])
-	_text(right,"所有盲盒累计计数，抽到对应或更高品质后重计。\n同品质等概率。蓝包、金盒若前面没出保底品质，\n最后一件至少为稀有、史诗，取更高的保底。\n\n免费领取，首次打开手账送蓝包。\n北京时间零点换日，周一重新累计首胜天数。",Rect2(8,237,604,208),22)
+	_text(right,"所有盲盒累计计数，抽到对应或更高品质后重计。\n同品质等概率。蓝包、金盒若前面没出保底品质，\n最后一件至少为稀有、史诗，取更高的保底。\n\n首次打开送蓝包，收集十件另送 25 星屑。\n北京时间零点换日，周一重新累计首胜天数。",Rect2(8,237,604,208),22)
 
 func _card(parent: Control,id: int,r: Rect2,note := "") -> void:
 	var rank := C.rank(id)
@@ -469,7 +478,9 @@ func _book() -> void:
 	else:
 		for id in ids:
 			if id in store.data.items: total += 1
-		_text(left,"%s    %d / %d"%[C.PAGES[page],total,ids.size()],Rect2(0,12,620,55),29,GREEN)
+		var share_sticker: bool = tab==1 and selected in store.data.items and Platform.current.can_share()
+		_text(left,"%s    %d / %d"%[C.PAGES[page],total,ids.size()],Rect2(0,12,416 if share_sticker else 620,55),29,GREEN)
+		if share_sticker: _button(left,"分享收藏",Rect2(414,9,181,56),_share_collectible,Buttons.PAPER)
 		var cols := 5 if ids.size()==10 else (3 if page==12 else 4)
 		var step := 590.0/cols
 		for i in ids.size():
@@ -509,7 +520,9 @@ func _book() -> void:
 		for part in store.data.outfit:
 			if C.slot(part)==C.slot(selected): wearing = C.NAMES[part]
 		_text(right,C.SLOTS[C.slot(selected)]+" · 当前佩戴 "+wearing,Rect2(0,305,620,49))
-		_button(right,"取下装扮" if selected in store.data.outfit else "给羊羊戴上",Rect2(140,367,340,68),_equip)
+		var share := Store.Platform.current.can_share()
+		_button(right,"取下装扮" if selected in store.data.outfit else "给羊羊戴上",Rect2(32 if share else 140,367,340,68),_equip)
+		if share: _button(right,"分享收藏",Rect2(384,367,204,68),_share_collectible,Buttons.PAPER)
 	elif page==12:
 		_text(right,C.PHOTO_NOTES[selected-100],Rect2(0,305,620,49))
 		_button(right,"放大照片",Rect2(140,367,340,68),_zoom)

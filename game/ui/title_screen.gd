@@ -14,6 +14,7 @@ const STREET := "res://game/levels/market/market_scene.tscn"
 const Store := preload("res://game/collection/collection.gd")
 var season: Button
 var season_day := -1
+var welcome := preload("res://game/ui/welcome.gd").new()
 var starting := false
 var idle_timer: Timer
 var cancel_start: Button
@@ -52,6 +53,7 @@ func _ready() -> void:
 	logo.size = Vector2(516, 144)
 	add_child(logo)
 	_add_version()
+	preload("res://game/core/session_stats.gd").ready_menu()
 
 	var checkpoint := ChapterSave.load_checkpoint()
 	var resume: Button
@@ -63,7 +65,7 @@ func _ready() -> void:
 	if resume:
 		start.pressed.connect(_confirm_start.bind(resume))
 	else:
-		start.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.NONE))
+		start.pressed.connect(_first_trip)
 	replay_button = _menu_button("章节重玩")
 	replay_button.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	replay_button.pressed.connect(_show_chapters)
@@ -93,7 +95,10 @@ func _ready() -> void:
 	timer.timeout.connect(_season_tick)
 	timer.start(2.0)
 	var mail := preload("res://game/collection/collection.gd").new()
+	welcome.load_state(resume!=null or memories>0 or Platform.current.exists(Store.PATH))
 	if mail.reload():
+		var tip := welcome.next_tip(mail.data)
+		if tip>=0: _guide.call_deferred(tip)
 		var weekly := mail.board()
 		if mail.data.scores.is_empty() or mail.data.scores[0][0]<mail.today() or (weekly.tasks==15 and not weekly.paid):
 			_notify_dot(errands)
@@ -158,6 +163,53 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif cancel_start and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		cancel_start.pressed.emit()
+
+
+func _first_trip() -> void:
+	if welcome.seen & 1: _start_game(ChapterSave.Checkpoint.NONE)
+	else: _guide(0)
+
+func _guide(index: int) -> void:
+	if index<0 or starting or cancel_start or not options.is_visible_in_tree(): return
+	var menu := get_children().filter(func(child): return child is Button and child.visible)
+	for item in menu: item.hide()
+	var shade := ColorRect.new()
+	shade.color = Color("#291e17db")
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var card := Panel.new()
+	card.add_theme_stylebox_override("panel",_button_style(Color("#fff0ce")))
+	shade.add_child(card)
+	card.size = Vector2(720,338)
+	var tip: Array = welcome.TIPS[index]
+	_picker_label(card,tip[0],Rect2(42,22,636,66),35,Color("#246159"))
+	_picker_label(card,tip[1],Rect2(42,89,636,116),26,Color("#503526"))
+	responsive_popup = card
+	_fit_popup(card)
+	for i in 3:
+		var button := _menu_button(["跳过全部","返回菜单" if index==0 else "知道了",tip[2]][i])
+		button.reparent(card,false)
+		button.add_theme_font_size_override("font_size",26)
+		button.size = Vector2(204,72)
+		button.position = Vector2(36+i*222,232)
+		if i==1: cancel_start = button
+		if i==2: Buttons.apply(button,true)
+		button.pressed.connect(func():
+			if not shade.visible: return
+			welcome.finish(index,i==0)
+			shade.hide()
+			shade.queue_free()
+			cancel_start = null
+			responsive_popup = null
+			for item in menu: item.show()
+			title_buttons[0].grab_focus()
+			if index==0 and i!=1:
+				_start_game(ChapterSave.Checkpoint.NONE)
+			elif i==2:
+				var album: Node = load("res://game/collection/album.gd").new()
+				album.guide_tab = tip[3]
+				get_tree().change_scene_to_node(album))
+	cancel_start.grab_focus()
 
 
 func _confirm_start(resume: Button) -> void:
@@ -494,6 +546,8 @@ func _start_game(checkpoint: ChapterSave.Checkpoint, replay := false, detail := 
 		book_root.initial_loading = loading
 		tree.change_scene_to_node(book_root)
 		return
+	if checkpoint<ChapterSave.Checkpoint.WINDMILL and not roam:
+		tree.scene_changed.connect(func(): preload("res://game/core/session_stats.gd").loaded("第一关",Time.get_ticks_msec()-started_ms),CONNECT_ONE_SHOT)
 	if loading: tree.scene_changed.connect(loading.finish, CONNECT_ONE_SHOT)
 	if roam:
 		tree.change_scene_to_node(load("res://game/levels/market/roam.gd").new())

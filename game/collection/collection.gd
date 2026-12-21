@@ -13,7 +13,7 @@ const MILESTONES := [10,30,60,90,106]
 const Badges := preload("res://game/collection/achievements.gd")
 const Friends := preload("res://game/collection/companions.gd")
 const Visits := preload("res://game/collection/visits.gd")
-const FRESH := {"park":0,"classic":0,"visits":Visits.FRESH,"letters":[],"badges":[],"claimed":[],"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"outfit":[],"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
+const FRESH := {"starter":false,"park":0,"classic":0,"visits":Visits.FRESH,"letters":[],"badges":[],"claimed":[],"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"outfit":[],"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
 var data := FRESH.duplicate(true)
 var error := ""
 var rng := RandomNumberGenerator.new()
@@ -30,6 +30,8 @@ static func _integer(n, lo: int, hi: int) -> bool:
 
 static func _valid(d) -> bool:
 	if not d is Dictionary: return false
+	if not d.has("starter"): d.starter = false
+	if not d.starter is bool: return false
 	if not d.has("park") and not d.has("classic"):
 		d.park = 0
 		d.classic = 0
@@ -131,9 +133,7 @@ static func _milestone(d: Dictionary) -> bool:
 func _commit(next: Dictionary) -> bool:
 	Badges.update(next,next.ends,false)
 	Friends.catch_up(next)
-	while _milestone(next):
-		next.milestones += 1
-		next.gold += 1
+	_collection_rewards(next)
 	var raw := JSON.stringify(next).to_utf8_buffer()
 	if not Platform.current.write(PATH,raw):
 		error = "手账保存失败，奖励未扣除。请重试。"
@@ -142,12 +142,20 @@ func _commit(next: Dictionary) -> bool:
 	data = next
 	return true
 
+static func _collection_rewards(next: Dictionary) -> void:
+	while _milestone(next):
+		next.milestones += 1
+		next.gold += 1
+	if next.milestones>0 and not next.starter:
+		next.starter = true
+		next.stars += COST[1]
+
 func sync() -> bool:
 	if not reload(): return false
 	var ends := Memories.sync()
 	var next := data.duplicate(true)
 	Badges.update(next,ends,Memories.Save.load_checkpoint()>=Memories.Save.Checkpoint.MARKET_OPENED)
-	if ends<=data.ends and not _milestone(data) and next.badges==data.badges: return true
+	if ends<=data.ends and (data.starter or data.milestones==0) and not _milestone(data) and next.badges==data.badges: return true
 	next.gold += maxi(0,ends-next.ends)
 	next.ends = maxi(ends,next.ends)
 	return _commit(next)

@@ -103,6 +103,7 @@ func _required_art(_stage: int) -> Array:
 	return art.names
 
 func _load_art(required: Array, ready_action: Callable) -> void:
+	var load_start := Time.get_ticks_msec()
 	busy = true
 	loading = "正在加载" + level_name
 	queue_redraw()
@@ -128,6 +129,7 @@ func _load_art(required: Array, ready_action: Callable) -> void:
 		return
 	loading = ""
 	busy = false
+	preload("res://game/core/session_stats.gd").loaded(level_name,Time.get_ticks_msec()-load_start)
 	ready_action.call()
 	loading_progress.emit(required.size(), required.size())
 	loading_finished.emit()

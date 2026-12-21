@@ -115,6 +115,7 @@ func _action(caption: String, action: Callable, danger := false) -> Button:
 
 
 func _next_clue(button: Button, clue: Label, parts: PackedStringArray) -> void:
+	preload("res://game/core/session_stats.gd").hints += 1
 	var tier := int(button.get_meta("tier",0))
 	if tier >= parts.size(): return
 	clue.text = "线索 · " + parts[tier]

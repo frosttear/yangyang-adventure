@@ -192,6 +192,7 @@ func _start_book(story: Control, detail: Vector2i, art: RefCounted, level: Chapt
 	story.checkpoint.connect(func(data: Vector2i) -> void:
 		if data.x==ending:
 			var number := level-ChapterSave.Checkpoint.WINDMILL+2
+			if detail.x!=ending: preload("res://game/core/session_stats.gd").finish(number)
 			Memories.remember(number)
 			if detail.x!=ending and level!=ChapterSave.Checkpoint.FIRST_SNOW:
 				EndingCamera.play_story(story,story.buttons,number,art.textures)

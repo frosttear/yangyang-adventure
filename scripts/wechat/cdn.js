@@ -2,6 +2,8 @@
 // the game, so a hot cache works without any network or manifest request.
 function installWindmill(sdk, api, manifest) {
   installCommon(sdk, api);
+  const traffic = {hits:0, attempts:0, failures:0};
+  sdk.artReport = () => [traffic.hits, traffic.attempts, traffic.failures].join(",");
   const fs = api.getFileSystemManager();
   const root = api.env.USER_DATA_PATH + "/";
   const prefix = "yy-art-";
@@ -155,6 +157,7 @@ function installWindmill(sdk, api, manifest) {
     try {
       const cached = await call(fs, "readFile", {filePath:entry.local}, 2000);
       const data = checked(cached.data,entry);
+      traffic.hits++;
       touch(entry.local);
       return data;
     } catch (err) {
@@ -165,8 +168,10 @@ function installWindmill(sdk, api, manifest) {
     let primary;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
+        traffic.attempts++;
         return await download(entry,attempt);
       } catch (error) {
+        traffic.failures++;
         const reason = classify(error);
         if (!attempt) primary = reason;
         console.warn("[Windmill] CDN", entry.path, attempt+1, reason.artCode, reason.message);

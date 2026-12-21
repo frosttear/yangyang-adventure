@@ -27,6 +27,7 @@ var title_label: Label
 var note_label: Label
 var album_back: Button
 var viewer_back: Button
+var viewer_share: Button
 var viewer_replay: Button
 var viewer_credits: Button
 var portrait_album := false
@@ -152,11 +153,21 @@ func _select(i: int) -> void:
 	viewer.color = Color("#241913")
 	add_child(viewer)
 	viewer_back = _button(viewer,"返回回顾",Rect2(25,461,170,66),_back)
+	if preload("res://game/platform/platform.gd").current.can_share():
+		viewer_share = _button(viewer,"分享场景",Rect2(0,0,190,66),_share_scene)
 	viewer_replay = _button(viewer,"再看一次",Rect2(1085,461,170,66),_select.bind(i))
 	if i+1==Camera.Level.WINTER:
 		viewer_credits = _button(viewer,"演出表与致谢",Rect2(521,461,238,66),_credits)
 	_layout_viewer()
 	Camera.mount(viewer,pictures[i],i+1,viewer_back,false,dock)
+
+func _share_scene() -> void:
+	var img: Image = pictures[current].get_image()
+	if not img or img.is_empty(): return
+	if img.is_compressed() and img.decompress()!=OK: return
+	img.resize(900,maxi(1,roundi(900.0*img.get_height()/img.get_width())),Image.INTERPOLATE_BILINEAR)
+	var ok := preload("res://game/platform/platform.gd").current.share_card("羊羊大冒险 · "+SCENES[current][0],img.save_jpg_to_buffer(0.86))
+	viewer_share.text = "分享场景" if ok else "重试分享"
 
 func _credits() -> void:
 	preload("res://game/ui/closing_album.gd").show_album(viewer,pictures[current],"返回回顾",_back)
@@ -216,6 +227,9 @@ func _layout_viewer() -> void:
 	var portrait := viewport.y > viewport.x
 	var design_size := viewport if portrait else Vector2(1280,548)
 	viewer.size = design_size
+	if is_instance_valid(viewer_share):
+		viewer_share.position = Vector2(265,design_size.y-172) if portrait else Vector2(1007,425)
+		viewer_share.size = Vector2(190 if portrait else 240,66)
 	viewer_back.position = Vector2(20,design_size.y-88) if portrait else Vector2(1007,335)
 	viewer_back.size = Vector2(190,66) if portrait else Vector2(240,66)
 	viewer_replay.position = Vector2(510,design_size.y-88) if portrait else Vector2(1007,155 if is_instance_valid(viewer_credits) else 245)

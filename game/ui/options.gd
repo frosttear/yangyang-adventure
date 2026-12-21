@@ -4,14 +4,14 @@ const Prefs := preload("res://game/core/preferences.gd")
 const Style := preload("res://game/ui/button_style.gd")
 const FontUI := preload("res://assets/ui/town-ui.otf")
 const Names := ["背景音乐","环境与音效","摇杆灵敏度","按键不透明度","对白停留时间","触控振动"]
-const About := ["制作与致谢","隐私说明","第三方许可"]
+const About := ["制作与致谢","隐私说明","第三方许可","运行诊断"]
 const Privacy := """冒险进度、手账、设置和自动备份保存在当前设备。清除应用数据可能同时删除备份。导出或分享存档会包含进度、收藏和委托记录，请妥善保管。
 
 联网加载插画时，资源服务器会收到网络地址和所请求的文件路径。已缓存的插画可重复使用。
 
 微信版打开或刷新好友榜时同步本周正式成绩，在微信开放数据域显示好友昵称、头像和成绩。无需打开好友榜也能游玩。
 
-选择保存合影时，微信可能请求写入相册。拒绝后仍能继续游戏。存档工具只在主动复制、粘贴或导入导出时使用相关功能。"""
+选择保存合影时，微信可能请求写入相册。拒绝后仍能继续游戏。运行诊断仅在本次运行中汇总耗时、错误次数和游玩次数，不上传。主动分享会将所选图片或文字交给微信，图片分享会在设备临时保存一张分享图。存档工具只在主动复制、粘贴或导入导出时使用相关功能。"""
 var page := -1
 var notice := ""
 var panel := Panel.new()
@@ -80,6 +80,7 @@ func _render() -> void:
 	var tall := h>w
 	_label("游戏设置" if page<0 else About[page],Rect2(16,12,225,68),34)
 	_button("返回主菜单" if page<0 else "返回设置",Rect2(w-201,16,175,58),_back,true)
+	if page<0: _button("运行诊断",Rect2(w-376,16,162,58),_show.bind(3))
 	if page>=0:
 		var text := RichTextLabel.new()
 		text.position = Vector2(38,96)
@@ -122,6 +123,7 @@ func _save(next: Array) -> void:
 	_render()
 
 func _article() -> String:
+	if page==3: return version+"\n"+preload("res://game/core/session_stats.gd").summary()+Prefs.Platform.current.traffic_report()
 	if page==1: return Privacy
 	if page==2:
 		var notices := "Godot Engine\n"+Engine.get_license_text()+"\n\nNoto Sans CJK SC\nCopyright 2014-2021 Adobe (http://www.adobe.com/).\nCopyright 2010-2012 Google Corporation\n\nZCOOL KuaiLe\n"+FileAccess.get_file_as_string("res://assets/ui/title-logo-OFL.txt")

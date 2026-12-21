@@ -339,8 +339,13 @@ func _camera() -> void:
 	_button("放大",512,110,_zoom.bind(0.5)).disabled = zoom>=_zoom_limit()
 	var invite := _button("原位" if together else ("和"+_companion(guest)+"合影" if guest>=0 else "靠近伙伴合影"),634,206,_together)
 	invite.disabled = guest<0
-	_button("保存照片",852,168,_capture,true)
-	_button("返回",1032,140,_walk)
+	if Platform.current.can_share():
+		_button("保存",852,104,_capture,true)
+		_button("分享",968,104,_capture.bind(true))
+		_button("返回",1084,104,_walk)
+	else:
+		_button("保存照片",852,168,_capture,true)
+		_button("返回",1032,140,_walk)
 	_note(status)
 
 func _next_pose() -> void:
@@ -382,7 +387,7 @@ func _together() -> void:
 	cat.sprite.flip_h = guest not in [Speaker.ZAIZAI,Speaker.BEAR] if together else facing
 	_camera()
 
-func _capture() -> void:
+func _capture(share := false) -> void:
 	if busy: return
 	busy = true
 	hud_layer.hide()
@@ -402,6 +407,11 @@ func _capture() -> void:
 	if height<image.get_height(): image.crop(image.get_width(),height)
 	# The browser stretches the backing store to fit its CSS scene.
 	if image.get_size()!=Vector2i(1280,548): image.resize(1280,548,Image.INTERPOLATE_BILINEAR)
+	if share:
+		var title := "羊羊和"+_companion(guest)+"的合影" if together else "看，羊羊今天穿这身！"
+		image.resize(960,411,Image.INTERPOLATE_BILINEAR)
+		_saved("" if Platform.current.share_card(title,image.save_jpg_to_buffer(0.86)) else "暂时无法分享，请稍后重试")
+		return
 	for child in toolbar.get_children():
 		if child is Button: child.disabled = true
 	status = ""

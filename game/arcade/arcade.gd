@@ -1,5 +1,6 @@
 extends "res://game/levels/snow/snow.gd"
 
+const Stats := preload("res://game/core/session_stats.gd")
 const Store := preload("res://game/collection/collection.gd")
 var rewards := Store.new()
 
@@ -19,6 +20,7 @@ var counted := false
 
 func _round_started() -> void:
 	counted = false
+	if not daily: Stats.plays += 1
 
 func _award() -> void:
 	if not daily and counted: return
@@ -57,6 +59,7 @@ func _award() -> void:
 		if rewards.error: daily_note = "保存失败，请重试"
 		return
 	counted = rewards.win(_today(),true,kind==K.CLASSIC)
+	if counted: Stats.victories += 1
 
 const Generator := preload("res://game/arcade/arcade_puzzles.gd")
 const K := Generator.Kind
@@ -342,7 +345,6 @@ func _begin_play() -> void:
 
 func _new_round() -> void:
 	if (not daily and (not _unlocked(kind) or not _difficulty_open(level))) or active_round: return
-	_round_started()
 	if daily:
 		if daily.day!=_today():
 			playing = false
@@ -359,6 +361,8 @@ func _new_round() -> void:
 		cache.start(self)
 		_refresh()
 		return
+	if kind not in [K.CLASSIC,K.TIDAL,K.MIRROR,K.RAIN,K.POINTS,K.RAIL,K.HIDE,K.QUIET]:
+		_round_started()
 	if kind >= K.BRIDGE:
 		_launch_round()
 		return
@@ -430,7 +434,9 @@ func _won() -> bool:
 	return mill.solved() if kind==K.BOX else game.solved()
 
 func _tools(i: int) -> void:
-	if i==1: _restart()
+	if i==1:
+		Stats.restarts += 1
+		_restart()
 	elif kind==K.HANOI:
 		game.undo()
 		game.selected = -1
@@ -711,7 +717,7 @@ func _clear_rig() -> void:
 		rig = null
 
 func _water_round(trial: bool) -> void:
-	_round_started()
+	if trial or level!=2: _round_started()
 	_clear_rig()
 	var choices := [0,1,2,3,5,6,7] if trial else [0,1,3,4,5,6]
 	choices.erase(last_setting)
@@ -786,6 +792,22 @@ func _daily_controls() -> void:
 	var caption := "接受委托" if ready else ("加载中" if cache.pending else "重新加载")
 	_button(caption,Rect2(info_offset+Vector2(891,413),Vector2(330,62)),_new_round,true).disabled = not ready and cache.pending>0
 
+	if _score_shareable():
+		_button("分享今日成绩",Rect2(info_offset+Vector2(634,413),Vector2(236,62)),_share_daily)
+
+func _score_shareable() -> bool:
+	return Store.Platform.current.can_share() and not rewards.data.scores.is_empty() and rewards.data.scores[0][0]==daily.day
+
+func _share_daily() -> void:
+	if daily.day!=_today():
+		_check_date()
+		return
+	if not _score_shareable(): return
+	var score: String = Daily.score_line(rewards.data.scores[0])
+	if not Store.Platform.current.share_card("羊羊的每日委托 · "+Daily.date_label(daily.day)+" · "+score):
+		daily_note = "暂时无法分享，请稍后重试"
+		_refresh()
+
 func _draw_daily() -> void:
 	if ranking:
 		_draw_rank()
@@ -823,9 +845,9 @@ func _draw_daily() -> void:
 	_text(bonus,638,308,585,23,TEAL)
 	var line := "每日零点换题，可反复挑战。"
 	if rewards.data.scores and rewards.data.scores[0][0]==daily.day:
-		line = "今天已完成  ·  "+Daily.score_line(rewards.data.scores[0])
+		line = ("本周 %d 天  ·  "%rewards.week_count(daily.day) if _score_shareable() else "今天已完成  ·  ")+Daily.score_line(rewards.data.scores[0])
 	_text(daily_note if daily_note else line,638,365,590,23)
-	_label("本周已完成 %d 天"%rewards.week_count(daily.day),Vector2(619,454),260,22,TEAL)
+	if not _score_shareable(): _label("本周已完成 %d 天"%rewards.week_count(daily.day),Vector2(619,454),260,22,TEAL)
 
 var ranking := false
 var rank_week := false
