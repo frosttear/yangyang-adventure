@@ -166,7 +166,7 @@ func _share_scene() -> void:
 	if not img or img.is_empty(): return
 	if img.is_compressed() and img.decompress()!=OK: return
 	img.resize(900,maxi(1,roundi(900.0*img.get_height()/img.get_width())),Image.INTERPOLATE_BILINEAR)
-	var ok := preload("res://game/platform/platform.gd").current.share_card("羊羊大冒险 · "+SCENES[current][0],img.save_jpg_to_buffer(0.86))
+	var ok := preload("res://game/platform/platform.gd").current.share_card("羊羊来解谜 · "+SCENES[current][0],img.save_jpg_to_buffer(0.86))
 	viewer_share.text = "分享场景" if ok else "重试分享"
 
 func _credits() -> void:

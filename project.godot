@@ -1,7 +1,13 @@
 config_version=5
 
 [application]
-config/name="羊羊大冒险"
+config/name="羊羊来解谜"
+config/use_custom_user_dir=true
+config/use_custom_user_dir.web=false
+config/use_custom_user_dir.android=false
+config/use_custom_user_dir.ios=false
+config/custom_user_dir_name="Godot/app_userdata/羊羊大冒险"
+config/custom_user_dir_name.linux="godot/app_userdata/羊羊大冒险"
 config/version="0.8.0"
 run/main_scene="res://game/ui/title_screen.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")

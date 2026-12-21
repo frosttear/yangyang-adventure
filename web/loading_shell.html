@@ -114,6 +114,26 @@
 		#loading-title span:nth-child(3) { color: #ff9a85; }
 		#loading-title span:nth-child(4) { color: #a9e5d0; transform: translateY(.04em) rotate(5deg); }
 		#loading-title span:nth-child(5) { color: #c8e9a0; transform: translateY(.22em) rotate(11deg); }
+		#loading-title span:nth-child(4)::before {
+			content: ""; position: absolute; top: -.31em; left: .04em;
+			width: .32em; height: .32em; background: #ffbd3e;
+			clip-path: polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);
+		}
+		@media (prefers-reduced-motion: no-preference) {
+			#loading-title span:nth-child(4)::before { animation: glint 1.6s ease-in-out infinite alternate; }
+		}
+		@keyframes glint { to { transform: scale(.55) rotate(12deg); } }
+		#loading-title span:nth-child(5)::before {
+			content: ""; position: absolute; left: 1em; top: -.20em;
+			width: .35em; height: .35em; border-radius: 50%; border: .06em solid #ffc767;
+			background: radial-gradient(circle at 29% 30%,white 13%, #97d7df 20%);
+			box-shadow: 0 0 0 .04em #522e45, inset 0 0 0 .025em #522e45;
+		}
+		#loading-title span:nth-child(5)::after {
+			content: ""; position: absolute; left: 1.39em; top: .15em;
+			width: .32em; height: .09em; border-radius: .06em; background: #b76946;
+			transform-origin: left; transform: rotate(28deg); box-shadow: 0 0 0 .035em #522e45;
+		}
 		.portrait #slides {
 			position: relative; grid-area: 2 / 1; width: min(87%, 570px); height: 100%;
 			box-sizing: border-box; background: #edcf9f;
@@ -159,7 +179,7 @@
 	</div>
 	</div>
 	<div id="status">
-		<div id="loading-title" aria-label="羊羊大冒险"><span>羊</span><span>羊</span><span>大</span><span>冒</span><span>险</span></div>
+		<div id="loading-title" aria-label="羊羊来解谜"><span>羊</span><span>羊</span><span>来</span><span>解</span><span>谜</span></div>
 		<div id="slides"></div>
 		<div id="postmark" aria-hidden="true"></div>
 		<div id="scene-name"></div>

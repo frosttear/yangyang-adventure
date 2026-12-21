@@ -130,7 +130,7 @@ func _article() -> String:
 		if OS.has_feature("wechat"):
 			notices += "\n\nGodot Mini Game\n"+FileAccess.get_file_as_string("res://adapter-license.txt")
 		return notices
-	var content := "羊羊大冒险   ·   第一季     "+version+"\n"
+	var content := "羊羊来解谜   ·   第一季     "+version+"\n"
 	for section in preload("res://game/ui/closing_album.gd").PAGES:
 		content += "\n"+section[2]+"\n"
 		for line in section[3]:
