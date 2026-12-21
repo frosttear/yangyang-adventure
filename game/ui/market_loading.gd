@@ -73,6 +73,16 @@ func show_progress(done: int, total: int) -> void:
 	_progress(float(done) / total)
 
 
+func prepare_section(section: String) -> void:
+	label.text = "正在打开%s…" % section
+	# Menu scripts load synchronously. Present the card without a fake percentage.
+	fill.get_parent().self_modulate.a = 0
+	_progress(0.5)
+	fill.hide()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
 func prepare(book: int) -> void:
 	if book >= 0:
 		book_name = "第%s关" % "二三四五六七八"[book]

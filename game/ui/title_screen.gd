@@ -104,7 +104,7 @@ func _ready() -> void:
 			_notify_dot(errands)
 		if mail.stock(0) or mail.stock(1) or mail.stock(2) or memories>mail.data.ends or mail.data.new or mail.pending(memories,checkpoint):
 			_notify_dot(album_entry)
-	album_entry.pressed.connect(func(): get_tree().change_scene_to_node(load("res://game/collection/album.gd").new()))
+	album_entry.pressed.connect(_open_section.bind("旅行手账"))
 	options = _menu_button("设置")
 	options.add_theme_font_size_override("font_size",24)
 	options.size = Vector2(140,56)
@@ -121,6 +121,9 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if starting:
+		get_viewport().set_input_as_handled()
+		return
 	if idle_timer and not starting and (event is InputEventKey or event is InputEventScreenTouch or event is InputEventMouseButton):
 		idle_timer.start()
 
@@ -206,9 +209,7 @@ func _guide(index: int) -> void:
 			if index==0 and i!=1:
 				_start_game(ChapterSave.Checkpoint.NONE)
 			elif i==2:
-				var album: Node = load("res://game/collection/album.gd").new()
-				album.guide_tab = tip[3]
-				get_tree().change_scene_to_node(album))
+				_open_section("旅行手账", {"guide_tab": tip[3]}))
 	cancel_start.grab_focus()
 
 
@@ -357,10 +358,7 @@ func _festival() -> void:
 		if season_day!=Store.today():
 			cancel_start.pressed.emit()
 		elif done:
-			var album: Node = load("res://game/collection/album.gd").new()
-			album.tab = 7
-			album.open_festival_letter = true
-			get_tree().change_scene_to_node(album)
+			_open_section("旅行手账", {"tab": 7, "open_festival_letter": true})
 		else: _show_arcade(true))
 	responsive_popup = card
 	_fit_popup(card)
@@ -377,9 +375,27 @@ func _festival() -> void:
 	cancel_start.grab_focus()
 
 func _show_arcade(direct := false) -> void:
-	var arcade: Node = load("res://game/arcade/arcade.gd").new()
-	arcade.direct_daily = direct
-	get_tree().change_scene_to_node(arcade)
+	_open_section("伙伴委托" if direct else "小游戏乐园", {"direct_daily": direct})
+
+
+func _open_section(section: String, params := {}) -> void:
+	if starting: return
+	starting = true
+	var tree := get_tree()
+	var loading := MarketLoading.new()
+	tree.root.add_child(loading)
+	get_viewport().gui_release_focus()
+	await loading.prepare_section(section)
+	var path := "res://game/arcade/arcade.gd" if params.has("direct_daily") else "res://game/collection/album.gd"
+	var page: Node = load(path).new()
+	for key in params:
+		page.set(key, params[key])
+	if tree.change_scene_to_node(page) == OK:
+		tree.scene_changed.connect(loading.finish, CONNECT_ONE_SHOT)
+	else:
+		page.free()
+		loading.queue_free()
+		starting = false
 
 
 const LEVEL_NAMES := ["第一关　石板集市", "第二关　照片外的朋友", "第三关　寄给明年的我", "第四关　门外的第五只爪",

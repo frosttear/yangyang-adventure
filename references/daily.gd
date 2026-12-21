@@ -22,11 +22,22 @@ func run() -> void:
 	current_scene = menu
 	assert(menu.manage and menu.title_buttons.back().text=="伙伴委托")
 	menu.title_buttons.back().pressed.emit()
+	assert(current_scene == menu and root.has_node("MarketLoading"))
+	assert("伙伴委托" in root.get_node("MarketLoading").label.text)
+	menu._show_arcade(false)
+	await process_frame
+	assert(current_scene == menu)
 	await scene_changed
 	assert(current_scene.direct_daily and current_scene.daily and not current_scene.playing)
 	current_scene._leave_daily()
 	await scene_changed
 	assert(current_scene.title_buttons.back().text=="伙伴委托")
+	await create_timer(0.3).timeout
+	assert(not root.has_node("MarketLoading"))
+	current_scene.album_entry.pressed.emit()
+	assert("旅行手账" in root.get_node("MarketLoading").label.text)
+	await scene_changed
+	assert(current_scene.get_script().resource_path.ends_with("album.gd"))
 	current_scene.free()
 	var a := Arcade.new()
 	root.add_child(a)
