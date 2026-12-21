@@ -187,7 +187,7 @@ func _guide(index: int) -> void:
 	responsive_popup = card
 	_fit_popup(card)
 	for i in 3:
-		var button := _menu_button(["跳过全部","返回菜单" if index==0 else "知道了",tip[2]][i])
+		var button := _menu_button(["跳过引导","返回菜单" if index==0 else "知道了",tip[2]][i])
 		button.reparent(card,false)
 		button.add_theme_font_size_override("font_size",26)
 		button.size = Vector2(204,72)

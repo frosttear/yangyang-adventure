@@ -483,7 +483,7 @@ func _show_story_text(title: String, body: String, button_label: String, action:
 	var story := Label.new()
 	story.text = body
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	story.add_theme_font_size_override("font_size", 22)
+	story.add_theme_font_size_override("font_size", 21)
 	story.add_theme_color_override("font_color", INK)
 	page.add_child(story)
 	var proceed := _story_button(button_label, action)

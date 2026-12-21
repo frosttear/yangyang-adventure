@@ -61,6 +61,11 @@ func run() -> void:
 	assert(host.cards.size()==1 and "7" in host.cards[0][0])
 	arcade.queue_free()
 	await process_frame
+	var wx := Store.Platform.WeChat.new()
+	wx._lifecycle(["memory"],root)
+	wx._lifecycle(["script_error"],root)
+	assert(Stats.memory_warnings==1 and Stats.runtime_errors==1)
+	assert("微信" not in Stats.summary() and "脚本异常 1 次" in wx.traffic_report())
 	Stats.failed("W03")
 	Stats.loaded("第二关",345)
 	assert("W03" in Stats.summary() and "345" in Stats.summary())

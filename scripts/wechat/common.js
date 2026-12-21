@@ -43,7 +43,7 @@ function installCommon(sdk, api) {
     return result;
   };
   sdk.watchGame = callback => {
-    for (const [method, event] of [["onHide","hide"],["onShow","show"],["onMemoryWarning","memory"]]) {
+    for (const [method, event] of [["onHide","hide"],["onShow","show"],["onMemoryWarning","memory"],["onError","script_error"],["onUnhandledRejection","script_error"]]) {
       if (typeof api[method] === "function") api[method](() => callback(event));
     }
   };

@@ -11,6 +11,8 @@ static var plays := 0
 static var victories := 0
 static var hints := 0
 static var save_failures := 0
+static var memory_warnings := 0
+static var runtime_errors := 0
 static var pictures := 0
 static var peak_image_ms := 0
 
@@ -32,7 +34,6 @@ static func failed(code: String) -> void:
 static func summary() -> String:
 	var lines := PackedStringArray(["仅本次运行，退出清空，不上传。耗时单位为毫秒。",
 		"引擎启动至主菜单　%d"%menu_ms,
-		"微信图片读取成功　%d 张　最长 %d"%[pictures,peak_image_ms],
 		"写入失败　%d 次　　日志求助　%d 次"%[save_failures,hints],
 		"乐园开局　%d 次　　获胜　%d 次"%[plays,victories]])
 	lines.append("三消耗尽步数或无解　%d 次　　基础谜题重开　%d 次"%[exhausted,restarts])

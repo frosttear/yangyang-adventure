@@ -6,10 +6,13 @@ const PREFIX := "yy.market.v1."
 var sdk = JavaScriptBridge.get_interface("godotMiniGameBridgeV1")
 
 func traffic_report() -> String:
-	if not sdk is JavaScriptObject: return ""
-	var cells := str(sdk.artReport()).split(",")
-	if cells.size()!=3: return ""
-	return "\n图片缓存命中 %s 次，下载尝试 %s 次，失败 %s 次（含重试）"%[cells[0],cells[1],cells[2]]
+	var result := "\n微信图片读取成功　%d 张　最长 %d"%[Stats.pictures,Stats.peak_image_ms]
+	result += "\n内存警告 %d 次　微信脚本异常 %d 次"%[Stats.memory_warnings,Stats.runtime_errors]
+	if sdk is JavaScriptObject:
+		var cells := str(sdk.artReport()).split(",")
+		if cells.size()==3:
+			result += "\n图片缓存命中 %s 次，下载尝试 %s 次，失败 %s 次（含重试）"%[cells[0],cells[1],cells[2]]
+	return result
 
 func can_share() -> bool:
 	return sdk is JavaScriptObject and sdk.canShare()
@@ -134,7 +137,10 @@ func _lifecycle(args: Array, window: Window) -> void:
 			hidden = false
 			AudioServer.set_bus_mute(0,previous_mute)
 			_resize.call_deferred(window)
+		"script_error":
+			Stats.runtime_errors += 1
 		"memory":
+			Stats.memory_warnings += 1
 			release_windmill()
 
 func _fit(window: Window, logical_size: Vector2i, sheet := Vector2.ZERO, walk := false) -> float:
