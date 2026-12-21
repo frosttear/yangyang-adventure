@@ -17,6 +17,7 @@ var cancel_start: Button
 var portrait_title := false
 var roam_entry: Button
 var album_entry: Button
+var manage: Button
 var title_buttons: Array[Button] = []
 var responsive_popup: Control
 var chapter_picker: ColorRect
@@ -67,9 +68,14 @@ func _ready() -> void:
 	var gallery := _menu_button("场景回顾")
 	gallery.pressed.connect(_show_gallery.bind(gallery,memories))
 	title_buttons.append_array([start,replay_button,arcade,gallery])
-	var manage := _menu_button("存档管理")
-	manage.pressed.connect(func(): load("res://game/ui/save_manager.gd").new().open(self,manage))
-	title_buttons.append(manage)
+	var errands := _menu_button("伙伴委托")
+	errands.pressed.connect(_show_arcade.bind(true))
+	Buttons.paint(errands,Buttons.TEAL)
+	title_buttons.append(errands)
+	if not (Platform.current is Platform.WeChat) or OS.has_feature("wechat_save_debug"):
+		manage = _menu_button("存档管理")
+		manage.add_theme_font_size_override("font_size",25)
+		manage.pressed.connect(func(): load("res://game/ui/save_manager.gd").new().open(self,manage))
 	roam_entry = _menu_button("小镇漫游" if memories>0 else "通关集市后漫游")
 	roam_entry.disabled = memories<1
 	roam_entry.add_theme_font_size_override("font_size",25)
@@ -77,19 +83,11 @@ func _ready() -> void:
 	album_entry = _menu_button("旅行手账")
 	Buttons.paint(album_entry,Buttons.TEAL)
 	var mail := preload("res://game/collection/collection.gd").new()
-	if mail.reload() and (mail.stock(0) or mail.stock(1) or mail.stock(2) or memories>mail.data.ends or mail.data.new or mail.pending(memories,checkpoint)):
-		var dot := Panel.new()
-		dot.mouse_filter = MOUSE_FILTER_IGNORE
-		var badge := StyleBoxFlat.new()
-		badge.bg_color = Color("#d84634")
-		badge.border_color = Color("#fff4d6")
-		badge.set_border_width_all(2)
-		badge.set_corner_radius_all(11)
-		dot.add_theme_stylebox_override("panel",badge)
-		album_entry.add_child(dot)
-		dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		dot.position = Vector2(album_entry.size.x-26,5)
-		dot.size = Vector2(20,20)
+	if mail.reload():
+		if mail.data.scores.is_empty() or mail.data.scores[0][0]<mail.today():
+			_notify_dot(errands)
+		if mail.stock(0) or mail.stock(1) or mail.stock(2) or memories>mail.data.ends or mail.data.new or mail.pending(memories,checkpoint):
+			_notify_dot(album_entry)
 	album_entry.pressed.connect(func(): get_tree().change_scene_to_node(load("res://game/collection/album.gd").new()))
 	title_buttons[0].grab_focus()
 	Buttons.apply(title_buttons[0], true)
@@ -204,8 +202,25 @@ func _show_gallery(entry: Button,count: int) -> void:
 	album.open(count)
 
 
-func _show_arcade() -> void:
+func _notify_dot(entry: Button) -> void:
+	var dot := Panel.new()
+	dot.mouse_filter = MOUSE_FILTER_IGNORE
+	var badge := StyleBoxFlat.new()
+	badge.bg_color = Color("#d84634")
+	badge.border_color = Color("#fff4d6")
+	badge.set_border_width_all(2)
+	badge.set_corner_radius_all(11)
+	dot.add_theme_stylebox_override("panel",badge)
+	entry.add_child(dot)
+	dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	dot.offset_left = -26
+	dot.offset_right = -6
+	dot.offset_top = 5
+	dot.offset_bottom = 25
+
+func _show_arcade(direct := false) -> void:
 	var arcade: Node = load("res://game/arcade/arcade.gd").new()
+	arcade.direct_daily = direct
 	get_tree().change_scene_to_node(arcade)
 
 
@@ -220,6 +235,7 @@ func _show_chapters() -> void:
 		button.hide()
 	roam_entry.hide()
 	album_entry.hide()
+	if manage: manage.hide()
 	chapter_picker = ColorRect.new()
 	chapter_picker.color = Color("#291e17ef")
 	add_child(chapter_picker)
@@ -237,6 +253,7 @@ func _picker_back() -> void:
 		button.show()
 	roam_entry.show()
 	album_entry.show()
+	if manage: manage.show()
 	replay_button.grab_focus()
 
 
@@ -402,10 +419,13 @@ func _layout_touch_title() -> void:
 		return
 	var total := 82 + title_buttons.size()*92
 	var top := minf(viewport.y - footer.get_combined_minimum_size().y - 36 - total, viewport.y*0.42)
-	album_entry.size = Vector2(viewport.x*0.4-6,76)
+	album_entry.size = Vector2((viewport.x*0.8-24)/3 if manage else viewport.x*0.4-6,76)
 	album_entry.position = Vector2(viewport.x*0.1,top+total-76)
 	roam_entry.size = album_entry.size
 	roam_entry.position = album_entry.position+Vector2(album_entry.size.x+12,0)
+	if manage:
+		manage.size = album_entry.size
+		manage.position = roam_entry.position+Vector2(album_entry.size.x+12,0)
 	logo.size = Vector2(viewport.x-72,165)
 	logo.position = Vector2(36,clampf(top-195,0,viewport.y*0.13))
 	for i in title_buttons.size():
@@ -420,6 +440,9 @@ func _layout_landscape(logo: Control, viewport: Vector2) -> void:
 	album_entry.position = viewport-Vector2(244,148)
 	roam_entry.size = album_entry.size
 	roam_entry.position = album_entry.position-Vector2(0,82)
+	if manage:
+		manage.size = album_entry.size
+		manage.position = roam_entry.position-Vector2(0,82)
 	var width := clampf(viewport.x*0.44,490,608)
 	var center := maxf(width/2+48,viewport.x*0.295)
 	var top := viewport.y/2-48

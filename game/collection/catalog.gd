@@ -40,6 +40,9 @@ static func slot(id: int) -> int:
 	if id>=106 and id<COUNT: return 2 if id<110 else 3
 	return -1
 
+static func slot_ids(part: int) -> Array:
+	return range(WEAR,COUNT).filter(func(id): return slot(id)==part)
+
 static func fitted(outfit: Array, id: int) -> Array:
 	var result := outfit.filter(func(other): return slot(other)!=slot(id))
 	result.append(id)

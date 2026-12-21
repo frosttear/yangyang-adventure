@@ -25,8 +25,8 @@ var mode := Mode.WALK
 var toolbar := Control.new()
 var wardrobe := Store.new()
 var chats := {}
-var choices := [-1]
-var choice := 0
+var draft := []
+var dress_slot := 0
 var pose := 0
 var zoom := 2.0
 var origin := Vector2.ZERO
@@ -52,12 +52,9 @@ func _ready() -> void:
 	touch_controls.activated.disconnect(_enable_touch_controls)
 	hud_layer.add_child(toolbar)
 	toolbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if wardrobe.reload():
-		for id in wardrobe.data.items:
-			if Store.Catalog.slot(id)>=0: choices.append(id)
+	wardrobe.reload()
 	cleared = Memories.sync()
 	coast_unlocked = cleared>=2
-	choices.sort()
 	_walk()
 
 func _update_hud() -> void:
@@ -244,8 +241,14 @@ func _open(next: Mode) -> void:
 	if mode==Mode.MAP:
 		_map_menu()
 	elif mode==Mode.DRESS:
-		choice = maxi(choices.find(wardrobe.data.wear),0)
-		_dress(0)
+		draft = wardrobe.data.outfit.duplicate()
+		var first: int = wardrobe.data.wear
+		if first<0:
+			for id in wardrobe.data.items:
+				if Store.Catalog.slot(id)>=0:
+					first = id
+					break
+		_dress(maxi(0,Store.Catalog.slot(first)))
 	else:
 		_camera()
 
@@ -257,43 +260,60 @@ func _frame(factor: float, focus: Vector2) -> void:
 	var y := clampf(focus.y*factor-302,0,548*factor-548)
 	get_viewport().canvas_transform = Transform2D(0,Vector2.ONE*factor,0,-Vector2(x,y))
 
-func _wear(id: int) -> void:
-	cat.set_outfit([] if id<0 else Store.Catalog.fitted(wardrobe.data.outfit,id))
+func _try_piece(id: int) -> void:
+	if id<0: draft.clear()
+	elif id in draft: draft.erase(id)
+	else: draft = Store.Catalog.fitted(draft,id)
+	_dress(dress_slot)
 
-func _dress(delta: int) -> void:
-	choice = posmod(choice+delta,choices.size())
-	var id: int = choices[choice]
-	_wear(id)
+func _dress(part: int) -> void:
+	dress_slot = part
+	cat.set_outfit(draft)
 	_pose()
-	_frame(3.5,cat.position-Vector2(0,31))
+	# Keep the wardrobe on the opposite side even at the ends of the street.
+	var left := Bank.X if bank else chapter._room_x()
+	var on_right := cat.position.x-left < 275
+	_frame(3.5,cat.position+Vector2(90 if on_right else -90,-31))
 	_clear()
-	_button("上一件",72,154,_dress.bind(-1)).disabled = choices.size()==1
-	_button("下一件",242,154,_dress.bind(1)).disabled = choices.size()==1
-	var equipped: bool = id in wardrobe.data.outfit
-	_button("全部取下" if id<0 else ("取下" if equipped else "戴上"),781,166,_equip,true).disabled = id<0 and wardrobe.data.outfit.is_empty()
-	_button("返回漫游",962,211,_cancel_dress)
-	var info := Label.new()
-	info.text = "不戴装饰" if id<0 else Store.Catalog.SLOTS[Store.Catalog.slot(id)]+" · "+Store.Catalog.NAMES[id]
-	info.position = Vector2(410,15)
-	info.size = Vector2(355,65)
-	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	info.add_theme_font_override("font",UI_FONT)
-	info.add_theme_font_size_override("font_size",30)
-	info.add_theme_color_override("font_outline_color",Color("#422e21"))
-	info.add_theme_constant_override("outline_size",8)
-	toolbar.add_child(info)
-	_note(wardrobe.error if wardrobe.error else ("到旅行手账拆邮包或兑换装扮吧。" if choices.size()==1 else "每个部位能戴一件。试穿后点戴上，只替换同一部位。"))
+	var x := 636 if on_right else 62
+	var shade := ColorRect.new()
+	shade.color = Color("#39271ee8")
+	shade.position = Vector2(x-12,82)
+	shade.size = Vector2(606,445)
+	toolbar.add_child(shade)
+	for i in Store.Catalog.SLOTS.size():
+		_button(Store.Catalog.SLOTS[i],x+i*147,139,_dress.bind(i),i==part).position.y = 94
+	var ids := Store.Catalog.slot_ids(part).filter(func(id): return id in wardrobe.data.items)
+	for i in ids.size():
+		var id: int = ids[i]
+		var b := _button(Store.Catalog.NAMES[id],x+i%3*196,188,_try_piece.bind(id),id in draft)
+		b.position.y = 169+i/3*69
+		b.size.y = 61
+		b.add_theme_font_size_override("font_size",22)
+		b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		for state in ["normal","hover","pressed","focus"]:
+			b.get_theme_stylebox(state).content_margin_right = 13
+		preload("res://game/collection/art.gd").wear(b,id,Rect2(4,6,72,49),false,[])
+	var clear := _button("全部取下",x,188,_try_piece.bind(-1))
+	clear.disabled = draft.is_empty()
+	clear.position.y = 450
+	_button("取消",x+196,188,_cancel_dress).position.y = 450
+	_button("保存搭配",x+392,188,_equip,true).position.y = 450
+	var tip := Label.new()
+	tip.text = wardrobe.error if wardrobe.error else ("还没有这类装扮，去旅行手账看看吧。" if ids.is_empty() else "点选试穿，再点取下。金色为当前搭配。")
+	tip.add_theme_font_override("font",UI_FONT)
+	tip.add_theme_font_size_override("font_size",23)
+	tip.add_theme_constant_override("outline_size",7)
+	tip.position = Vector2(62,25)
+	toolbar.add_child(tip)
 
 func _cancel_dress() -> void:
 	cat.set_outfit(wardrobe.data.outfit)
 	_walk()
 
 func _equip() -> void:
-	var id: int = choices[choice]
-	var saved := wardrobe.equip(-1,id) if id in wardrobe.data.outfit else wardrobe.equip(id)
-	if saved: _cancel_dress()
-	else: _dress(0)
+	if wardrobe.save_outfit(draft): _cancel_dress()
+	else: _dress(dress_slot)
 
 func _pose() -> void:
 	cat.sprite.animation = POSES[pose][0]

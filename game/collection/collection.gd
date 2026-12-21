@@ -197,6 +197,13 @@ func exchange(id: int) -> bool:
 	next.new.append(id)
 	return _commit(next)
 
+func save_outfit(parts: Array) -> bool:
+	if not reload(): return false
+	var next := data.duplicate(true)
+	next.outfit = parts.duplicate()
+	next.wear = -1 if parts.is_empty() else parts.back()
+	return _valid(next) and _commit(next)
+
 func equip(id: int, remove := -1) -> bool:
 	if not reload(): return false
 	var next := data.duplicate(true)

@@ -5,6 +5,7 @@ var rewards := Store.new()
 
 const Daily := preload("res://game/arcade/daily.gd")
 var daily: Daily
+var direct_daily := false
 var history_page := 0
 var daily_note := ""
 var old_kind := 0
@@ -140,7 +141,8 @@ func _ready() -> void:
 	art = Art.new("windmill",["old"])
 	for cache in [art, rain_art, winter_art, tide_art, river_art, theatre_art]:
 		cache.updated.connect(_art_updated)
-	_refresh()
+	if direct_daily: _daily_menu()
+	else: _refresh()
 
 func _art_updated() -> void:
 	if not playing and not active_round: _refresh()
@@ -222,6 +224,9 @@ func _daily_menu(second := false) -> void:
 	_choose_kind(daily.kind())
 
 func _leave_daily() -> void:
+	if direct_daily:
+		_title()
+		return
 	daily = null
 	daily_note = ""
 	level = old_level
@@ -701,7 +706,7 @@ func _daily_controls() -> void:
 		return
 	if Store.Platform.current.has_rank():
 		_button("好友排行",Rect2(55 if vertical_menu else 470,140 if vertical_menu else 25,186,63),_open_rank)
-	_button("回合集",Rect2(472 if vertical_menu else 1000,25,202,63),_leave_daily)
+	_button("返回主菜单" if direct_daily else "回合集",Rect2(472 if vertical_menu else 1000,25,202,63),_leave_daily)
 	var pos := Vector2(55,574) if vertical_menu else Vector2(55,416)
 	_button("上一页",Rect2(pos,Vector2(150,58)),_daily_history.bind(-1)).disabled = history_page==0
 	_button("下一页",Rect2(pos+Vector2(310,0),Vector2(150,58)),_daily_history.bind(1)).disabled = (history_page+1)*5>=rewards.data.scores.size()
@@ -717,7 +722,7 @@ func _draw_daily() -> void:
 	if Store.Platform.current.has_rank():
 		_label("打开时同步本周正式成绩",Vector2(250,181) if vertical_menu else Vector2(662,66),321,22,PAPER)
 	var i := daily.weekday
-	_label("每日委托",Vector2(36,74),228,40,PAPER)
+	_label("伙伴委托" if direct_daily else "每日委托",Vector2(36,74),228,40,PAPER)
 	_label(Daily.date_label(daily.day),Vector2(265,74),170,30,GOLD)
 	var y := 158 if vertical_menu else 0
 	_panel(Rect2(32,114+y,530,382),PAPER)
@@ -737,7 +742,7 @@ func _draw_daily() -> void:
 	_text(Daily.LETTERS[i],638,211,588,23)
 	var unit: String = {K.BOX:"推动木箱",K.PHOTO:"交换拼片",K.MIRROR:"交换窗片",K.RAIN:"手动拨斗"}.get(kind,"移动")
 	_text("按"+unit+"次数计分，使用提示单列辅助成绩。",638,265,590,22)
-	_text("当天完成送蓝包，本周满五天再送金盒。",638,308,585,23,TEAL)
+	_text("每日完成送蓝包，每周满五天再送金盒。",638,308,585,23,TEAL)
 	var line := "每日零点换题，可反复挑战。"
 	if rewards.data.scores and rewards.data.scores[0][0]==daily.day:
 		line = "今天已完成  ·  "+Daily.score_line(rewards.data.scores[0])

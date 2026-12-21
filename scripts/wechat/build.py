@@ -166,7 +166,8 @@ def build(work):
     configure_imports(project)
     shutil.copy(ROOT / "project.godot", project)
     preset = (ROOT / "export_presets.cfg").read_text()
-    preset = preset.replace('custom_features=""', 'custom_features="wechat"')
+    features = "wechat,wechat_save_debug" if setting("WX_SAVE_DEBUG") == "1" else "wechat"
+    preset = preset.replace('custom_features=""', f'custom_features="{features}"')
     preset = preset.replace('exclude_filter="', 'exclude_filter="addons/*,')
     preset = preset.replace('html/custom_html_shell="res://web/loading_shell.html"', 'html/custom_html_shell=""')
     (project / "export_presets.cfg").write_text(preset)

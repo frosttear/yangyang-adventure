@@ -17,6 +17,17 @@ func run() -> void:
 	if T.Platform.current.exists(Store.PATH) or T.Platform.current.exists(T.Save.SAVE_PATH):
 		quit(1)
 		return
+	var menu = load("res://game/ui/title_screen.tscn").instantiate()
+	root.add_child(menu)
+	current_scene = menu
+	assert(menu.manage and menu.title_buttons.back().text=="伙伴委托")
+	menu.title_buttons.back().pressed.emit()
+	await scene_changed
+	assert(current_scene.direct_daily and current_scene.daily and not current_scene.playing)
+	current_scene._leave_daily()
+	await scene_changed
+	assert(current_scene.title_buttons.back().text=="伙伴委托")
+	current_scene.free()
 	var a := Arcade.new()
 	root.add_child(a)
 	for i in 7:

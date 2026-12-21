@@ -333,13 +333,14 @@ func _card(parent: Control,id: int,r: Rect2,note := "") -> void:
 		b.get_theme_stylebox("normal").set_border_width_all(5)
 	var w := r.size.x
 	var tag: String = "NEW" if id in store.data.new and not note else C.RANK[rank]
+	if not owned and C.slot(id)>=0: tag = "未收藏"
 	if id in store.data.outfit and not note: tag = "已佩戴"
 	_text(b,tag,Rect2(0,6,w,28),19,edge)
-	if owned:
+	if owned or C.slot(id)>=0:
 		_art(b,id,Rect2(6,35,w-12,r.size.y-71-(25 if note else 0)))
 	else:
 		_text(b,"?",Rect2(0,34,w,r.size.y-70),37,"#997959")
-	_text(b,C.NAMES[id] if owned else "未收藏",Rect2(0,r.size.y-(60 if note else 35),w,30),18 if w<136 else 21)
+	_text(b,C.NAMES[id] if owned or C.slot(id)>=0 else "未收藏",Rect2(0,r.size.y-(60 if note else 35),w,30),18 if w<136 else 21)
 	if note:
 		_text(b,note,Rect2(0,r.size.y-33,w,29),20,GREEN)
 		b.pivot_offset = r.size/2
@@ -361,21 +362,36 @@ func _card(parent: Control,id: int,r: Rect2,note := "") -> void:
 func _book() -> void:
 	var ids := C.page_ids(page)
 	var total := 0
-	for id in ids:
-		if id in store.data.items: total += 1
-	_text(left,"%s    %d / %d"%[C.PAGES[page],total,ids.size()],Rect2(0,12,620,55),29,GREEN)
-	var cols := 5 if ids.size()==10 else (3 if page==12 else 4)
-	var step := 590.0/cols
-	for i in ids.size():
-		_card(left,ids[i],Rect2(18+step*(i%cols),(138 if page==8 else 72)+i/cols*148,step-7,141))
-	if page!=12:
-		var pages := 9 if tab==1 else 3
-		var base := 0 if tab==1 else 9
-		for direction in [-1,1]:
-			var dest := base+posmod(page-base+direction,pages)
-			_button(left,"上一页" if direction<0 else "下一页",Rect2(24 if direction<0 else 412,382,184,58),_select.bind(C.page_ids(dest)[0]))
-		_text(left,"%d / %d"%[page-base+1,pages],Rect2(210,382,200,58))
-	else: _text(left,"六张羊羊的真实照片",Rect2(0,382,620,58),24,GREEN)
+	if tab==2:
+		var part := C.slot(selected)
+		for i in C.SLOTS.size():
+			var options := C.slot_ids(i)
+			var target: int = options[0]
+			for id in options:
+				if id in store.data.outfit or id in store.data.new:
+					target = id
+					break
+			_button(left,C.SLOTS[i],Rect2(18+i*147,13,140,58),_select.bind(selected if i==part else target),Buttons.HONEY if i==part else Buttons.TEAL)
+		var pieces := C.slot_ids(part)
+		var step := 121 if pieces.size()>8 else 160
+		for i in pieces.size():
+			_card(left,pieces[i],Rect2(18+i%4*147,80+i/4*step,140,step-6))
+	else:
+		for id in ids:
+			if id in store.data.items: total += 1
+		_text(left,"%s    %d / %d"%[C.PAGES[page],total,ids.size()],Rect2(0,12,620,55),29,GREEN)
+		var cols := 5 if ids.size()==10 else (3 if page==12 else 4)
+		var step := 590.0/cols
+		for i in ids.size():
+			_card(left,ids[i],Rect2(18+step*(i%cols),(138 if page==8 else 72)+i/cols*148,step-7,141))
+		if page!=12:
+			var pages := 9
+			var base := 0
+			for direction in [-1,1]:
+				var dest := base+posmod(page-base+direction,pages)
+				_button(left,"上一页" if direction<0 else "下一页",Rect2(24 if direction<0 else 412,382,184,58),_select.bind(C.page_ids(dest)[0]))
+			_text(left,"%d / %d"%[page-base+1,pages],Rect2(210,382,200,58))
+		else: _text(left,"六张羊羊的真实照片",Rect2(0,382,620,58),24,GREEN)
 	var rank := C.rank(selected)
 	var owned: bool = selected in store.data.items
 	var wearable := tab==2
