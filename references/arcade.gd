@@ -16,9 +16,30 @@ func run() -> void:
 	var empty := Arcade.new()
 	root.add_child(empty)
 	assert(empty.available==0 and empty.tide_art.textures.is_empty())
-	empty._tab(1)
+	for i in G.Kind.size():
+		assert(empty._unlocked(i)==(i in [G.Kind.PHOTO,G.Kind.BOX,G.Kind.HANOI,G.Kind.RAIN,G.Kind.FLASH,G.Kind.CLASSIC]))
+	empty._choose_kind(G.Kind.PHOTO)
+	assert(not empty._assets() and not empty._difficulty_open(1))
 	empty._new_round()
-	assert(not empty.active_round and empty.tide_art.textures.is_empty())
+	empty._award()
+	empty._award()
+	assert(empty.rewards.data.park==1)
+	var blue: int = empty.rewards.data.blue
+	empty._gallery()
+	empty._tab(1)
+	empty._choose_kind(G.Kind.MIRROR)
+	empty._new_round()
+	assert(not empty.active_round)
+	empty.kind = G.Kind.CLASSIC
+	for n in range(1,11):
+		empty._round_started()
+		empty._award()
+		assert(empty._unlocked(G.Kind.MIRROR)==(n>=5))
+		assert(empty._unlocked(G.Kind.TIDAL)==(n>=10))
+	assert(empty.rewards.reload() and empty.rewards.data.blue==blue and empty.rewards.data.park==11)
+	assert(not empty._unlocked(G.Kind.HIDE))
+	empty.rewards.data.visits.points[0]=6
+	assert(empty._unlocked(G.Kind.HIDE))
 	empty.queue_free()
 	await process_frame
 	assert(not FileAccess.file_exists(Save.SAVE_PATH))
@@ -58,9 +79,9 @@ func run() -> void:
 				board._test(0)
 				assert(board.walk==null and board.feedback=="试演成功！")
 			if entry in [G.Kind.FLASH,G.Kind.COMPARE]:
-				assert(arcade.rewards.data.blue==1 if entry==G.Kind.FLASH else arcade.rewards.data.blue==2)
+				var prior_wins: int = arcade.rewards.data.park
 				for mark in (5 if entry==G.Kind.FLASH else 7): board._pick(mark)
-				assert(arcade.rewards.data.blue==2)
+				assert(arcade.rewards.data.blue==2 and arcade.rewards.data.park==prior_wins+1)
 				board._assist()
 				assert(not arcade.active_round)
 				await process_frame
@@ -75,7 +96,7 @@ func run() -> void:
 				assert(not arcade.active_round)
 				await process_frame
 				continue
-			var back = board.buttons.get_children().filter(func(b): return b is Button and b.text=="回合集")
+			var back = board.buttons.get_children().filter(func(b): return b is Button and b.text=="回乐园")
 			assert(back.size()==1)
 			back[0].pressed.emit()
 			await process_frame

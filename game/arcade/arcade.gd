@@ -15,7 +15,13 @@ var old_level := 0
 func _today() -> int:
 	return Store.today()
 
+var counted := false
+
+func _round_started() -> void:
+	counted = false
+
 func _award() -> void:
+	if not daily and counted: return
 	if kind==K.BOX and pushes==minimum_pushes and pushes>0:
 		rewards.earn("box")
 	if kind==K.HANOI and game.history.size()==Generator.hanoi_distance(initial,2):
@@ -50,7 +56,7 @@ func _award() -> void:
 		if first and improved and rewards.week_count(daily.day)==5: daily_note += "，另送金盒"
 		if rewards.error: daily_note = "保存失败，请重试"
 		return
-	if rewards.data.wins<_today(): rewards.win()
+	counted = rewards.win(_today(),true,kind==K.CLASSIC)
 
 const Generator := preload("res://game/arcade/arcade_puzzles.gd")
 const K := Generator.Kind
@@ -71,15 +77,18 @@ var active_round: Control
 var river_art := Art.new("windmill",["places","cast"])
 var theatre_art := Art.new("workshop",["ws_hall","ws_projection","ws_props","players","mechanics","trinkets","practice","flash"])
 var tide_art := Art.new("tide",Tide.TILES+["tower","brass"])
-const NAMES := ["仓库推箱子","三猫合照","木纹路牌","冰面雪橇","旧压印机","汉诺塔","铜斗分水","工坊道岔","景车调度","戏台捉迷藏","无声弹板",
+const NAMES := ["仓库推箱子","小镇拼图","木纹路牌","冰面雪橇","旧压印机","汉诺塔","铜斗分水","工坊道岔","景车调度","戏台捉迷藏","无声弹板",
 	"双猫浮桥","平分灯油","渡船难题","影子航标","闪光找不同","纸偶试演","排练找不同",
-	"潮汐三消","镜像三消","涨落潮三消","铜簧刻度","潮沙脚印","岔口水车"]
+	"经典三消","镜像三消","涨落潮三消","铜簧刻度","潮沙脚印","岔口水车"]
 const UNLOCK_CHAPTERS := [2,5,9,10,12,21,27,30,30,32,32,6,7,7,8,13,14,15,17,17,17,18,18,24]
-const UNLOCK_HINTS := ["交信后","拼图时","修路牌时","冰场上","压印时","","","","","",""]
+# Indexed by Generator.Kind. Mirror and tidal use classic wins only.
+const WINS := [0,0,2,4,7,0,0,16,18,22,24,3,5,6,8,0,9,10,0,5,10,12,14,15]
+const HOSTS := [3,7,5,10,5,2,14,4,6,1,2,9,8,11,11,4,4,4,12,12,13,12,13,2]
+const BASIC := [K.BOX,K.PHOTO,K.HANOI,K.RAIN]
 const LEVELS := ["轻松","进阶","挑战"]
 const RULES := [
 	"用方向键移动羊羊，把每只木箱推到圆环上。箱子只能推，不能拉。",
-	"点两块交换位置。按住「看原图」可以对照完整合照。",
+	"点两块交换位置。按住「看原图」可以对照完整图片。",
 	"交换木片，接通两枚铜钉。选中木片后可以左右翻面。",
 	"让两辆雪橇停在对应的圆印上。雪堆、岸边和另一辆车都能让它停下。",
 	"每根手柄带动两个字轮。让试印纸和寄存票完全相同。",
@@ -203,8 +212,20 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_push(key%4)
 
-func _unlocked(i: int) -> bool:
+func _story_access(i: int) -> bool:
 	return i < available if i <= K.QUIET else chapter >= UNLOCK_CHAPTERS[i]
+
+func _progress(i: int) -> int:
+	return rewards.data.classic if i in [K.MIRROR,K.TIDAL] else rewards.data.park
+
+func _bond(i: int) -> int:
+	return rewards.data.visits.points[HOSTS[i]-1]
+
+func _unlocked(i: int) -> bool:
+	return _story_access(i) or _progress(i)>=WINS[i] or _bond(i)>=6
+
+func _difficulty_open(rank: int) -> bool:
+	return kind not in BASIC or _story_access(kind) or rewards.data.park>=[0,2,6][rank] or _bond(kind)>=6
 
 func _check_date() -> void:
 	if not playing and not active_round and daily and daily.day!=_today():
@@ -240,7 +261,7 @@ func _tab(index: int) -> void:
 
 func _assets() -> Art:
 	match kind:
-		K.PHOTO: return art
+		K.PHOTO: return art if daily or level>0 or _story_access(kind) else null
 		K.RAIN: return rain_art
 		K.POINTS,K.RAIL,K.HIDE,K.QUIET: return winter_art
 		K.CLASSIC,K.MIRROR,K.TIDAL: return tide_art
@@ -275,6 +296,7 @@ func _launch_round() -> void:
 		detail.x = [Rounds.WaterRound.Lock.SPRINGS,Rounds.WaterRound.Lock.PRINTS,Rounds.WaterRound.Lock.CHANNEL][kind-K.SPRINGS]
 		cache = Art.new("tide",[])
 	buttons.hide()
+	if active_round is Tide: active_round.round_started.connect(_round_started)
 	active_round.round_won.connect(_award)
 	active_round.finished.connect(_close_round,CONNECT_ONE_SHOT)
 	add_child(active_round)
@@ -303,13 +325,15 @@ func _gallery() -> void:
 
 func _choose_kind(i: int) -> void:
 	kind = i
+	if not daily and not _difficulty_open(level): level = 0
 	var cache := _assets()
 	if (daily or _unlocked(kind)) and cache: cache.start(self)
 	_refresh()
 
 func _difficulty(i: int) -> void:
+	if not _difficulty_open(i): return
 	level = i
-	_refresh()
+	_choose_kind(kind)
 
 func _begin_play() -> void:
 	if not playing: _fit_board()
@@ -317,7 +341,8 @@ func _begin_play() -> void:
 
 
 func _new_round() -> void:
-	if (not daily and not _unlocked(kind)) or active_round: return
+	if (not daily and (not _unlocked(kind) or not _difficulty_open(level))) or active_round: return
+	_round_started()
 	if daily:
 		if daily.day!=_today():
 			playing = false
@@ -342,6 +367,7 @@ func _new_round() -> void:
 		buttons.hide()
 		winter = Winter.new()
 		add_child(winter)
+		winter.round_started.connect(_round_started)
 		winter.round_won.connect(_award)
 		winter.closed.connect(_gallery)
 		winter.setup(winter_art,kind-K.POINTS,level)
@@ -474,6 +500,10 @@ func _difficulty_picker() -> void:
 	for i in LEVELS.size():
 		_choice(LEVELS[i],Rect2(info_offset+Vector2(866+122*i,317),Vector2(122,59)),_difficulty.bind(i),level==i)
 		var segment := buttons.get_child(-1) as Button
+		segment.disabled = not _difficulty_open(i)
+		if segment.disabled:
+			segment.text = "%d 胜开"%[0,2,6][i]
+			segment.add_theme_font_size_override("font_size",22)
 		for state in ["normal","hover","pressed","focus"]:
 			var style := segment.get_theme_stylebox(state) as StyleBoxFlat
 			style.shadow_size = 0
@@ -502,14 +532,13 @@ func _refresh() -> void:
 		_category("第 5–8 关",566,1)
 		for slot in PAGES[page].size():
 			var i: int = PAGES[page][slot]
-			var code := Generator.Save.chapter_code(UNLOCK_CHAPTERS[i])
-			var text: String = NAMES[i] if _unlocked(i) else NAMES[i]+"\n"+code+" "+(UNLOCK_HINTS[i] if i<UNLOCK_HINTS.size() else "")+"解锁"
+			var text: String = NAMES[i]
+			if not _unlocked(i): text += "\n%s %d/%d"%["经典" if i in [K.MIRROR,K.TIDAL] else "胜场",_progress(i),WINS[i]]
 			var area := Rect2(35+(slot%3)*188,114+(slot/3)*98,180,86)
 			if vertical_menu: area = Rect2(35+(slot%3)*222,208+(slot/3)*122,206,106)
-			_choice(text,area,_choose_kind.bind(i),i==kind and _unlocked(i))
+			_choice(text,area,_choose_kind.bind(i),i==kind)
 			var tab := buttons.get_child(-1) as Button
-			tab.disabled = not _unlocked(i)
-			if tab.disabled:
+			if not _unlocked(i):
 				tab.add_theme_font_size_override("font_size",21 if vertical_menu else 18)
 			else:
 				if vertical_menu: tab.add_theme_font_size_override("font_size",27)
@@ -523,7 +552,7 @@ func _refresh() -> void:
 			_button(label,start_area,_new_round,true).disabled = cache != null and cache.pending > 0
 		return
 	if kind>=K.RAIN: return
-	_button("回委托页" if daily else "回合集",Rect2(1094,30,142,58),_gallery)
+	_button("回委托页" if daily else "回乐园",Rect2(1094,30,142,58),_gallery)
 	if _won():
 		_award()
 		var next := daily!=null and daily.weekday==6 and not daily.second
@@ -558,13 +587,16 @@ func _again(_i: int) -> void:
 	_new_round()
 
 func _photo_board() -> void:
+	var picture: Texture2D = art.textures.old if _assets() else preload("res://assets/ui/title.webp")
+	var extent := Vector2(picture.get_size())
+	var ratio := minf(extent.x/PHOTO_RECT.size.x,extent.y/PHOTO_RECT.size.y)
+	var crop := (extent-PHOTO_RECT.size*ratio)/2
 	if preview or _won():
-		draw_texture_rect(art.textures.old,PHOTO_RECT,false)
+		draw_texture_rect_region(picture,PHOTO_RECT,Rect2(crop,PHOTO_RECT.size*ratio))
 		return
-	var ratio := Vector2(art.textures.old.get_size()) / PHOTO_RECT.size
 	for i in mill.state.size():
 		var src := _tile_rect(mill.state[i])
-		draw_texture_rect_region(art.textures.old,_tile_rect(i).grow(-1),Rect2((src.position-PHOTO_RECT.position)*ratio,src.size*ratio))
+		draw_texture_rect_region(picture,_tile_rect(i).grow(-1),Rect2(crop+(src.position-PHOTO_RECT.position)*ratio,src.size*ratio))
 	if mill.selected>=0: draw_rect(_tile_rect(mill.selected).grow(-3),GOLD,false,6)
 
 func _draw() -> void:
@@ -578,13 +610,10 @@ func _draw() -> void:
 		if daily:
 			_draw_daily()
 			return
-		_label("小游戏合集",Vector2(22,76),230 if vertical_menu else 310,40,PAPER)
+		_label("小游戏乐园",Vector2(22,76),230 if vertical_menu else 310,40,PAPER)
 		draw_set_transform(buttons.position+info_offset*buttons.scale,0,buttons.scale)
 		_panel(Rect2(608,114,650,382),PAPER)
-		if page==1 and chapter<17:
-			_text("第五关开启更多玩法",646,200,546,32)
-			_text("抵达潮汐窗后，三种三消玩法都会解锁。",646,266,530,24)
-		elif _unlocked(kind):
+		if _unlocked(kind):
 			_text(NAMES[kind],646,174,520,34)
 			_text(RULES[kind],646,225,548,23)
 			if kind in [K.CLASSIC,K.MIRROR,K.TIDAL]:
@@ -596,8 +625,12 @@ func _draw() -> void:
 				_label(detail,Vector2(622,355),235,23,TEAL)
 				_label("随机初始斗向" if kind==K.RAIN else "每局随机出题",Vector2(622,451),235,22,TEAL)
 		else:
-			_text("从石板集市出发",650,200,555,34)
-			_text("在 1-2 把信交给蓝窗里的小熊，\n就能解锁第一个小游戏。",650,266,525,25)
+			_text(NAMES[kind],646,176,540,34)
+			_text("任选一种方式解锁",646,231,540,26,TEAL)
+			var mode := "经典三消" if kind in [K.MIRROR,K.TIDAL] else "乐园累计"
+			_text("冒险到达 "+Generator.Save.chapter_code(UNLOCK_CHAPTERS[kind]),646,300,540,28)
+			_text("%s获胜　%d / %d 场"%[mode,_progress(kind),WINS[kind]],646,367,540,28)
+			_text("%s的好感　%d / 6"%[Store.Friends.PEOPLE[HOSTS[kind]][0],_bond(kind)],646,434,540,28)
 		draw_set_transform(buttons.position,0,buttons.scale)
 		_label(rewards.error if rewards.error else ("今日首胜邮包已送到旅行手账" if rewards.data.wins>=_today() else "今日首胜可得蓝色邮包"),Vector2(110,1140) if vertical_menu else Vector2(65,535),500,23 if vertical_menu else 21,PAPER)
 		return
@@ -678,6 +711,7 @@ func _clear_rig() -> void:
 		rig = null
 
 func _water_round(trial: bool) -> void:
+	_round_started()
 	_clear_rig()
 	var choices := [0,1,2,3,5,6,7] if trial else [0,1,3,4,5,6]
 	choices.erase(last_setting)
@@ -688,7 +722,7 @@ func _water_round(trial: bool) -> void:
 	if level!=2 or not trial: rig.round_won.connect(_award)
 	rig.setup(RainStage.TEST if trial else RainStage.FLOWERS,last_setting,rain_art.textures)
 	rig.leave.connect(_water_exit)
-	rig._button("回合集",Rect2(1082,5,164,54),_gallery)
+	rig._button("回乐园",Rect2(1082,5,164,54),_gallery)
 	_refresh()
 
 func _water_exit(_at: int,_data: int) -> void:
@@ -723,7 +757,7 @@ func _weekly(y: int) -> void:
 	var title := "本周约定  ·  "+(who if id else "初来小镇")
 	_label(title,Vector2(45,151+y),504,28,TEAL)
 	_label("「"+Store.Visits.INVITES[id]+"」",Vector2(44,190+y),504,20,TEAL)
-	var rows := ["完成一次每日委托","在小游戏合集赢一局","漫游 · "+Store.Visits.PLACES[id]+"找"+who+"聊天","和对方合影，或换件装扮"]
+	var rows := ["完成一次每日委托","在小游戏乐园赢一局","漫游 · "+Store.Visits.PLACES[id]+"找"+who+"聊天","和对方合影，或换件装扮"]
 	if not id: rows = ["完成一次每日委托","在旅行手账拆一个邮包","在旅行手账读一封来信"]
 	for i in rows.size():
 		var done: bool = (v.tasks & (1<<i))!=0
@@ -737,7 +771,7 @@ func _daily_controls() -> void:
 		return
 	if Store.Platform.current.has_rank():
 		_button("好友排行",Rect2(55 if vertical_menu else 470,140 if vertical_menu else 25,186,63),_open_rank)
-	_button("返回主菜单" if direct_daily else "回合集",Rect2(472 if vertical_menu else 1000,25,202,63),_leave_daily)
+	_button("返回主菜单" if direct_daily else "回乐园",Rect2(472 if vertical_menu else 1000,25,202,63),_leave_daily)
 	var pos := Vector2(120,574) if vertical_menu else Vector2(55,416)
 	if history_view:
 		_button("上一页",Rect2(pos,Vector2(150,58)),_daily_history.bind(-1)).disabled = history_page==0

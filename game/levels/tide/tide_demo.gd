@@ -1,5 +1,6 @@
 extends "res://game/core/story_book.gd"
 
+signal round_started
 signal round_won
 
 signal finished
@@ -71,6 +72,7 @@ func _ready() -> void:
 func _start(index: int) -> void:
 	if busy: return
 	assisted = false
+	round_started.emit()
 	level = index
 	error = ""
 	board = BOARDS[mode][index]
@@ -446,7 +448,7 @@ func _refresh() -> void:
 	for child in buttons.get_children():
 		buttons.remove_child(child)
 		child.queue_free()
-	if not campaign: _button("回委托页" if daily_colors else "回合集",Rect2(1065,32,156,60),finished.emit)
+	if not campaign: _button("回委托页" if daily_colors else "回乐园",Rect2(1065,32,156,60),finished.emit)
 	_button(["常速","慢速","逐波"][speed],Rect2(924,32,126,60),_cycle_speed,speed!=Speed.NORMAL)
 	if not campaign and not daily_colors:
 		var tabs := ["轻松","进阶","挑战"]
@@ -454,7 +456,7 @@ func _refresh() -> void:
 			_choice(tabs[i],Rect2(719+i*170,109,160,58),_start.bind(i),level==i)
 	if busy:
 		for child in buttons.get_children():
-			if child.text in ["回合集","回委托页"]: continue
+			if child.text in ["回乐园","回委托页"]: continue
 			child.disabled = true
 		if waiting:
 			_button("下一波",Rect2(720,448,490,62),_next_wave,true)

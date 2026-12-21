@@ -11,6 +11,9 @@ const MarketLoading := preload("res://game/ui/market_loading.gd")
 const STREET := "res://game/levels/market/market_scene.tscn"
 
 
+const Store := preload("res://game/collection/collection.gd")
+var season: Button
+var season_day := -1
 var starting := false
 var idle_timer: Timer
 var cancel_start: Button
@@ -65,14 +68,13 @@ func _ready() -> void:
 	replay_button.disabled = checkpoint == ChapterSave.Checkpoint.NONE
 	replay_button.pressed.connect(_show_chapters)
 	var memories := preload("res://game/core/memories.gd").sync()
-	var arcade := _menu_button("小游戏合集")
+	var arcade := _menu_button("小游戏乐园")
 	arcade.pressed.connect(_show_arcade)
 	var gallery := _menu_button("场景回顾")
 	gallery.pressed.connect(_show_gallery.bind(gallery,memories))
 	title_buttons.append_array([start,replay_button,arcade,gallery])
 	var errands := _menu_button("伙伴委托")
 	errands.pressed.connect(_show_arcade.bind(true))
-	Buttons.paint(errands,Buttons.TEAL)
 	title_buttons.append(errands)
 	if not (Platform.current is Platform.WeChat) or OS.has_feature("wechat_save_debug"):
 		manage = _menu_button("存档管理")
@@ -83,7 +85,13 @@ func _ready() -> void:
 	roam_entry.add_theme_font_size_override("font_size",25)
 	roam_entry.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.MARKET_LIT,false,Vector2i.ZERO,true))
 	album_entry = _menu_button("旅行手账")
-	Buttons.paint(album_entry,Buttons.TEAL)
+	season = _menu_button("限时活动")
+	season.pressed.connect(_festival)
+	_update_season()
+	var timer := Timer.new()
+	add_child(timer)
+	timer.timeout.connect(_season_tick)
+	timer.start(2.0)
 	var mail := preload("res://game/collection/collection.gd").new()
 	if mail.reload():
 		var weekly := mail.board()
@@ -155,7 +163,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _confirm_start(resume: Button) -> void:
 	if cancel_start:
 		return
-	var menu := get_children().filter(func(child): return child is Button)
+	var menu := get_children().filter(func(child): return child is Button and child.visible)
 	for button in menu:
 		button.hide()
 	var shade := ColorRect.new()
@@ -198,7 +206,7 @@ func _confirm_start(resume: Button) -> void:
 
 
 func _show_gallery(entry: Button,count: int) -> void:
-	var menu := get_children().filter(func(child): return child is Button)
+	var menu := get_children().filter(func(child): return child is Button and child.visible)
 	for item in menu: item.hide()
 	var album: Control = load("res://game/ui/scene_gallery.gd").new()
 	add_child(album)
@@ -225,6 +233,97 @@ func _notify_dot(entry: Button) -> void:
 	dot.offset_top = 5
 	dot.offset_bottom = 25
 
+func _season_tick() -> void:
+	if starting or season_day==Store.today(): return
+	if cancel_start or is_instance_valid(chapter_picker) or not options.is_visible_in_tree(): return
+	_update_season()
+	_layout_touch_title()
+
+func _update_season() -> void:
+	season_day = Store.today()
+	season.visible = Store.Visits.winter(season_day)>=0
+	for dot in season.get_children(): dot.queue_free()
+	if not season.visible: return
+	var mail := Store.new()
+	if mail.reload() and mail.data.letters.any(func(row): return row[0]==46 and not row[2]):
+		_notify_dot(season)
+
+func _festival() -> void:
+	if cancel_start: return
+	_update_season()
+	if not season.visible:
+		_layout_touch_title()
+		return
+	var mail := Store.new()
+	var loaded := mail.reload()
+	var done: bool = loaded and mail.data.visits.winter>=Store.Visits.winter(season_day)
+	var menu := get_children().filter(func(child): return child is Button and child.visible)
+	for button in menu: button.hide()
+	var shade := ColorRect.new()
+	shade.color = Color("#152838da")
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var card := Panel.new()
+	card.add_theme_stylebox_override("panel",_button_style(Color("#fff0ce")))
+	shade.add_child(card)
+	card.size = Vector2(700,520)
+	var sky := ColorRect.new()
+	sky.position = Vector2(12,12)
+	sky.size = Vector2(676,176)
+	sky.color = Color("#26536a")
+	card.add_child(sky)
+	sky.draw.connect(func():
+		for i in 62:
+			sky.draw_circle(Vector2((i*109+7)%676,(i*i*11+5)%174),1.0+i%3,Color("#ffffff77"))
+		for i in 9:
+			var h := 35+i*17%60
+			var x := 398+32*i
+			sky.draw_colored_polygon([Vector2(x-21,176),Vector2(x,176-h),Vector2(x+21,176)],Color("#608994"))
+		sky.draw_line(Vector2(0,174),Vector2(676,174),Color("#fff9ea"),4))
+	var bag := preload("res://game/collection/accessory.gd").new()
+	bag.item = 115
+	bag.position = Vector2(519,100)
+	bag.scale = Vector2.ONE*2.9
+	sky.add_child(bag)
+	_picker_label(sky,"初雪节",Rect2(43,20,300,80),54,Color("#fff4d9"))
+	_picker_label(sky,"12 月 21 日 至 1 月 1 日",Rect2(44,101,360,52),27,Color.WHITE)
+	var ink := Color("#503526")
+	_picker_label(card,"完成一次每日委托",Rect2(48,206,450,58),34,ink)
+	_picker_label(card,("1 / 1" if done else "0 / 1") if loaded else "—",Rect2(550,206,120,58),32,Color("#266458"))
+	_picker_label(card,"初雪背包　·　节日来信一封",Rect2(48,274,610,52),29,ink)
+	var note := "礼物已送到旅行手账，快拆信吧。" if done else "活动期间首次完成，礼物自动送到旅行手账。"
+	_picker_label(card,note if loaded else "手账读取失败，请返回后重试。",Rect2(48,335,620,48),25,Color("#266458"))
+	cancel_start = _menu_button("返回主菜单",406)
+	cancel_start.reparent(card,false)
+	cancel_start.position.x = 48
+	var action := _menu_button("查看节日来信" if done else "去每日委托",406)
+	action.reparent(card,false)
+	action.position.x = 397
+	action.disabled = not loaded
+	Buttons.apply(action,true)
+	action.pressed.connect(func():
+		if season_day!=Store.today():
+			cancel_start.pressed.emit()
+		elif done:
+			var album: Node = load("res://game/collection/album.gd").new()
+			album.tab = 7
+			album.open_festival_letter = true
+			get_tree().change_scene_to_node(album)
+		else: _show_arcade(true))
+	responsive_popup = card
+	_fit_popup(card)
+	cancel_start.pressed.connect(func():
+		shade.hide()
+		shade.queue_free()
+		cancel_start = null
+		responsive_popup = null
+		for button in menu: button.show()
+		_update_season()
+		_layout_touch_title()
+		if season.visible: season.grab_focus()
+		else: title_buttons[0].grab_focus())
+	cancel_start.grab_focus()
+
 func _show_arcade(direct := false) -> void:
 	var arcade: Node = load("res://game/arcade/arcade.gd").new()
 	arcade.direct_daily = direct
@@ -242,6 +341,7 @@ func _show_chapters() -> void:
 		button.hide()
 	roam_entry.hide()
 	album_entry.hide()
+	season.hide()
 	options.hide()
 	if manage: manage.hide()
 	chapter_picker = ColorRect.new()
@@ -261,6 +361,7 @@ func _picker_back() -> void:
 		button.show()
 	roam_entry.show()
 	album_entry.show()
+	_update_season()
 	options.show()
 	if manage: manage.show()
 	replay_button.grab_focus()
@@ -445,6 +546,12 @@ func _layout_touch_title() -> void:
 		button.position = Vector2(viewport.x*0.1,top if i==0 else top+98+(i-1)*92)
 
 
+	if Store.Visits.winter(season_day)>=0:
+		var errands := title_buttons.back() as Button
+		errands.size.x = (viewport.x*0.8-12)/2
+		season.size = errands.size
+		season.position = errands.position+Vector2(errands.size.x+12,0)
+
 func _layout_landscape(logo: Control, viewport: Vector2) -> void:
 	album_entry.size = Vector2(210,68)
 	album_entry.position = viewport-Vector2(244,148)
@@ -453,6 +560,8 @@ func _layout_landscape(logo: Control, viewport: Vector2) -> void:
 	if manage:
 		manage.size = album_entry.size
 		manage.position = roam_entry.position-Vector2(0,82)
+	season.size = album_entry.size
+	season.position = (manage.position if manage else roam_entry.position)-Vector2(0,82)
 	var width := clampf(viewport.x*0.44,490,608)
 	var center := maxf(width/2+48,viewport.x*0.295)
 	var top := viewport.y/2-48

@@ -16,7 +16,7 @@ func run() -> void:
 	await scene_changed
 	var menu = current_scene
 	for button in menu.title_buttons:
-		if button.text == "小游戏合集":
+		if button.text == "小游戏乐园":
 			button.pressed.emit()
 			break
 	await scene_changed

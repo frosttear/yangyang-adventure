@@ -13,7 +13,7 @@ const MILESTONES := [10,30,60,90,106]
 const Badges := preload("res://game/collection/achievements.gd")
 const Friends := preload("res://game/collection/companions.gd")
 const Visits := preload("res://game/collection/visits.gd")
-const FRESH := {"visits":Visits.FRESH,"letters":[],"badges":[],"claimed":[],"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"outfit":[],"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
+const FRESH := {"park":0,"classic":0,"visits":Visits.FRESH,"letters":[],"badges":[],"claimed":[],"new":[],"milestones":0,"scores":[],"v":1,"items":[],"stars":0,"wear":-1,"outfit":[],"pity":[0,0,0],"daily":-1,"wins":-1,"week":-1,"days":0,"blue":1,"gold":0,"ends":0,"latest":[]}
 var data := FRESH.duplicate(true)
 var error := ""
 var rng := RandomNumberGenerator.new()
@@ -30,6 +30,12 @@ static func _integer(n, lo: int, hi: int) -> bool:
 
 static func _valid(d) -> bool:
 	if not d is Dictionary: return false
+	if not d.has("park") and not d.has("classic"):
+		d.park = 0
+		d.classic = 0
+	if not _integer(d.get("park"),0,100000000) or not _integer(d.get("classic"),0,int(d.park)): return false
+	d.park = int(d.park)
+	d.classic = int(d.classic)
 	if not d.has("visits"): d.visits = Visits.FRESH.duplicate(true)
 	if not Visits.valid(d.visits): return false
 	var legacy: bool = not d.has("letters")
@@ -146,9 +152,13 @@ func sync() -> bool:
 	next.ends = maxi(ends,next.ends)
 	return _commit(next)
 
-func win(day := today()) -> bool:
-	if not reload() or day<=data.wins: return false
+func win(day := today(), count_round := false, classic := false) -> bool:
+	if not reload() or day<data.wins or (day==data.wins and not count_round): return false
 	var next := data.duplicate(true)
+	if count_round:
+		next.park += 1
+		if classic: next.classic += 1
+	if day==data.wins: return _commit(next)
 	next.wins = day
 	Visits.mark(next,"win",day)
 	next.blue += 1

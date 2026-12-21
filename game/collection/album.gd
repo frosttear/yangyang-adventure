@@ -20,6 +20,7 @@ const Badges := Store.Badges
 var badge := 0
 var store := Store.new()
 var sheet := Control.new()
+var open_festival_letter := false
 var tab := 0
 var page := 0
 var selected := 0
@@ -45,6 +46,12 @@ var chime := preload("res://game/core/preferences.gd").player()
 
 func _ready() -> void:
 	store.sync()
+	if open_festival_letter:
+		for i in store.data.letters.size():
+			if store.data.letters[i][0]==46:
+				mail_page = i/4
+				if store.read_letter(46): letter = i
+				break
 	checkpoint = Store.Memories.Save.load_checkpoint()
 	if not store.stock(0): pack = 1 if store.stock(1) else (2 if store.stock(2) else 0)
 	chime.stream = preload("res://assets/audio/lantern-click.wav")
@@ -265,7 +272,7 @@ func _mail() -> void:
 	else:
 		_mail_heading()
 	var days: int = store.data.days if Store.week_of(day)==store.data.week else 0
-	var notes := ["每日免费一次","合集每日首胜","每关首次通关"]
+	var notes := ["每日免费一次","乐园每日首胜","每关首次通关"]
 	for i in 3:
 		_button(right,"%s  × %d"%[Store.PACKS[i],store.stock(i)],Rect2(22,75+i*76,298,63),_pick.bind(i),Buttons.HONEY if pack==i and not results else Buttons.TEAL)
 		_text(right,notes[i],Rect2(323,75+i*76,276,63))

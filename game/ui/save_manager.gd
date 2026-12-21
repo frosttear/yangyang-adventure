@@ -10,6 +10,7 @@ const TEAL := Color("#225b59")
 var card := Panel.new()
 var title: Control
 var entry: Button
+var visible_buttons: Array[Button] = []
 var local := {}
 var notice: Label
 var exchange := Platform.create()
@@ -22,7 +23,9 @@ func open(menu: Control,button: Button) -> void:
 	title = menu
 	entry = button
 	for item in menu.get_children():
-		if item is Button: item.hide()
+		if item is Button and item.visible:
+			visible_buttons.append(item)
+			item.hide()
 	color = Color("#291e17df")
 	menu.add_child(self)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -55,8 +58,7 @@ func _fit_card() -> void:
 	card.position = (viewport-card.size*fit)/2
 
 func _close() -> void:
-	for item in title.get_children():
-		if item is Button: item.show()
+	for item in visible_buttons: item.show()
 	entry.grab_focus()
 	queue_free()
 

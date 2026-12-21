@@ -77,7 +77,7 @@ func run() -> void:
 	root.add_child(title)
 	await process_frame
 	assert(title.manage==null and title.title_buttons.back().text=="伙伴委托")
-	assert(title.title_buttons.size() == 6 and title.title_buttons[3].text == "小游戏合集")
+	assert(title.title_buttons.size() == 6 and title.title_buttons[3].text == "小游戏乐园")
 	title.title_buttons[4].pressed.emit()
 	await process_frame
 	assert(title.get_node("SceneGallery").pictures.has(0))

@@ -72,5 +72,7 @@ func run() -> void:
 	scene._history_toggle()
 	assert(scene.history_view)
 	scene._history_toggle()
+	scene.queue_free()
+	await create_timer(0.6).timeout
 	print("VISITS PASS")
 	quit()

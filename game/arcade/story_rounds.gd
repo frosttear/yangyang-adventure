@@ -10,12 +10,12 @@ class RiverRound extends "res://game/levels/windmill/windmill.gd":
 
 	func _next(_title_text: String, _target: int) -> void:
 		round_won.emit()
-		_button("完成 · 回合集",Rect2(868,456,364,58),finished.emit,true)
+		_button("完成 · 回乐园",Rect2(868,456,364,58),finished.emit,true)
 
 	func _refresh() -> void:
 		super._refresh()
 		journal.hide()
-		_button("回合集",Rect2(1108,22,142,48),finished.emit)
+		_button("回乐园",Rect2(1108,22,142,48),finished.emit)
 
 
 class TheatreRound extends "res://game/levels/workshop/workshop.gd":
@@ -28,7 +28,7 @@ class TheatreRound extends "res://game/levels/workshop/workshop.gd":
 	func _refresh() -> void:
 		super._refresh()
 		journal.hide()
-		_button("回合集",Rect2(1108,22,142,48),finished.emit)
+		_button("回乐园",Rect2(1108,22,142,48),finished.emit)
 
 		if (stage==S.CAST and feedback=="试演成功！") or (stage==S.FLASH and bits==31) or (stage==S.COMPARE and bits==127):
 			round_won.emit()
@@ -43,7 +43,7 @@ class WaterRound extends "res://game/core/water_story.gd":
 
 	func _resume(detail: Vector2i) -> void:
 		_open_lock(detail.x,0,func(_data): pass,_complete)
-		_button("回合集",Rect2(1108,32,142,52),finished.emit)
+		_button("回乐园",Rect2(1108,32,142,52),finished.emit)
 
 	func _complete() -> void:
 		round_won.emit()

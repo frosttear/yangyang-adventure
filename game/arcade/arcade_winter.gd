@@ -1,5 +1,6 @@
 extends "res://game/levels/first_snow/first_snow.gd"
 
+signal round_started
 signal round_won
 
 signal closed
@@ -47,10 +48,10 @@ func _refresh() -> void:
 			child.hide()
 			child.queue_free()
 		_button("再来一题",Rect2(856,275,350,76),_random_round,true)
-		_button("回合集",Rect2(856,372,350,70),closed.emit)
+		_button("回乐园",Rect2(856,372,350,70),closed.emit)
 	else:
 		_button("换题",Rect2(1025,13,105,58),_random_round)
-		_button("回合集",Rect2(1138,13,115,58),closed.emit)
+		_button("回乐园",Rect2(1138,13,115,58),closed.emit)
 
 func _draw() -> void:
 	super._draw()
@@ -60,6 +61,7 @@ func _draw() -> void:
 		_label(RESULTS[STAGES.find(stage)],Vector2(810,214),440,25)
 
 func _random_round() -> void:
+	round_started.emit()
 	won = false
 	message = ""
 	selected = -1
