@@ -166,6 +166,8 @@ def build(work):
     configure_imports(project)
     shutil.copy(ROOT / "project.godot", project)
     preset = (ROOT / "export_presets.cfg").read_text()
+    shutil.copy(project / "addons/godot_mini_game/LICENSE", project / "adapter-license.txt")
+    preset = preset.replace('include_filter="', 'include_filter="adapter-license.txt,')
     features = "wechat,wechat_save_debug" if setting("WX_SAVE_DEBUG") == "1" else "wechat"
     preset = preset.replace('custom_features=""', f'custom_features="{features}"')
     preset = preset.replace('exclude_filter="', 'exclude_filter="addons/*,')

@@ -12,10 +12,11 @@ static func remember(count: int) -> int:
 	if Save.trial:
 		Save.trial.ends = maxi(count,Save.trial.ends)
 		return Save.trial.ends
-	var data := Platform.current.read(PATH, 1)
+	var data := Save.Backup.recover(PATH,1,func(raw): return raw.size()==1 and raw[0]<=ENDS.size()+1,Platform.current.read(PATH,1))
 	var old := data[0] if data.size() == 1 and data[0] <= ENDS.size()+1 else 0
 	if count <= old: return old
-	Platform.current.write(PATH, PackedByteArray([count]))
+	if Platform.current.write(PATH, PackedByteArray([count])):
+		Save.Backup.mirror(PATH,PackedByteArray([count]))
 	return count
 
 static func sync() -> int:

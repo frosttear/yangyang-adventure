@@ -4,6 +4,9 @@ extends "res://game/platform/services.gd"
 const PREFIX := "yy.market.v1."
 var sdk = JavaScriptBridge.get_interface("godotMiniGameBridgeV1")
 
+func pulse() -> void:
+	if sdk is JavaScriptObject: sdk.feedback()
+
 func has_touch() -> bool:
 	return true
 
@@ -89,7 +92,31 @@ func _resize(window: Window) -> float:
 	_borders(window,view)
 	return inset
 
+# Retain the JS callback for the lifetime of this host, not the current scene.
+var lifecycle: JavaScriptObject
+var hidden := false
+var previous_mute := false
+
+func _lifecycle(args: Array, window: Window) -> void:
+	match args[0]:
+		"hide":
+			if hidden: return
+			hidden = true
+			previous_mute = AudioServer.is_bus_mute(0)
+			AudioServer.set_bus_mute(0,true)
+			window.get_tree().call_group("touch_pads","reset_input")
+		"show":
+			if not hidden: return
+			hidden = false
+			AudioServer.set_bus_mute(0,previous_mute)
+			_resize.call_deferred(window)
+		"memory":
+			release_windmill()
+
 func _fit(window: Window, logical_size: Vector2i, sheet := Vector2.ZERO, walk := false) -> float:
+	if lifecycle==null and sdk is JavaScriptObject:
+		lifecycle = JavaScriptBridge.create_callback(_lifecycle.bind(window))
+		sdk.watchGame(lifecycle)
 	walking = walk
 	album_sheet = sheet
 	var resize := _resize.bind(window)

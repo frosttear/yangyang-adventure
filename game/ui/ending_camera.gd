@@ -106,7 +106,7 @@ func _ready() -> void:
 	air.mouse_filter = MOUSE_FILTER_IGNORE
 	air.draw.connect(_paint)
 	if level in SNAPSHOTS:
-		shutter = AudioStreamPlayer.new()
+		shutter = preload("res://game/core/preferences.gd").player()
 		add_child(shutter)
 		shutter.stream = preload("res://assets/audio/lantern-click.wav")
 		shutter.pitch_scale = 1.45

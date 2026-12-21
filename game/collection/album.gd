@@ -37,7 +37,7 @@ var wide := true
 var header_inset := 0.0
 var parcel: Node2D
 var day := Store.today()
-var chime := AudioStreamPlayer.new()
+var chime := preload("res://game/core/preferences.gd").player()
 
 func _ready() -> void:
 	store.sync()

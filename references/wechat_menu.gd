@@ -19,6 +19,16 @@ func run() -> void:
 	var wx := Host.new()
 	wx.sdk = preload("res://references/wechat.gd").Storage.new()
 	Platform.current = wx
+	var controls := preload("res://game/ui/touch_controls.gd").new()
+	root.add_child(controls)
+	controls.movement_finger = 3
+	var muted := AudioServer.is_bus_mute(0)
+	wx._lifecycle(["hide"],root)
+	wx._lifecycle(["hide"],root)
+	assert(AudioServer.is_bus_mute(0) and controls.movement_finger==-1)
+	wx._lifecycle(["show"],root)
+	assert(AudioServer.is_bus_mute(0)==muted)
+	controls.free()
 	var book := preload("res://game/collection/album.gd").new()
 	root.add_child(book)
 	book._navigate(1)

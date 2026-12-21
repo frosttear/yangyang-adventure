@@ -2,6 +2,8 @@ extends Node2D
 
 const Platform := preload("res://game/platform/platform.gd")
 
+const Options := preload("res://game/core/preferences.gd")
+
 signal activated
 signal movement_changed(direction: float, running: bool)
 signal action_requested(action: StringName)
@@ -38,6 +40,8 @@ static func device_has_touch() -> bool:
 
 
 func _ready() -> void:
+	add_to_group("touch_pads")
+	modulate.a = Options.values[3]/10.0
 	get_window().size_changed.connect(_resize, CONNECT_DEFERRED)
 
 
@@ -97,7 +101,7 @@ func reset_input() -> void:
 
 
 func _update_movement(point: Vector2) -> void:
-	movement_offset = ((point - movement_center) / MOVE_RADIUS).limit_length()
+	movement_offset = ((point - movement_center) / MOVE_RADIUS * (0.8+Options.values[2]*0.1)).limit_length()
 	_emit_movement()
 	queue_redraw()
 
@@ -113,6 +117,7 @@ func _drop_ready() -> bool:
 
 
 func _press_action(action: StringName) -> void:
+	if Options.values[5]: Platform.current.pulse()
 	if action == &"speed":
 		running = not running
 		_emit_movement()

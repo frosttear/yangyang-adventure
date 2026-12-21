@@ -115,4 +115,6 @@ static func replace(record: Dictionary) -> bool:
 		if not Platform.current.write(paths[i],values[i]):
 			for j in i: Platform.current.write(paths[j],prior[j])
 			return false
+	for i in paths.size():
+		if paths[i]!=Save.LETTER: Save.Backup.mirror(paths[i],values[i])
 	return true

@@ -16,7 +16,7 @@ var save_notice: PanelContainer
 var save_notice_icon: TextureRect
 var save_notice_label: Label
 var save_notice_tween: Tween
-var music := AudioStreamPlayer.new()
+var music := preload("res://game/core/preferences.gd").player(true)
 var first_snow_art := preload("res://game/levels/windmill/windmill_art.gd").new("first_snow", ChapterSave.FirstSnow.ART)
 var rain_art := preload("res://game/levels/windmill/windmill_art.gd").new("rain", preload("res://game/levels/rain/rain_state.gd").ART)
 var garden_art := preload("res://game/levels/windmill/windmill_art.gd").new("garden", preload("res://game/levels/garden/garden_state.gd").ART)

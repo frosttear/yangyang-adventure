@@ -15,7 +15,7 @@ const INK := Color("#4a2b1e")
 var cat := preload("res://game/actors/cat.gd").new()
 var controls := Touch.new()
 var world := Node2D.new()
-var audio := AudioStreamPlayer.new()
+var audio := preload("res://game/core/preferences.gd").player()
 var stage: int
 var textures: Dictionary
 var offset_x := 0.0
@@ -189,10 +189,10 @@ func _update_view() -> void:
 
 func _say(line: String) -> void:
 	speech = line
-	countdown = 4.0
+	countdown = preload("res://game/core/preferences.gd").duration(4.0)
 	if "\n" in line:
 		conversation = line
-		countdown = 7.5
+		countdown = preload("res://game/core/preferences.gd").duration(7.5)
 
 # Keep the map and journal clear even when a conversation fills several lines.
 func _layout_text(line: String) -> void:

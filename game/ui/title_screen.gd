@@ -18,6 +18,7 @@ var portrait_title := false
 var roam_entry: Button
 var album_entry: Button
 var manage: Button
+var options: Button
 var title_buttons: Array[Button] = []
 var responsive_popup: Control
 var chapter_picker: ColorRect
@@ -30,6 +31,7 @@ func _ready() -> void:
 	# The scrolling market and the title share the root viewport.
 	get_viewport().canvas_transform = Transform2D.IDENTITY
 	ChapterSave.trial = {}
+	preload("res://game/core/preferences.gd").load_options()
 	get_window().size_changed.connect(_layout_touch_title, CONNECT_DEFERRED)
 	get_window().size_changed.connect(_resize_popup, CONNECT_DEFERRED)
 	var art := TextureRect.new()
@@ -89,6 +91,10 @@ func _ready() -> void:
 		if mail.stock(0) or mail.stock(1) or mail.stock(2) or memories>mail.data.ends or mail.data.new or mail.pending(memories,checkpoint):
 			_notify_dot(album_entry)
 	album_entry.pressed.connect(func(): get_tree().change_scene_to_node(load("res://game/collection/album.gd").new()))
+	options = _menu_button("设置")
+	options.add_theme_font_size_override("font_size",24)
+	options.size = Vector2(140,56)
+	options.pressed.connect(func(): get_tree().change_scene_to_node(load("res://game/ui/options.gd").new()))
 	title_buttons[0].grab_focus()
 	Buttons.apply(title_buttons[0], true)
 	_layout_touch_title()
@@ -235,6 +241,7 @@ func _show_chapters() -> void:
 		button.hide()
 	roam_entry.hide()
 	album_entry.hide()
+	options.hide()
 	if manage: manage.hide()
 	chapter_picker = ColorRect.new()
 	chapter_picker.color = Color("#291e17ef")
@@ -253,6 +260,7 @@ func _picker_back() -> void:
 		button.show()
 	roam_entry.show()
 	album_entry.show()
+	options.show()
 	if manage: manage.show()
 	replay_button.grab_focus()
 
@@ -410,6 +418,7 @@ func _layout_touch_title() -> void:
 	var logo := get_node_or_null("TitleLogo") as Control
 	if not logo or title_buttons.is_empty(): return
 	var viewport := Vector2(get_window().content_scale_size)
+	options.position = Vector2(32,viewport.y-71)
 	var footer := get_node("BuildVersion") as Label
 	# On panoramic screens show a little more roof beneath the cat.
 	var art := get_node("TitleArt") as TextureRect
@@ -418,7 +427,7 @@ func _layout_touch_title() -> void:
 		_layout_landscape(logo,viewport)
 		return
 	var total := 82 + title_buttons.size()*92
-	var top := minf(viewport.y - footer.get_combined_minimum_size().y - 36 - total, viewport.y*0.42)
+	var top := minf(viewport.y - maxf(88,footer.get_combined_minimum_size().y+36) - total, viewport.y*0.42)
 	album_entry.size = Vector2((viewport.x*0.8-24)/3 if manage else viewport.x*0.4-6,76)
 	album_entry.position = Vector2(viewport.x*0.1,top+total-76)
 	roam_entry.size = album_entry.size

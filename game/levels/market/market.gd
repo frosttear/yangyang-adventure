@@ -133,8 +133,8 @@ var street_door := Node2D.new()
 var street_sill: CollisionShape2D
 var opening_decor := Node2D.new()
 var market_stairs := Node2D.new()
-var bell_audio := AudioStreamPlayer.new()
-var effects := AudioStreamPlayer.new()
+var bell_audio := preload("res://game/core/preferences.gd").player()
+var effects := preload("res://game/core/preferences.gd").player()
 
 
 func _ready() -> void:

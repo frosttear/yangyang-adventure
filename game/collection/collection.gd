@@ -100,7 +100,17 @@ func reload() -> bool:
 		return true
 	var raw := host.read(PATH,16384)
 	var saved = JSON.parse_string(raw.get_string_from_utf8()) if raw.size()>0 else null
-	if not _valid(saved):
+	var valid := _valid(saved)
+	if valid:
+		if not host.exists(PATH+".bak"): Memories.Save.Backup.mirror(PATH,raw)
+	elif not (saved is Dictionary and saved.get("v",0) is float and saved.v>1):
+		var copy := host.read(PATH+".bak",16384)
+		var fallback = JSON.parse_string(copy.get_string_from_utf8()) if copy.size()>0 else null
+		if _valid(fallback):
+			saved = fallback
+			valid = true
+			if not host.write(PATH,copy): push_warning("Using album backup in memory")
+	if not valid:
 		error = "手账读取失败，已保留原记录。"
 		return false
 	data = saved
@@ -115,9 +125,11 @@ func _commit(next: Dictionary) -> bool:
 	while _milestone(next):
 		next.milestones += 1
 		next.gold += 1
-	if not Platform.current.write(PATH,JSON.stringify(next).to_utf8_buffer()):
+	var raw := JSON.stringify(next).to_utf8_buffer()
+	if not Platform.current.write(PATH,raw):
 		error = "手账保存失败，奖励未扣除。请重试。"
 		return false
+	Memories.Save.Backup.mirror(PATH,raw)
 	data = next
 	return true
 

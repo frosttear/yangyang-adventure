@@ -3,6 +3,9 @@ extends RefCounted
 
 var walk_inset := 0.0
 
+func pulse() -> void:
+	Input.vibrate_handheld(24)
+
 func has_touch() -> bool:
 	return DisplayServer.is_touchscreen_available()
 

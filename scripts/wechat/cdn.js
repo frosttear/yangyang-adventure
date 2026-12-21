@@ -7,6 +7,11 @@ function installWindmill(sdk, api, manifest) {
   const prefix = "yy-art-";
   const files = new Map();
   const keep = new Set();
+  // Only managed art is disposable. Never enumerate or remove save keys.
+  const recent = new Map();
+  const sizes = new Map();
+  const budget = 32 * 1024 * 1024;
+  let cachedBytes = 0;
   const jobs = new Map();
   const queue = [];
   let active = 0;
@@ -42,6 +47,7 @@ function installWindmill(sdk, api, manifest) {
     for (const [path, entry] of Object.entries(book)) {
       const file = prefix + entry.path.split(".").slice(-2).join(".");
       keep.add(file);
+      sizes.set(root+file, entry.size);
       files.set(path, { ...entry, local: root + file });
     }
   }
@@ -61,10 +67,45 @@ function installWindmill(sdk, api, manifest) {
     });
   }
   const remove = filePath => call(fs, "unlink", {filePath}).catch(() => {});
+  function forget(path) {
+    if (recent.delete(path)) cachedBytes -= sizes.get(path);
+  }
+  function touch(path) {
+    forget(path);
+    recent.set(path, true);
+    cachedBytes += sizes.get(path);
+  }
+  async function trim(needed, force = false) {
+    for (const path of recent.keys()) {
+      if (!force && cachedBytes + needed <= budget) break;
+      if (jobs.has(path)) continue;
+      forget(path);
+      await remove(path);
+      if (force) return true;
+    }
+    return false;
+  }
+  async function persist(entry, data) {
+    const path = entry.local;
+    await trim(entry.size);
+    if (cachedBytes + entry.size > budget) return;
+    for (let n=0; n<2; n++) {
+      try {
+        await call(fs, "writeFile", {filePath:path, data}, 2500);
+        touch(path);
+        return;
+      } catch (e) {
+        if (n || !/quota|space|storage limit|空间|配额/i.test(String(e && e.errMsg))) return;
+        if (!await trim(0,true)) return;
+      }
+    }
+  }
   call(fs, "readdir", {dirPath: api.env.USER_DATA_PATH}).then(({files}) => {
     for (const file of files) {
+      if (keep.has(file) && !recent.has(root+file)) touch(root+file);
       if (/^yy-art-[a-f0-9]{64}\.webp$/.test(file) && !keep.has(file)) remove(root + file);
     }
+    return trim(0);
   }).catch(() => {});
 
   function checked(raw, entry) {
@@ -100,7 +141,9 @@ function installWindmill(sdk, api, manifest) {
       const data = binary ? checked(r.data,entry) : await read(path,entry);
       if (path !== entry.local) {
         // The decoded data remains usable if the device has no cache space.
-        await call(fs, "writeFile", {filePath:entry.local, data}, 2500).catch(() => {});
+        await persist(entry, data);
+      } else {
+        touch(path);
       }
       return data;
     } finally {
@@ -111,8 +154,11 @@ function installWindmill(sdk, api, manifest) {
     const entry = job.entry;
     try {
       const cached = await call(fs, "readFile", {filePath:entry.local}, 2000);
-      return checked(cached.data,entry);
+      const data = checked(cached.data,entry);
+      touch(entry.local);
+      return data;
     } catch (err) {
+      forget(entry.local);
       if (err && err.artCode === "CRC") await remove(entry.local);
     }
     if (job.generation !== generation) throw batchError;
@@ -158,17 +204,23 @@ function installWindmill(sdk, api, manifest) {
   function enqueue(entry, background) {
     let job = jobs.get(entry.local);
     if (!job) {
-      job = {state: "loading", active: false, entry, generation};
+      job = {state: "loading", active: false, entry, generation, background};
       jobs.set(entry.local, job);
       queue.push(job);
     }
     if (!background) {
+      job.background = false;
       const i = queue.indexOf(job);
       if (i > 0) queue.unshift(queue.splice(i, 1)[0]);
     }
     pump();
     return job;
   }
+  if (typeof api.onMemoryWarning === "function") api.onMemoryWarning(() => {
+    for (let i=queue.length-1; i>=0; i--) {
+      if (queue[i].background) jobs.delete(queue.splice(i,1)[0].entry.local);
+    }
+  });
   sdk.loadWindmill = function (prefetch = false, name = "windmill") {
     if (!Object.prototype.hasOwnProperty.call(manifest.books, name)) return {state: "failed"};
     if (prefetch) {

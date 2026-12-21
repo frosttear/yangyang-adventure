@@ -119,5 +119,32 @@ async function wait(job) {
   assert.equal((await wait(sdk.readWindmill(path))).error,"DOMAIN");
   api.downloadFile = o => o.success({statusCode:404});
   assert.equal((await wait(sdk.readWindmill(path))).error,"HTTP404");
+  const events = [];
+  const handlers = {};
+  for (const name of ["onHide","onShow","onMemoryWarning"]) {
+    handlers[name] = [];
+    api[name] = cb => handlers[name].push(cb);
+  }
+  sdk = boot();
+  sdk.watchGame(e=>events.push(e));
+  for (const list of Object.values(handlers)) list.forEach(f=>f());
+  assert.deepEqual(events,["hide","show","memory"]);
+  let writes = 0;
+  store.writeFile = o => {
+    if (!writes++) return o.fail({errMsg:"quota exceeded"});
+    disk.set(o.filePath,o.data);
+    o.success();
+  };
+  api.downloadFile = o => {
+    disk.set("/temp/test",image.buffer);
+    o.success({statusCode:200,tempFilePath:"/temp/test"});
+  };
+  const other = [...disk.keys()].find(k => k.startsWith("/user/yy-art-") && k!==local);
+  store.readdir = o => o.success({files:[other.slice(6),"save"]});
+  sdk = boot();
+  assert.equal((await wait(sdk.readWindmill(path))).state,"ready");
+  assert.equal(writes,2);
+  assert(!disk.has(other) && disk.has(local));
+  assert.equal(disk.get("/user/save"),42);
   console.log("WECHAT CDN PASS",jobs.length,"images");
 })().catch(e=>{console.error(e);process.exitCode=1;});

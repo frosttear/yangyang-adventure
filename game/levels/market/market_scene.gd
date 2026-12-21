@@ -354,7 +354,7 @@ func _show_line(who: String, portrait: Texture2D, line: String, item: Texture2D 
 	dialogue_panel.reset_size()
 	dialogue_panel.show()
 	preload("res://game/ui/page_motion.gd").reveal(dialogue_panel,0.65)
-	dialogue_timer.start(4.7)
+	dialogue_timer.start(preload("res://game/core/preferences.gd").duration(4.7))
 
 
 func _build_hud() -> void:

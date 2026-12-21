@@ -1,4 +1,10 @@
 function installCommon(sdk, api) {
+  sdk.watchGame = callback => {
+    for (const [method, event] of [["onHide","hide"],["onShow","show"],["onMemoryWarning","memory"]]) {
+      if (typeof api[method] === "function") api[method](() => callback(event));
+    }
+  };
+  sdk.feedback = () => { try { if (api.vibrateShort) api.vibrateShort({type:"light", fail() {}}); } catch (_) {} };
   // Both APIs use logical screen pixels. Godot may use a higher pixel ratio.
   sdk.menuBounds = function () {
     try {

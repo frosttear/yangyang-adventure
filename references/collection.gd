@@ -107,6 +107,10 @@ func run() -> void:
 	ui.queue_free()
 	await process_frame
 	Platform.current = wx
+	var good := wx.read(Store.PATH)
+	assert(wx.write(Store.PATH,"{}".to_utf8_buffer()))
+	assert(store.reload() and wx.read(Store.PATH)==good)
+	assert(wx.write(Store.PATH+".bak",PackedByteArray()))
 	assert(wx.write(Store.PATH,"{}".to_utf8_buffer()))
 	assert(not store.open(1) and wx.read(Store.PATH).get_string_from_utf8()=="{}")
 	print("Collection checks passed")

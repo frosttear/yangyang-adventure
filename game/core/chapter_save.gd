@@ -10,6 +10,7 @@ const Garden := preload("res://game/levels/garden/garden_state.gd")
 const Tide := preload("res://game/levels/tide/tide_state.gd")
 const Workshop := preload("res://game/levels/workshop/workshop_state.gd")
 
+const Backup := preload("res://game/core/backup.gd")
 const SAVE_PATH := "user://chapter.save"
 const FORMAT_VERSION := 1
 
@@ -19,7 +20,9 @@ static var trial := {}
 
 static func bytes() -> PackedByteArray:
 	if trial: return trial.raw
-	return Platform.current.read(SAVE_PATH, 46)
+	var raw := Platform.current.read(SAVE_PATH,46)
+	if raw.size()>0 and raw[0]>FORMAT_VERSION: return PackedByteArray()
+	return Backup.recover(SAVE_PATH,46,func(data): return validate(data)!=Checkpoint.NONE,raw)
 
 static func wish() -> int:
 	if trial: return trial.wish
@@ -84,9 +87,12 @@ static func save_checkpoint(checkpoint: Checkpoint, detail := Vector2i.ZERO, mov
 		trial.raw = raw
 		if checkpoint==Checkpoint.SNOW and detail.x==Snow.END: trial.wish = detail.y
 		return true
+	var old := Platform.current.read(SAVE_PATH,46)
+	if old.size()>0 and old[0]>FORMAT_VERSION: return false
 	if not Platform.current.write(SAVE_PATH, raw):
 		push_warning("Could not write the chapter save.")
 		return false
+	Backup.mirror(SAVE_PATH,raw)
 	if checkpoint == Checkpoint.PROLOGUE:
 		Platform.current.write(LETTER, PackedByteArray())
 	elif checkpoint == Checkpoint.SNOW and detail.x == Snow.END:

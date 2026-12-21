@@ -20,7 +20,7 @@ const Art := preload("res://game/levels/windmill/windmill_art.gd")
 var art: Art
 var started_ms := 0
 var loading := ""
-var sound := AudioStreamPlayer.new()
+var sound := preload("res://game/core/preferences.gd").player()
 var buttons := Control.new()
 var level_name := "第二关"
 var busy := false
