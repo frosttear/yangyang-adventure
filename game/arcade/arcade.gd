@@ -77,6 +77,9 @@ var info_offset := Vector2.ZERO
 var page := 0
 var chapter := 0
 var previous_questions := {}
+var pad := preload("res://game/arcade/arcade_pad.gd").new()
+var pad_enabled := false
+var jump_mode := false
 var active_round: Control
 var river_art := Art.new("windmill",["places","cast"])
 var theatre_art := Art.new("workshop",["ws_hall","ws_projection","ws_props","players","mechanics","trinkets","practice","flash"])
@@ -91,7 +94,7 @@ const HOSTS := [3,7,5,10,5,2,14,4,6,1,2,9,8,11,11,4,4,4,12,12,13,12,13,2]
 const BASIC := [K.BOX,K.PHOTO,K.HANOI,K.RAIN]
 const LEVELS := ["轻松","进阶","挑战"]
 const RULES := [
-	"用方向键移动羊羊，把每只木箱推到圆环上。箱子只能推，不能拉。",
+	"用摇杆或方向键把每只木箱推到圆环上。箱子只能推，不能拉。",
 	"点两块交换位置。按住「看原图」可以对照完整图片。",
 	"交换木片，接通两枚铜钉。选中木片后可以左右翻面。",
 	"让两辆雪橇停在对应的圆印上。雪堆、岸边和另一辆车都能让它停下。",
@@ -145,6 +148,10 @@ func _ready() -> void:
 	get_window().size_changed.connect(_resize_menu,CONNECT_DEFERRED)
 	add_child(sound)
 	add_child(buttons)
+	add_child(pad)
+	pad_enabled = MenuView.device_has_touch()
+	pad.step.connect(_pad_step)
+	pad.alternate.connect(_pad_action)
 	_fit_collection()
 	buttons.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(journal)
@@ -162,13 +169,19 @@ func _art_updated() -> void:
 	if not playing and not active_round: _refresh()
 
 func _resize_menu() -> void:
-	if not is_inside_tree() or playing or active_round or menu_window == get_window().size: return
+	if not is_inside_tree() or menu_window == get_window().size: return
+	if playing or active_round:
+		menu_window = get_window().size
+		if pad_enabled and _uses_pad(): _fit_pad()
+		return
 	_fit_collection()
 	if ranking: _rank_action("load")
 	_refresh()
 
 
 func _fit_collection() -> void:
+	pad.reset_input()
+	pad.hide()
 	menu_window = get_window().size
 	vertical_menu = menu_window.y > menu_window.x
 	if not vertical_menu:
@@ -193,6 +206,55 @@ func _fit_board() -> void:
 	buttons.scale = Vector2.ONE
 	buttons.position = Vector2.ZERO
 
+
+func _uses_pad() -> bool:
+	return kind in [K.BOX,K.ICE,K.BRIDGE,K.SHADOW]
+
+func _pad_toggle() -> void:
+	pad_enabled = not pad_enabled
+	_refresh()
+
+func _fit_pad() -> void:
+	var strip := MenuView.COMPACT_STRIP if Store.Platform.current.compact_controls(get_window()) else MenuView.STRIP_HEIGHT
+	# Use the puzzle safe area, not the walking HUD or its WeChat capsule exception.
+	Store.Platform.current.game_view(get_window(),548+strip,710,false)
+	jump_mode = false
+	match kind:
+		K.BOX: pad.setup(strip,"推摇杆移动，按住连续走","撤销",true)
+		K.ICE: pad.setup(strip,"推摇杆滑行，松开后再推","换雪橇",false)
+		K.BRIDGE: pad.setup(strip,"左右移动，向上切换跳，向下切换走","切换到跳",false)
+		K.SHADOW: pad.setup(strip,"左右移动，上下换轨","换木片",false)
+
+func _pad_step(i: int) -> void:
+	if active_round:
+		if kind not in [K.BRIDGE,K.SHADOW] or active_round.game.solved(): return
+		if kind==K.BRIDGE:
+			if i in [1,2]:
+				_set_jump(i==1)
+			else:
+				active_round._act((0 if jump_mode else 1) if i==0 else (3 if jump_mode else 2))
+		else:
+			if active_round.game.selected<0: active_round._select(0)
+			active_round._act([0,1,1,2][i])
+	elif playing and not _won():
+		if kind==K.BOX:
+			var steps := mill.history.size()
+			_push(i)
+			if mill.history.size()==steps or _won(): pad.repeat_delay = INF
+		elif kind==K.ICE: _act(i)
+
+func _set_jump(enabled: bool) -> void:
+	jump_mode = enabled
+	pad.action.text = "切换到走" if enabled else "切换到跳"
+
+func _pad_action() -> void:
+	if active_round:
+		if kind==K.BRIDGE: _set_jump(not jump_mode)
+		elif kind==K.SHADOW and not active_round.game.solved():
+			active_round._select((active_round.game.selected+1)%3)
+	elif playing:
+		if kind==K.BOX and mill.history and not _won(): _tools(0)
+		elif kind==K.ICE and not _won(): _select(1-game.selected)
 
 func _input(event: InputEvent) -> void:
 	if active_round:
@@ -275,6 +337,7 @@ func _assets() -> Art:
 
 func _launch_round() -> void:
 	_fit_board()
+	if pad_enabled and _uses_pad(): _fit_pad()
 	var detail := Vector2i.ZERO
 	var cache := _assets()
 	if kind <= K.SHADOW:
@@ -350,6 +413,7 @@ func _difficulty(i: int) -> void:
 
 func _begin_play() -> void:
 	if not playing: _fit_board()
+	if pad_enabled and _uses_pad(): _fit_pad()
 	playing = true
 
 
@@ -538,6 +602,8 @@ func _refresh() -> void:
 		child.queue_free()
 	queue_redraw()
 	if not playing:
+		if not ranking and _uses_pad():
+			_button("摇杆：开" if pad_enabled else "摇杆：关",Rect2(info_offset+Vector2(1084,124),Vector2(154,57)),_pad_toggle)
 		if daily:
 			_daily_controls()
 			return
@@ -630,7 +696,7 @@ func _draw() -> void:
 		draw_set_transform(buttons.position+info_offset*buttons.scale,0,buttons.scale)
 		_panel(Rect2(608,114,650,382),PAPER)
 		if _unlocked(kind):
-			_text(NAMES[kind],646,174,520,34)
+			_text(NAMES[kind],646,174,425 if _uses_pad() else 520,34)
 			_text(RULES[kind],646,225,548,23)
 			if kind in [K.CLASSIC,K.MIRROR,K.TIDAL]:
 				_label("三消 · "+LEVELS[level],Vector2(622,355),235,23,TEAL)
@@ -845,7 +911,7 @@ func _draw_daily() -> void:
 	draw_set_transform(buttons.position+info_offset*buttons.scale,0,buttons.scale)
 	_panel(Rect2(608,114,650,382),PAPER)
 	var title: String = "路牌与汉诺塔" if i==6 else NAMES[kind]
-	_text(Daily.FRIENDS[i]+"  ·  "+title,638,165,594,30,TEAL)
+	_text(Daily.FRIENDS[i]+"  ·  "+title,638,165,438 if _uses_pad() else 594,28 if _uses_pad() else 30,TEAL)
 	_text(Daily.LETTERS[i],638,211,588,23)
 	var unit: String = {K.BOX:"推动木箱",K.PHOTO:"交换拼片",K.MIRROR:"交换窗片",K.RAIN:"手动拨斗"}.get(kind,"移动")
 	_text("按"+unit+"次数计分，使用提示单列辅助成绩。",638,265,590,22)

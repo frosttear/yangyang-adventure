@@ -13,6 +13,7 @@ func _initialize() -> void:
 func run() -> void:
 	seed(1127)
 	_check_water_variants()
+	_check_river_strategies()
 	assert(G.unlocked()==0)
 	var empty := Arcade.new()
 	root.add_child(empty)
@@ -63,6 +64,7 @@ func run() -> void:
 	var before := FileAccess.get_file_as_bytes(Save.SAVE_PATH)
 	var arcade := Arcade.new()
 	root.add_child(arcade)
+	arcade.pad_enabled = true
 	for page in 2:
 		arcade._tab(page)
 		for entry in Arcade.PAGES[page]:
@@ -75,6 +77,7 @@ func run() -> void:
 				await process_frame
 				var board = arcade.active_round
 				assert(board and not board.journal.visible)
+				assert(arcade.pad.visible==(entry in [G.Kind.BRIDGE,G.Kind.SHADOW]))
 				if entry not in [G.Kind.CLASSIC,G.Kind.MIRROR,G.Kind.TIDAL]:
 					assert(board.rank==rank)
 				if entry<=G.Kind.SHADOW:
@@ -304,3 +307,58 @@ func _check_water_variants() -> void:
 				if water.problem(water.Lock.SPRINGS,slot,water.layout).is_empty(): answers.append(slot)
 			assert(answers.size()==1 and water.initial_value not in answers)
 	water.free()
+
+# Try every legal route under a restriction. A failed search proves that
+# the excluded idea is necessary, even if the player takes a longer route.
+enum Limit { FREE, TOGETHER, FORWARD, TOP_MOVES, BOTTOM_MOVES, NO_RETURN, WHOLE, DIRECT }
+
+func _reachable(sim: G.Mill, limit: Limit) -> bool:
+	sim.start(sim.stage)
+	var queue := [sim.state]
+	var seen := {sim.state:true}
+	var bridge := sim.stage==G.Mill.Stage.BRIDGE
+	var index := 0
+	while index<queue.size():
+		var pos: Array = queue[index]
+		index += 1
+		for action in (4 if bridge else 9):
+			sim.state = pos
+			if bridge:
+				if limit==Limit.FORWARD and action<2: continue
+				sim.walk([-2,-1,1,2][action])
+				if limit==Limit.TOGETHER and sim.state[0]!=sim.state[1]: continue
+				if limit==Limit.TOP_MOVES and sim.state[0]==pos[0]: continue
+				if limit==Limit.BOTTOM_MOVES and sim.state[1]==pos[1]: continue
+			else:
+				if limit in [Limit.NO_RETURN,Limit.DIRECT] and action%3==0: continue
+				sim.pair(action/3)
+				sim.pair(action%3)
+				if limit in [Limit.WHOLE,Limit.DIRECT] and sim.state[2] not in [0,sim.capacity[2]]: continue
+			if sim.solved(): return true
+			if not seen.has(sim.state):
+				seen[sim.state] = true
+				queue.append(sim.state)
+	return false
+
+func _check_river_strategies() -> void:
+	var sim := G.Mill.new()
+	for rank in 3:
+		sim.stage = G.Mill.Stage.BRIDGE
+		for board in Arcade.Rounds.RiverRound.BRIDGES[rank]:
+			sim.lanes = board[0]
+			sim.bridge_goal = board[1]
+			assert(_reachable(sim,Limit.FREE))
+			assert(_reachable(sim,Limit.TOGETHER)==(rank==0))
+			assert(_reachable(sim,Limit.FORWARD)==(rank<2))
+			if rank==2:
+				assert(not _reachable(sim,Limit.TOP_MOVES))
+				assert(not _reachable(sim,Limit.BOTTOM_MOVES))
+		sim.stage = G.Mill.Stage.OIL
+		for cap in Arcade.Rounds.RiverRound.JUGS[rank]:
+			sim.capacity = cap
+			sim.initial_state = [cap[0],0,0]
+			assert(_reachable(sim,Limit.FREE))
+			assert(_reachable(sim,Limit.DIRECT)==(rank==0))
+			assert(_reachable(sim,Limit.NO_RETURN)==(rank==0))
+			assert(_reachable(sim,Limit.WHOLE)==(rank<2))
+		sim.initial_state = []

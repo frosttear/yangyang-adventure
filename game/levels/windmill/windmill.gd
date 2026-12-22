@@ -467,9 +467,9 @@ func _bridge() -> void:
 	draw_rect(Rect2(36,32,782,482),Color("#153d4966"))
 	for k in 2:
 		var y := 211+k*207
-		for i in Puzzle.LANES[k].length():
+		for i in game.lanes[k].length():
 			var x: int = 52+i*68
-			if Puzzle.LANES[k][i] == "#":
+			if game.lanes[k][i] == "#":
 				continue
 			var goal: bool = game.bridge_goal[k] == i
 			var occupied: bool = game.state[k] == i

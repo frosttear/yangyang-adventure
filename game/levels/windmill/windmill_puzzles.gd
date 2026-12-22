@@ -22,6 +22,7 @@ const STOREHOUSE := [
 	"#    . #",
 	"########"]
 
+var lanes := LANES
 var bridge_goal := GOAL
 var capacity := CAPACITY
 var shadow_goal := [0,-1,1,1,0,1]
@@ -92,7 +93,7 @@ func walk(distance: int) -> void:
 	var next := state.duplicate()
 	for k in 2:
 		var x: int = state[k] + distance
-		if x >= 0 and x < LANES[k].length() and LANES[k][x] == ".":
+		if x >= 0 and x < lanes[k].length() and lanes[k][x] == ".":
 			next[k] = x
 	record(next)
 

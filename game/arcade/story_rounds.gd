@@ -1,8 +1,8 @@
 extends RefCounted
 
 const DETAILS := [
-	["最少 2 至 3 步","最少 4 至 5 步","最少 6 至 8 步"],
-	["最少 3 次","最少 4 至 5 次","最少 7 至 9 次"],
+	["并肩过桥","错开脚步","交替配合"],
+	["整罐分配","来回调配","巧留余油"],
 	["最少 2 至 3 趟","最少 4 至 5 趟","最少 6 至 7 趟"],
 	["调整一块","调整两块","调整三块"],
 	["找 2 处","找 3 处","找 4 处"],
@@ -19,19 +19,51 @@ class RiverRound extends "res://game/levels/windmill/windmill.gd":
 	signal finished
 	signal round_won
 
+	# Verified by constrained reachability in references/arcade.gd.
+	# Bridge: synchronized / forward with offsets / retreat and stall both cats.
+	const BRIDGES := [
+		[
+			[["....#.#.#..", "..#.#....#."], [7, 7]],
+			[["...#.#..#..", "...#.#..#.."], [10, 10]],
+			[["...#.#...#.", "...#.#.#..."], [10, 10]],
+			[["..#..#..#..", "..#..#..#.."], [9, 9]],
+			[["..#.#.#....", "..#.#....#."], [10, 10]],
+			[["..#...#.#..", "..#.#.#...."], [7, 7]]
+		],
+		[
+			[["....#.#.#..", "..#.#.#...."], [10, 9]],
+			[["...#.#..#..", "..#..#...#."], [9, 10]],
+			[["...#.#...#.", "..#.#...#.."], [7, 9]],
+			[["..#..#..#..", "....#.#..#."], [9, 10]],
+			[["..#.#.#....", "...#...#.#."], [5, 10]],
+			[["..#...#.#..", "....#.#..#."], [9, 7]]
+		],
+		[
+			[["....#.#.#..", "..#.#.#...."], [9, 3]],
+			[["...#.#..#..", "...#..#..#."], [4, 7]],
+			[["...#.#...#.", "...#..#..#."], [10, 2]],
+			[["..#..#..#..", "....#.#..#."], [4, 10]],
+			[["..#.#.#....", "..#.#....#."], [9, 3]],
+			[["..#...#.#..", "..#.#...#.."], [3, 7]]
+		]
+	]
+	# Oil: whole measures / return oil / keep a partial small measure.
+	const JUGS := [
+		[[6,4,1],[8,5,2],[8,6,2],[10,6,1],[12,7,3],[12,9,2]],
+		[[6,5,2],[8,7,3],[10,7,2],[10,8,3],[10,9,2],[10,9,4]],
+		[[8,5,3],[10,7,3],[10,7,4],[12,7,5],[12,8,5],[12,9,4]]
+	]
 	var rank := 0
 
 	func generate(stage_id: int) -> Array:
 		match stage_id:
-			S.BRIDGE: game.bridge_goal = _bank(false).pick_random()
-			S.FERRY: game.initial_state = _bank(true).pick_random()
+			S.BRIDGE:
+				var board: Array = BRIDGES[rank].pick_random()
+				game.lanes = board[0]
+				game.bridge_goal = board[1]
+			S.FERRY: game.initial_state = _ferry_bank().pick_random()
 			S.OIL:
-				# Capacities grouped by shortest full-pour solution.
-				game.capacity = [
-					[[4,3,1],[6,4,1],[6,5,2],[8,5,1],[8,6,2],[10,7,2]],
-					[[6,5,1],[8,5,2],[8,6,1],[8,7,2],[10,7,1],[10,9,2]],
-					[[8,5,3],[8,7,1],[10,7,3],[10,7,4],[10,8,1],[10,9,1]]
-				][rank].pick_random()
+				game.capacity = JUGS[rank].pick_random()
 				game.initial_state = [game.capacity[0],0,0]
 			S.SHADOW:
 				game.shadow_goal = [0,-randi_range(1,2),randi_range(1,2),randi()%2,0,randi()%2]
@@ -43,13 +75,13 @@ class RiverRound extends "res://game/levels/windmill/windmill.gd":
 					if i==1 and game.initial_state[i]==game.shadow_goal[i]: game.initial_state[i] = 0
 					if i!=1 and (rank==2 or game.initial_state[i]==game.shadow_goal[i] or randi()%2):
 						game.initial_state[i+3] ^= 1
-		return [game.bridge_goal,game.initial_state,game.capacity,game.shadow_goal]
+		return [game.lanes,game.bridge_goal,game.initial_state,game.capacity,game.shadow_goal]
 
-	# Ferry crossings are reversible. For the one-way bridge search from the start.
-	func _bank(ferry: bool) -> Array:
+	# Ferry crossings are reversible.
+	func _ferry_bank() -> Array:
 		var sim := Puzzle.new()
-		sim.start(S.FERRY if ferry else S.BRIDGE)
-		var queue := [[1,1,1,1] if ferry else [0,0]]
+		sim.start(S.FERRY)
+		var queue := [[1,1,1,1]]
 		var depth := {queue[0]:0}
 		var choices := []
 		var index := 0
@@ -58,8 +90,7 @@ class RiverRound extends "res://game/levels/windmill/windmill.gd":
 			index += 1
 			for action in 4:
 				sim.state = pos
-				if ferry: sim.cross(action)
-				else: sim.walk([-2,-1,1,2][action])
+				sim.cross(action)
 				if depth.has(sim.state): continue
 				var steps: int = depth[pos]+1
 				depth[sim.state] = steps
@@ -76,7 +107,9 @@ class RiverRound extends "res://game/levels/windmill/windmill.gd":
 		if index!=2:
 			super._tools(index)
 			return
-		comment = {S.BRIDGE:"一只猫遇到缺口停下时，另一只还能走。",S.OIL:"两个罐子能装的油差几份？倒满后会剩多少？",S.FERRY:"回程也能把乘客带回来。",S.SHADOW:"先看高度选轨道，再对准底边。"}[game.stage]
+		comment = {S.BRIDGE:["看两排都有木板的地方，能一起落脚吗？","一只猫遇到缺口停下时，另一只还能走。","往回走时，也能让其中一只停下。试着换一只猫先走。"][rank],
+			S.OIL:["半罐灯油能装满几次小罐？","把小罐里的油倒回大罐，能给下一次留出多少地方？","如果小罐里只留一部分油，下一次能接多少？"][rank],
+			S.FERRY:"回程也能把乘客带回来。",S.SHADOW:"先看高度选轨道，再对准底边。"}[game.stage]
 		_refresh()
 
 	func _prefetch(_stage: int) -> void:
