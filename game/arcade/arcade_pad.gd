@@ -6,14 +6,11 @@ signal alternate
 
 const FONT := preload("res://assets/ui/town-ui.otf")
 const PAPER := Color("#fff1cf")
-const ORIGIN := Vector2(190,81)
+const MIN_SWIPE := 32.0
 const FREE := -2
 var finger := FREE
-var center := ORIGIN
-var offset := Vector2.ZERO
+var origin := Vector2.ZERO
 var direction := -1
-var repeat_delay := 0.0
-var repeating := false
 var caption := ""
 var action := Button.new()
 var strip_scale := 1.0
@@ -28,11 +25,10 @@ func _ready() -> void:
 	action.pressed.connect(alternate.emit)
 	hide()
 
-func setup(height: int, hint: String, label: String, repeat: bool) -> void:
+func setup(height: int, hint: String, label: String) -> void:
 	reset_input()
 	strip_scale = height/162.0
 	caption = hint
-	repeating = repeat
 	action.text = label
 	action.position = Vector2(954,548+24*strip_scale)
 	action.size = Vector2(236,114*strip_scale)
@@ -40,10 +36,7 @@ func setup(height: int, hint: String, label: String, repeat: bool) -> void:
 
 func reset_input() -> void:
 	finger = FREE
-	center = ORIGIN
-	offset = Vector2.ZERO
 	direction = -1
-	repeat_delay = 0
 	queue_redraw()
 
 func _notification(what: int) -> void:
@@ -59,42 +52,34 @@ func _input(event: InputEvent) -> void:
 	var p := make_canvas_position_local(event.position)
 	var button := event is InputEventMouseButton or event is InputEventScreenTouch
 	if button and event.pressed and not event.canceled:
-		if p.y<548 or finger!=FREE or p.x>640: return
+		if finger!=FREE or not Rect2(0,548,900,162*strip_scale).has_point(p): return
 		finger = id
-		var local := (p-Vector2(0,548))/strip_scale
-		center = ORIGIN if local.distance_to(ORIGIN)<=72 else local
+		origin = p
 	if id!=finger: return
 	get_viewport().set_input_as_handled()
+	direction = _direction(p-origin)
 	if button and (not event.pressed or event.canceled):
+		var choice := direction
 		reset_input()
-		return
-	offset = (((p-Vector2(0,548))/strip_scale-center)/62.0).limit_length()
-	queue_redraw()
-	var next := -1
-	if offset.length()>=0.4:
-		if absf(offset.x)>absf(offset.y): next = 0 if offset.x<0 else 3
-		else: next = 1 if offset.y<0 else 2
-	if next==direction: return
-	direction = next
-	repeat_delay = 0.39
-	if direction>=0: step.emit(direction)
+		if not event.canceled and choice>=0: step.emit(choice)
+	else:
+		queue_redraw()
 
-func _process(delta: float) -> void:
-	if finger==FREE or not is_visible_in_tree(): return
-	if repeating and direction>=0:
-		repeat_delay -= delta
-		if repeat_delay<=0:
-			repeat_delay = 0.17
-			step.emit(direction)
+# Only commit on release. Sliding back to the origin cancels the move.
+func _direction(delta: Vector2) -> int:
+	var d := delta.abs()
+	if maxf(d.x,d.y)<MIN_SWIPE: return -1
+	if d.x>d.y*1.35: return 0 if delta.x<0 else 3
+	if d.y>d.x*1.35: return 1 if delta.y<0 else 2
+	return -1
 
 func _draw() -> void:
-	draw_rect(Rect2(0,548,1280,162*strip_scale),Color("#37271e"))
-	draw_string(FONT,Vector2(340,548+81*strip_scale+10),caption,HORIZONTAL_ALIGNMENT_CENTER,580,28,PAPER)
-	draw_set_transform(Vector2(0,548),0,Vector2.ONE*strip_scale)
-	var base := Vector2(clampf(center.x,76,640/strip_scale-76),81)
-	draw_circle(base,72,Color("#644730"))
-	draw_circle(base,72,PAPER,false,2,true)
+	var height := 162*strip_scale
+	draw_rect(Rect2(0,548,1280,height),Color("#37271e"))
+	var area := Rect2(26,548+height*0.12,874,height*0.76)
+	draw_rect(area,Color("#574034"))
+	var y := 548+height/2
 	for i in 4:
-		var pos: Vector2 = base+[Vector2.LEFT,Vector2.UP,Vector2.DOWN,Vector2.RIGHT][i]*52
-		draw_string(FONT,pos+Vector2(-17,8),["←","↑","↓","→"][i],HORIZONTAL_ALIGNMENT_CENTER,34,22,PAPER)
-	draw_circle(base+offset*40,28,Color("#eeb473"))
+		var color := Color("#ffbf69") if direction==i else PAPER
+		draw_string(FONT,Vector2(54+i*62,y+12),["←","↑","↓","→"][i],HORIZONTAL_ALIGNMENT_CENTER,58,38 if direction==i else 30,color)
+	draw_string(FONT,Vector2(309,y+10),caption,HORIZONTAL_ALIGNMENT_CENTER,578,28,PAPER)

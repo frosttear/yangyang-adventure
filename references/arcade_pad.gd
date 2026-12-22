@@ -36,10 +36,24 @@ func run() -> void:
 	drag.index = 2
 	drag.position = down.position+[Vector2.LEFT,Vector2.UP,Vector2.DOWN,Vector2.RIGHT][step]*55
 	root.push_input(drag,true)
-	assert(a.mill.state==trial.state and a.mill.history.size()==1)
+	assert(not a.mill.history and pad.direction==step)
+	var start := down.position
+	down.position = drag.position
 	down.pressed = false
 	root.push_input(down,true)
 	assert(pad.finger==pad.FREE)
+	assert(a.mill.state==trial.state and a.mill.history.size()==1)
+	for delta in [Vector2.ZERO,Vector2(8,3),Vector2(50,48),Vector2(-49,50)]:
+		down.position = start
+		down.pressed = true
+		root.push_input(down,true)
+		root.push_input(drag,true)
+		down.position = start+delta
+		down.pressed = false
+		root.push_input(down,true)
+		assert(a.mill.history.size()==1)
+	for i in 4:
+		assert(pad._direction([Vector2.LEFT,Vector2.UP,Vector2.DOWN,Vector2.RIGHT][i]*60)==i)
 	pad.action.pressed.emit()
 	assert(not a.mill.history)
 	var arrows := a.buttons.get_children().filter(func(b): return b.text==a.ARROWS[step])

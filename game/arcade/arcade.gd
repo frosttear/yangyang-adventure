@@ -94,7 +94,7 @@ const HOSTS := [3,7,5,10,5,2,14,4,6,1,2,9,8,11,11,4,4,4,12,12,13,12,13,2]
 const BASIC := [K.BOX,K.PHOTO,K.HANOI,K.RAIN]
 const LEVELS := ["轻松","进阶","挑战"]
 const RULES := [
-	"用摇杆或方向键把每只木箱推到圆环上。箱子只能推，不能拉。",
+	"滑动或用方向键把每只木箱推到圆环上。箱子只能推，不能拉。",
 	"点两块交换位置。按住「看原图」可以对照完整图片。",
 	"交换木片，接通两枚铜钉。选中木片后可以左右翻面。",
 	"让两辆雪橇停在对应的圆印上。雪堆、岸边和另一辆车都能让它停下。",
@@ -220,10 +220,10 @@ func _fit_pad() -> void:
 	Store.Platform.current.game_view(get_window(),548+strip,710,false)
 	jump_mode = false
 	match kind:
-		K.BOX: pad.setup(strip,"推摇杆移动，按住连续走","撤销",true)
-		K.ICE: pad.setup(strip,"推摇杆滑行，松开后再推","换雪橇",false)
-		K.BRIDGE: pad.setup(strip,"左右移动，向上切换跳，向下切换走","切换到跳",false)
-		K.SHADOW: pad.setup(strip,"左右移动，上下换轨","换木片",false)
+		K.BOX: pad.setup(strip,"滑动一次走一步，松手移动","撤销")
+		K.ICE: pad.setup(strip,"滑动一次，雪橇滑行一次","换雪橇")
+		K.BRIDGE: pad.setup(strip,"左右滑移动，上滑切换跳，下滑切换走","切换到跳")
+		K.SHADOW: pad.setup(strip,"左右滑移动，上下滑换轨","换木片")
 
 func _pad_step(i: int) -> void:
 	if active_round:
@@ -237,10 +237,7 @@ func _pad_step(i: int) -> void:
 			if active_round.game.selected<0: active_round._select(0)
 			active_round._act([0,1,1,2][i])
 	elif playing and not _won():
-		if kind==K.BOX:
-			var steps := mill.history.size()
-			_push(i)
-			if mill.history.size()==steps or _won(): pad.repeat_delay = INF
+		if kind==K.BOX: _push(i)
 		elif kind==K.ICE: _act(i)
 
 func _set_jump(enabled: bool) -> void:
@@ -603,7 +600,7 @@ func _refresh() -> void:
 	queue_redraw()
 	if not playing:
 		if not ranking and _uses_pad():
-			_button("摇杆：开" if pad_enabled else "摇杆：关",Rect2(info_offset+Vector2(1084,124),Vector2(154,57)),_pad_toggle)
+			_button("滑动：开" if pad_enabled else "滑动：关",Rect2(info_offset+Vector2(1084,124),Vector2(154,57)),_pad_toggle)
 		if daily:
 			_daily_controls()
 			return
