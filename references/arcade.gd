@@ -12,6 +12,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	seed(1127)
+	_check_water_variants()
 	assert(G.unlocked()==0)
 	var empty := Arcade.new()
 	root.add_child(empty)
@@ -67,40 +68,55 @@ func run() -> void:
 		for entry in Arcade.PAGES[page]:
 			assert(arcade._unlocked(entry))
 			if entry<=G.Kind.QUIET: continue
-			arcade._choose_kind(entry)
-			arcade._new_round()
-			await process_frame
-			var board = arcade.active_round
-			assert(board and not board.journal.visible)
-			if entry==G.Kind.CAST:
-				assert(board.bits==7)
-				board._test(1)
-				board.bits = board.W.encode([0,1,2,3],7)
-				board._test(0)
-				assert(board.walk==null and board.feedback=="试演成功！")
-			if entry in [G.Kind.FLASH,G.Kind.COMPARE]:
-				var prior_wins: int = arcade.rewards.data.park
-				for mark in (5 if entry==G.Kind.FLASH else 7): board._pick(mark)
-				assert(arcade.rewards.data.blue==2 and arcade.rewards.data.park==prior_wins+1)
-				board._assist()
-				assert(not arcade.active_round)
+			for rank in 3:
+				arcade._choose_kind(entry)
+				arcade._difficulty(rank)
+				arcade._new_round()
 				await process_frame
-				continue
-			if entry>=G.Kind.SPRINGS:
-				assert(board.problem(board.mechanism,0)!="")
-				for value in (24 if entry==G.Kind.SPRINGS else 256):
-					if board.problem(board.mechanism,value)=="":
-						board._commit_lock(value)
-						board._check_lock()
-						break
-				assert(not arcade.active_round)
+				var board = arcade.active_round
+				assert(board and not board.journal.visible)
+				if entry not in [G.Kind.CLASSIC,G.Kind.MIRROR,G.Kind.TIDAL]:
+					assert(board.rank==rank)
+				if entry<=G.Kind.SHADOW:
+					assert(not board.game.solved())
+					var start: Array = board.game.state.duplicate()
+					board._tools(1)
+					assert(board.game.state==start)
+				if entry==G.Kind.CAST:
+					assert(board.bits==7)
+					board._test(1)
+					board.bits = board.W.encode(board.cast_target,7)
+					board._test(0)
+					assert(board.walk==null and board.feedback=="试演成功！")
+				if entry in [G.Kind.FLASH,G.Kind.COMPARE]:
+					var prior_wins: int = arcade.rewards.data.park
+					for mark in (5 if entry==G.Kind.FLASH else 7):
+						board._pick(mark)
+						assert((board.bits & ~board.changes)==0)
+					assert(board.bits==board.changes)
+					assert(arcade.rewards.data.blue==2 and arcade.rewards.data.park==prior_wins+1)
+					board._assist()
+					assert(not arcade.active_round)
+					await process_frame
+					continue
+				if entry>=G.Kind.SPRINGS:
+					assert(board.problem(board.mechanism,board.value,board.layout)!="")
+					board._commit_lock(board.value^1)
+					board._reset_lock()
+					assert(board.value==board.initial_value)
+					for value in (24 if entry==G.Kind.SPRINGS else (1<<board.layout.sand.size() if entry==G.Kind.PRINTS else 256)):
+						if board.problem(board.mechanism,value,board.layout)=="":
+							board._commit_lock(value)
+							board._check_lock()
+							break
+					assert(not arcade.active_round)
+					await process_frame
+					continue
+				var back = board.buttons.get_children().filter(func(b): return b is Button and b.text=="回乐园")
+				assert(back.size()==1)
+				back[0].pressed.emit()
 				await process_frame
-				continue
-			var back = board.buttons.get_children().filter(func(b): return b is Button and b.text=="回乐园")
-			assert(back.size()==1)
-			back[0].pressed.emit()
-			await process_frame
-			assert(not arcade.active_round and arcade.buttons.visible)
+				assert(not arcade.active_round and arcade.buttons.visible)
 	arcade._tab(0)
 	for level in 3:
 		for index in G.CRATES[level].size():
@@ -266,3 +282,25 @@ func solve_rig(arcade: Arcade) -> void:
 	rig.buttons[8].pressed.emit()
 	for i in (3 if rig.trial else 8): rig._process(1.2)
 	assert(arcade._won())
+
+func _check_water_variants() -> void:
+	var water := Arcade.Rounds.WaterRound.new()
+	var channel := water.Lock.CHANNEL
+	root.add_child(water)
+	water.begin(Vector2i(channel,0),Arcade.Art.new("tide",[]))
+	for spec in water.CHANNELS:
+		water.layout.vanes = spec[0]
+		water.layout.wheels = spec[1]
+		var answers := []
+		for mask in 256:
+			if water.problem(channel,mask,water.layout).is_empty(): answers.append(mask)
+		assert(answers==[spec[2]])
+	for rank in 3:
+		water.rank = rank
+		for trial in 48:
+			water.generate(water.Lock.SPRINGS)
+			var answers := []
+			for slot in 24:
+				if water.problem(water.Lock.SPRINGS,slot,water.layout).is_empty(): answers.append(slot)
+			assert(answers.size()==1 and water.initial_value not in answers)
+	water.free()

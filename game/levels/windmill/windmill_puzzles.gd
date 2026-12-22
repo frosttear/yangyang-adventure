@@ -22,6 +22,10 @@ const STOREHOUSE := [
 	"#    . #",
 	"########"]
 
+var bridge_goal := GOAL
+var capacity := CAPACITY
+var shadow_goal := [0,-1,1,1,0,1]
+var initial_state := []
 var stage := Stage.INTRO
 var flags := 0
 var state: Array
@@ -55,6 +59,8 @@ func start(at: Stage) -> void:
 		Stage.FERRY: state = [0, 0, 0, 0] # boat, sparrow, grain, toy
 		Stage.SHADOW: state = [-2, 2, -1, 0, 1, 0]
 		Stage.CAMERA: state = [0, 0] # toy at camera, button beneath paw
+
+	if initial_state: state = initial_state.duplicate()
 
 func undo() -> void:
 	if not history.is_empty():
@@ -99,7 +105,7 @@ func pair(index: int) -> void:
 		next[selected] = state[index]
 		next[index] = state[selected]
 	elif selected != index:
-		var amount := mini(state[selected], CAPACITY[index] - state[index])
+		var amount := mini(state[selected], capacity[index] - state[index])
 		next[selected] -= amount
 		next[index] += amount
 	selected = -1
@@ -129,9 +135,9 @@ func solved() -> bool:
 					return false
 			return true
 		Stage.VIEW: return state == [2, 1]
-		Stage.BRIDGE: return state == GOAL
+		Stage.BRIDGE: return state == bridge_goal
 		Stage.FERRY: return state == [1, 1, 1, 1]
-		Stage.OIL: return state == [4, 4, 0]
-		Stage.SHADOW: return state == [0, -1, 1, 1, 0, 1]
+		Stage.OIL: return state == [capacity[0]/2, capacity[0]/2, 0]
+		Stage.SHADOW: return state == shadow_goal
 		Stage.CAMERA: return state == [1, 1]
 	return false

@@ -386,7 +386,7 @@ func _draw() -> void:
 		chapter = "第八章  ·  灯塔"
 	_label(chapter,Vector2(852,56),254,20,TEAL)
 	var title: String = "" if walk else TITLES[s]
-	var body: String = "" if walk else (comment if comment else TEXT[s])
+	var body: String = "" if walk else (comment if comment else _instructions(s))
 	if game.solved() and s != S.CAMERA:
 		body = {S.PHOTO:"喝喝「咦，左边水里……好像有谁举着相机呢？」",S.TRAIN:"咔哒。两道窗闩都松开了。",S.STORE:"三道锁栓同时弹开，水声从墙后传来。",S.VIEW:"桥栏和风车重合了！石墩边的芦苇里，有根细线轻轻晃动。",S.BRIDGE:"喝喝「嘿，我这边也响了！听见没？」",S.OIL:"奶奶「等天黑了，从桥下就能瞧见这两盏灯啦。」",S.FERRY:"一袋谷子，一只麻雀，一只发条猫。全都平安到岸了。",S.SHADOW:"帆幕上的小船完整了。"}[s]
 	if album >= 0:
@@ -459,6 +459,9 @@ func _scene(place: int) -> void:
 				_portrait(cast[i],Vector2(x,386),146)
 				_label(labels[i],Vector2(x-90,501),180,25,PAPER)
 
+func _instructions(s: int) -> String:
+	return TEXT[s]
+
 func _bridge() -> void:
 	_landscape(2,Rect2(36,32,782,482))
 	draw_rect(Rect2(36,32,782,482),Color("#153d4966"))
@@ -468,7 +471,7 @@ func _bridge() -> void:
 			var x: int = 52+i*68
 			if Puzzle.LANES[k][i] == "#":
 				continue
-			var goal: bool = Puzzle.GOAL[k] == i
+			var goal: bool = game.bridge_goal[k] == i
 			var occupied: bool = game.state[k] == i
 			var color := Color("#bd7950")
 			if goal:
@@ -485,17 +488,18 @@ func _bridge() -> void:
 				_portrait(8 if k == 0 else 0,pos,76)
 
 func _oil() -> void:
+	var unit := mini(38,305/game.capacity[0])
 	for i in 3:
 		var x := 140+i*230
-		var h: int = Puzzle.CAPACITY[i]*38
-		var fill: int = game.state[i]*38
+		var h: int = game.capacity[i]*unit
+		var fill: int = game.state[i]*unit
 		var r := Rect2(x,405-h,130,h)
 		_panel(r,Color("#ffeacf33"))
 		draw_rect(Rect2(x,405-fill,130,fill),Color("#df9232"))
 		draw_rect(r,GOLD if game.selected == i else PAPER,false,5)
-		for t in Puzzle.CAPACITY[i]:
-			draw_line(Vector2(x,405-t*38),Vector2(x+23,405-t*38),PAPER,3)
-		_label("%d / %d" % [game.state[i],Puzzle.CAPACITY[i]],Vector2(x,385-h),130,28,PAPER)
+		for t in game.capacity[i]:
+			draw_line(Vector2(x,405-t*unit),Vector2(x+23,405-t*unit),PAPER,3)
+		_label("%d / %d" % [game.state[i],game.capacity[i]],Vector2(x,385-h),130,28,PAPER)
 
 func _ferry() -> void:
 	_landscape(2,Rect2(36,32,782,217))
@@ -520,7 +524,7 @@ func _shadows() -> void:
 	draw_line(Vector2(427,98),Vector2(427,420),Color("#bd835e"),2)
 	draw_colored_polygon(PackedVector2Array([Vector2(244,412),Vector2(628,412),Vector2(553,459),Vector2(312,459)]),INK)
 	for target in [false,true]:
-		var a := [0,-1,1,1,0,1] if target else game.state
+		var a := game.shadow_goal if target else game.state
 		for i in 3:
 			var factor: int = 1+a[i+3]
 			var p := Vector2(427+54*a[i]*factor,401)

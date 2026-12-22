@@ -2,6 +2,12 @@ extends "res://game/core/story_book.gd"
 signal ending_shown
 signal next_level
 
+var changes := 0
+var cast_target := [0,1,2,3]
+
+func _change_mask() -> int:
+	return changes if changes else (31 if stage==S.FLASH else 127)
+
 const W := preload("res://game/levels/workshop/workshop_state.gd")
 const S := W.Stage
 const Walk := preload("res://game/levels/workshop/workshop_walk.gd")
@@ -259,7 +265,7 @@ func _test(i: int) -> void:
 		feedback = ""
 	else:
 		var order := W.cast_order(bits)
-		if order==[0,1,2,3]:
+		if order==cast_target:
 			_play(GATE)
 			if standalone:
 				feedback = "试演成功！"
@@ -280,6 +286,7 @@ func _photo(current: bool, rect: Rect2, interactive := true) -> void:
 	photo.second = stage>=S.COMPARE if interactive else stage>=S.PROJECT
 	photo.mask = bits if stage in [S.FLASH,S.COMPARE] else (127 if photo.second else (31 if stage>S.FLASH else 0))
 	photo.after = current
+	if changes: photo.changes = changes
 	photo.paired = stage<S.TRACE
 	if stage==S.CRANK: photo.selected = bits
 	if stage==S.TRACE or (not interactive and photo.second):
@@ -306,7 +313,7 @@ func _comparison() -> void:
 		_row(["看原图" if after else "看变化"],_flip,358)
 		_row(["摇动绞盘"],_verify_crank,432)
 	else:
-		var done := bits==(31 if stage==S.FLASH else 127)
+		var done := bits==_change_mask()
 		var y := 430 if large else 16
 		var x := 827 if large else 405
 		_button("并排" if large else "放大",Rect2(x,y,115,59),_zoom)
@@ -323,11 +330,12 @@ func _flip() -> void:
 	_refresh()
 
 func _assist() -> void:
-	if bits==(31 if stage==S.FLASH else 127):
+	if bits==_change_mask():
 		_go(0)
 		return
 	var names := ["左上","左下","戏台","右上","右下"] if stage==S.FLASH else ["左下","杯口","右下","左上","右侧","星空","幕边"]
 	for i in names.size():
+		if not (_change_mask() & (1<<i)): continue
 		if not bits & (1<<i):
 			feedback = "看看"+names[i]
 			if last_hint==i:
@@ -376,7 +384,7 @@ func _pick(i: int) -> void:
 		bits = paths.find(path+[i])
 		feedback = ""
 	elif stage in [S.FLASH,S.COMPARE]:
-		if bits & (1<<i): return
+		if bits & (1<<i) or not (_change_mask() & (1<<i)): return
 		bits |= 1<<i
 		feedback = (["分针","马尾","帷幕","风车","第五枚爪印"] if stage==S.FLASH else ["面粉袋","杯口","线轴","积木桥","奶酪","月亮","系带"])[i]
 	else: return
@@ -430,7 +438,9 @@ func _draw() -> void:
 	if stage in [S.FLASH,S.COMPARE]:
 		var count := 0
 		for i in 7: count += (bits>>i)&1
-		var status := "找到 %d / %d   %s" % [count,5 if stage==S.FLASH else 7,feedback]
+		var total := 0
+		for i in 7: total += (_change_mask()>>i)&1
+		var status := "找到 %d / %d   %s" % [count,total,feedback]
 		if not large:
 			_panel(Rect2(18,16,372,60),PAPER)
 			_label(status,Vector2(21,55),366,21)

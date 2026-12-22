@@ -76,6 +76,7 @@ var menu_window := Vector2i.ZERO
 var info_offset := Vector2.ZERO
 var page := 0
 var chapter := 0
+var previous_questions := {}
 var active_round: Control
 var river_art := Art.new("windmill",["places","cast"])
 var theatre_art := Art.new("workshop",["ws_hall","ws_projection","ws_props","players","mechanics","trinkets","practice","flash"])
@@ -105,9 +106,9 @@ const RULES := [
 	"把灯油平分给两盏灯。依次点出发罐和接油罐，倒到罐空或装满为止。",
 	"船上只有一个空位。别留下麻雀和谷袋独处，也别让铜猫吓到麻雀。",
 	"挪动桅杆和两片帆，换轨改变影子的大小，让船影贴合金线。",
-	"快门响过，戏台有五处变化。对照两幅画，点出不同的地方。",
-	"读钟声、底座和镜子的线索，交换纸偶的位置，排好出场顺序。",
-	"在两张排练照里找出七处不同。放大后可以在同一位置切换原图和变化图。",
+	"快门响过，戏台悄悄变了。对照两幅画，点出不同的地方。",
+	"读出场线索，交换纸偶的位置，排好出场顺序。",
+	"在两张排练照里找出不同。放大后可以在同一位置切换原图和变化图。",
 	"交换相邻窗片，横竖三连。按顺序点亮潮标，连消也会点亮下一道光。",
 	"中线两侧同步交换。留意金框里的窗片，另一侧也能帮你点亮潮标。",
 	"每消一波，窗片的浮沉方向就会改变。留意箭头，按顺序点亮潮标。",
@@ -298,6 +299,15 @@ func _launch_round() -> void:
 		active_round = Rounds.WaterRound.new()
 		detail.x = [Rounds.WaterRound.Lock.SPRINGS,Rounds.WaterRound.Lock.PRINTS,Rounds.WaterRound.Lock.CHANNEL][kind-K.SPRINGS]
 		cache = Art.new("tide",[])
+	if not active_round is Tide:
+		active_round.rank = level
+		var key := Vector2i(kind,level)
+		var question: Array = active_round.generate(detail.x)
+		# Small pools (especially the ferry) otherwise often repeat immediately.
+		for attempt in 24:
+			if question!=previous_questions.get(key,[]): break
+			question = active_round.generate(detail.x)
+		previous_questions[key] = question.duplicate(true)
 	buttons.hide()
 	if active_round is Tide: active_round.round_started.connect(_round_started)
 	active_round.round_won.connect(_award)
@@ -550,7 +560,7 @@ func _refresh() -> void:
 				if vertical_menu: tab.add_theme_font_size_override("font_size",27)
 				_illustrate(tab,i)
 		if _unlocked(kind):
-			if kind<=K.QUIET or kind in [K.CLASSIC,K.MIRROR,K.TIDAL]: _difficulty_picker()
+			_difficulty_picker()
 			var cache := _assets()
 			var label := "开始游戏"
 			if cache and not cache.textures.has_all(cache.names):
@@ -625,7 +635,8 @@ func _draw() -> void:
 			if kind in [K.CLASSIC,K.MIRROR,K.TIDAL]:
 				_label("三消 · "+LEVELS[level],Vector2(622,355),235,23,TEAL)
 			elif kind>=K.BRIDGE:
-				_text("剧情原题  ·  "+Generator.Save.chapter_code(UNLOCK_CHAPTERS[kind]),646,356,540,23,TEAL)
+				_label(Rounds.DETAILS[kind-K.BRIDGE][level],Vector2(622,355),235,22,TEAL)
+				_label("每局随机出题",Vector2(622,451),235,22,TEAL)
 			else:
 				var detail: String = [["双箱 · 至少 6 推","三箱 · 至少 13 推","四箱 · 至少 21 推"],["12 块","20 块","30 块"],["只需交换","两片反向","四片反向"],["最少 3 步","最少 6 步","最少 10 步"],["2 至 4 次","5 至 7 次","8 至 10 次"],["三层 · 至少 5 步","四层 · 至少 11 步","五层 · 至少 22 步"],["撑雨篷","控回流","两轮连闯"],["转乱 3 块","转乱 6 块","转乱 9 块"],["最少 4 步","最少 8 步","最少 11 步"],["最少 2 步","最少 3 步","最少 5 步"],["最少 3 至 4 跳","最少 5 至 7 跳","至少 8 跳"]][kind][level]
 				_label(detail,Vector2(622,355),235,23,TEAL)

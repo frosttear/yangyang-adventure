@@ -12,6 +12,11 @@ var images: Dictionary
 var second := false
 var mask := 0
 var after := true
+var changes := 127
+
+func _changed(i: int) -> bool:
+	return after and (changes & (1<<i))!=0
+
 var path: Array = []
 var tracing := false
 var selected := 0
@@ -31,6 +36,7 @@ func _gui_input(event: InputEvent) -> void:
 		var best := 41.0
 		var chosen := -1
 		for i in points().size():
+			if not (changes & (1<<i)): continue
 			var d := p.distance_to(points()[i])
 			if not second and i==1: d = minf(d,p.distance_to(Vector2(114,249)))
 			if not second and i==3: d = minf(d,p.distance_to(Vector2(435,102)))
@@ -58,38 +64,40 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*zoom)
 	draw_texture_rect(images.practice if second else images.flash,Rect2(0,0,480,320),false)
 	if second:
-		var shifted := after and paired
+		var shifted := _changed(5) and paired
 		_icon(3,Rect2(247 if shifted else 207,82,52,52))
-		_icon(4,Rect2(22,158,52,33 if shifted else 61))
-		if after:
+		_icon(4,Rect2(22,158,52,33 if _changed(6) and paired else 61))
+		if _changed(0):
 			draw_circle(SECOND[0],8,DARK)
 			for i in 5: draw_circle(Vector2(96+i*3,243+i*4),3,Color.WHITE)
-			_paw(SECOND[1],Color.WHITE)
+		if _changed(1): _paw(SECOND[1],Color.WHITE)
+		if _changed(2):
 			draw_arc(SECOND[2],21,0.4,3.1,22,Color("#ffdb81"),4)
 			draw_line(Vector2(357,243),Vector2(338,221),Color("#e45435"),3)
+		if _changed(4):
 			draw_circle(Vector2(379,119),7,Color("#1d2130"))
 			draw_circle(Vector2(389,122),6,Color("#1d2130"))
-		else:
+		if not _changed(3):
 			_icon(6,Rect2(101,65,44,39))
 	else:
-		draw_set_transform(FIRST[0]*zoom,PI/2 if after else 0,Vector2.ONE*zoom)
+		draw_set_transform(FIRST[0]*zoom,PI/2 if _changed(0) else 0,Vector2.ONE*zoom)
 		_icon(0,Rect2(-14,-24,27,28))
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*zoom)
 		draw_line(FIRST[0],Vector2(51,69),DARK,3)
-		draw_set_transform(Vector2(101,219)*zoom,-2.0 if after else -0.45,Vector2.ONE*zoom)
+		draw_set_transform(Vector2(101,219)*zoom,-2.0 if _changed(1) else -0.45,Vector2.ONE*zoom)
 		_icon(1,Rect2(-22,-3,45,46))
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*zoom)
 		_part(0,Rect2(17,174,109,109))
-		draw_texture_rect_region(images.mechanics,Rect2(211,123,49,39 if after else 69),Rect2(963,151,155,172))
+		draw_texture_rect_region(images.mechanics,Rect2(211,123,49,39 if _changed(2) else 69),Rect2(963,151,155,172))
 		for i in 4:
-			if i==1 and after: continue
+			if i==1 and _changed(3): continue
 			draw_set_transform(FIRST[3]*zoom,i*PI/2,Vector2.ONE*zoom)
 			_part(1,Rect2(-15,-43,58,58))
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*zoom)
 		draw_circle(FIRST[3],6,GOLD)
 		for i in 4:
 			_icon(5,Rect2(396+i*18,150,21,21))
-		if after: _paw(FIRST[4],DARK)
+		if _changed(4): _paw(FIRST[4],DARK)
 		if secret:
 			draw_rect(Rect2(390,229,34,28),DARK)
 			draw_circle(Vector2(407,229),17,DARK)

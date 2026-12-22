@@ -20,6 +20,10 @@ const POWERS := [1,3,9,27]
 const BRASS := Color("#efbc65")
 const SEA := Color("#174954")
 const FLOW := Color("#87ede1")
+# The adventure uses the original layout and checkpoint encoding.
+const STORY_LAYOUT := {sand=SAND, prints=PRINTS, rows=ROWS, cols=COLS, sums=[5,3,5], wheels=WHEELS, vanes=VANES}
+var layout := STORY_LAYOUT.duplicate()
+var initial_value := 0
 var mechanism := -1
 var value := 0
 var picked := -1
@@ -40,7 +44,7 @@ func _open_lock(kind: int, data: int, save: Callable, done: Callable) -> void:
 	picked = -1
 	notice = ""
 	undo_steps.clear()
-	for i in [4,8,3,8][kind]:
+	for i in [4,layout.sand.size(),3,8][kind]:
 		_button("",_area(i),_choose_piece.bind(i),false,true)
 	lock_undo = _button("退一步",Rect2(785,423,136,63),_undo_lock)
 	lock_undo.disabled = true
@@ -50,9 +54,9 @@ func _open_lock(kind: int, data: int, save: Callable, done: Callable) -> void:
 func _area(i: int) -> Rect2:
 	match mechanism:
 		Lock.SPRINGS: return Rect2(67+i*171,143,148,219)
-		Lock.PRINTS: return _cell(SAND[i],5)
+		Lock.PRINTS: return _cell(layout.sand[i],5)
 		Lock.BOARDS: return Rect2(59+228*i,115,218,337)
-		_: return _cell(VANES[i],4)
+		_: return _cell(layout.vanes[i],4)
 
 func _cell(i: int,n: int) -> Rect2:
 	var side := 80 if n==5 else 100
@@ -71,21 +75,21 @@ static func _top(data: int,post: int) -> int:
 		if (data/POWERS[i])%3==post: return i
 	return 4
 
-static func _prints(data: int) -> Array:
-	var trail := PRINTS.duplicate()
-	for i in 8:
-		if data&(1<<i): trail.append(SAND[i])
+static func _prints(data: int, board: Dictionary) -> Array:
+	var trail: Array = board.prints.duplicate()
+	for i in board.sand.size():
+		if data&(1<<i): trail.append(board.sand[i])
 	return trail
 
-static func _trail_error(data: int) -> String:
-	var trail := _prints(data)
+static func _trail_error(data: int, board: Dictionary) -> String:
+	var trail := _prints(data,board)
 	for i in 5:
 		var row := 0
 		var col := 0
 		for p in trail:
 			if p/5==i: row += 1
 			if p%5==i: col += 1
-		if row!=ROWS[i] or col!=COLS[i]: return "脚印数和岸边的记录对不上。"
+		if row!=board.rows[i] or col!=board.cols[i]: return "脚印数和岸边的记录对不上。"
 	var pos := 0
 	while pos!=24:
 		trail.erase(pos)
@@ -99,33 +103,33 @@ static func _trail_error(data: int) -> String:
 	return "" if trail.size()==1 else "还有一串孤零零的脚印。"
 
 # Directions are east, south, west, north. Each diagonal reflects in either direction.
-static func current(data: int) -> Array:
+static func current(data: int, vanes := VANES) -> Array:
 	var p := Vector2i(0,1)
 	var direction := 0
 	var route := []
 	while Rect2i(0,0,4,4).has_point(p):
 		var index := p.y*4+p.x
 		route.append(index)
-		var vane := VANES.find(index)
+		var vane := vanes.find(index)
 		if vane>=0: direction ^= 1 if data&(1<<vane) else 3
 		p += [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP][direction]
 	route.append(16 if p==Vector2i(4,2) else -1-direction)
 	return route
 
-static func problem(kind: int,data: int) -> String:
+static func problem(kind: int,data: int,board := STORY_LAYOUT) -> String:
 	match kind:
 		Lock.SPRINGS:
 			var s := springs(data)
 			for i in 3:
-				if s[i]+s[i+1]!=[5,3,5][i]: return "有一对铜簧没对上刻度。"
+				if s[i]+s[i+1]!=board.sums[i]: return "有一对铜簧没对上刻度。"
 			if s[0]>s[3]: return "左端的铜簧顶住了窗框。"
-		Lock.PRINTS: return _trail_error(data)
+		Lock.PRINTS: return _trail_error(data,board)
 		Lock.BOARDS:
 			if data!=80: return "套板还没收齐。"
 		Lock.CHANNEL:
-			var route := current(data)
+			var route := current(data,board.vanes)
 			if route.back()!=16: return "水没流到右岸的出口。"
-			for wheel in WHEELS:
+			for wheel in board.wheels:
 				if wheel not in route: return "还有水车没转起来。"
 	return ""
 
@@ -174,10 +178,10 @@ func _undo_lock() -> void:
 	else: _commit_lock(undo_steps.pop_back(),false)
 
 func _reset_lock() -> void:
-	_commit_lock(0,value!=0)
+	_commit_lock(initial_value,value!=initial_value)
 
 func _check_lock() -> void:
-	notice = problem(mechanism,value)
+	notice = problem(mechanism,value,layout)
 	if notice.is_empty():
 		_play(LATCH)
 		onward.call()
@@ -193,7 +197,7 @@ func _draw_lock(background: Texture2D) -> void:
 	_label(CAPTIONS[mechanism],Vector2(777,74),310,30,TEAL)
 	_label(RULES[mechanism],Vector2(40,56),690,24,PAPER)
 	draw_multiline_string(FONT,Vector2(794,138),NOTES[mechanism],HORIZONTAL_ALIGNMENT_LEFT,427,23,-1,INK,TextServer.BREAK_MANDATORY|TextServer.BREAK_GRAPHEME_BOUND)
-	var status: String = SUCCESS[mechanism] if not problem(mechanism,value) else notice
+	var status: String = SUCCESS[mechanism] if not problem(mechanism,value,layout) else notice
 	_label(status,Vector2(776,382),464,22,TEAL)
 	match mechanism:
 		Lock.SPRINGS:
@@ -210,12 +214,12 @@ func _draw_lock(background: Texture2D) -> void:
 				_label(str(turns)+" 圈",Vector2(x-68,344),136,24,INK if picked==i else PAPER)
 				if i<3:
 					draw_polyline(PackedVector2Array([Vector2(x,373),Vector2(x,395),Vector2(x+171,395),Vector2(x+171,373)]),BRASS,3)
-					_label(str([5,3,5][i]),Vector2(x+47,437),77,30,BRASS)
+					_label(str(layout.sums[i]),Vector2(x+47,437),77,30,BRASS)
 		Lock.PRINTS:
-			var trail := _prints(value)
+			var trail := _prints(value,layout)
 			for i in 25:
 				var r := _cell(i,5)
-				_panel(r.grow(-3),Color("#e3bc82") if i in SAND else (Color("#669087") if i in PRINTS else SEA),9)
+				_panel(r.grow(-3),Color("#e3bc82") if i in layout.sand else (Color("#669087") if i in layout.prints else SEA),9)
 				if i in trail:
 					var p := r.get_center()
 					draw_circle(p+Vector2(0,5),13,INK)
@@ -225,8 +229,8 @@ func _draw_lock(background: Texture2D) -> void:
 							draw_line(a,a+Vector2(d*10,(j-1)*6),INK,3,true)
 						draw_circle(p+Vector2(12*d,-11),6,INK)
 			for i in 5:
-				_label(str(ROWS[i]),Vector2(102,156+i*80),65,26,BRASS)
-				_label(str(COLS[i]),Vector2(182+i*80,100),65,26,BRASS)
+				_label(str(layout.rows[i]),Vector2(102,156+i*80),65,26,BRASS)
+				_label(str(layout.cols[i]),Vector2(182+i*80,100),65,26,BRASS)
 		Lock.BOARDS:
 			for i in 3:
 				var x := _area(i).get_center().x
@@ -241,7 +245,7 @@ func _draw_lock(background: Texture2D) -> void:
 					_label(str(j+1),Vector2(x-38,y+31),76,22)
 					y -= 50
 		Lock.CHANNEL:
-			var route := current(value)
+			var route := current(value,layout.vanes)
 			for i in 16: _panel(_cell(i,4).grow(-3),SEA,10)
 			_label("来水",Vector2(51,250),117,24,FLOW)
 			_label("岔口",Vector2(580,350),122,24,BRASS)
@@ -256,7 +260,7 @@ func _draw_lock(background: Texture2D) -> void:
 				draw_line(last,p,FLOW,8,true)
 				draw_circle(last.lerp(p,fmod(t*1.4,1)),5,PAPER)
 				last = p
-			for i in WHEELS:
+			for i in layout.wheels:
 				var p := _cell(i,4).get_center()
 				var ink := FLOW if i in route else PAPER
 				draw_arc(p,29,0,TAU,32,ink,5,true)
