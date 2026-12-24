@@ -90,12 +90,15 @@ func move(direction: int) -> void:
 	record(next)
 
 func walk(distance: int) -> void:
+	record(landing(distance))
+
+func landing(distance: int) -> Array:
 	var next := state.duplicate()
 	for k in 2:
 		var x: int = state[k] + distance
 		if x >= 0 and x < lanes[k].length() and lanes[k][x] == ".":
 			next[k] = x
-	record(next)
+	return next
 
 func pair(index: int) -> void:
 	if selected < 0:

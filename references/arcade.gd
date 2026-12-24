@@ -14,6 +14,7 @@ func run() -> void:
 	seed(1127)
 	_check_water_variants()
 	_check_river_strategies()
+	_check_ships()
 	assert(G.unlocked()==0)
 	var empty := Arcade.new()
 	root.add_child(empty)
@@ -77,10 +78,19 @@ func run() -> void:
 				await process_frame
 				var board = arcade.active_round
 				assert(board and not board.journal.visible)
-				assert(arcade.pad.visible==(entry in [G.Kind.BRIDGE,G.Kind.SHADOW]))
+				assert(arcade.pad.visible==(entry==G.Kind.BRIDGE))
 				if entry not in [G.Kind.CLASSIC,G.Kind.MIRROR,G.Kind.TIDAL]:
 					assert(board.rank==rank)
-				if entry<=G.Kind.SHADOW:
+				if entry==G.Kind.SHADOW:
+					var solutions := []
+					_solve_ship(board.blocks.duplicate(),board.stock.duplicate(),board.fixed,board.target,board.n,0,solutions)
+					assert(solutions.size()==1 and not board.won)
+					for cell in board.blocks.size():
+						if cell!=board.fixed and solutions[0][cell]:
+							board._select(solutions[0][cell])
+							board._place(cell)
+					assert(board.won)
+				if entry<G.Kind.SHADOW:
 					assert(not board.game.solved())
 					var start: Array = board.game.state.duplicate()
 					board._tools(1)
@@ -362,3 +372,30 @@ func _check_river_strategies() -> void:
 			assert(_reachable(sim,Limit.NO_RETURN)==(rank==0))
 			assert(_reachable(sim,Limit.WHOLE)==(rank<2))
 		sim.initial_state = []
+
+const Ship := preload("res://game/arcade/ship_shadow.gd")
+
+func _check_ships() -> void:
+	# All permutations used by generate() are bijections of the rows and columns.
+	for rank in 3:
+		for spec in Ship.MODELS[rank]:
+			var model := []
+			for digit in spec[0]: model.append(int(digit))
+			var fixed: int = spec[1]
+			var n := 2 if rank==0 else 3
+			var stock := [model.count(0),model.count(1),model.count(2),model.count(3)]
+			var solutions := []
+			_solve_ship(model.duplicate(),stock,fixed,Ship.projection(model,n),n,0,solutions)
+			assert(solutions==[model])
+
+func _solve_ship(cells: Array,left: Array,fixed: int,target: Array,n: int,i: int,out: Array) -> void:
+	if i==cells.size():
+		if Ship.projection(cells,n)==target: out.append(cells.duplicate())
+		return
+	for h in 4:
+		if not left[h] or (i==fixed and cells[i]!=h): continue
+		if h>target[i%n] or h>target[n+i/n]: continue
+		cells[i] = h
+		left[h] -= 1
+		_solve_ship(cells,left,fixed,target,n,i+1,out)
+		left[h] += 1

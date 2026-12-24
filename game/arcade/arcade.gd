@@ -78,14 +78,13 @@ var page := 0
 var chapter := 0
 var previous_questions := {}
 var pad := preload("res://game/arcade/arcade_pad.gd").new()
-var pad_enabled := false
-var jump_mode := false
+var pad_enabled := true
 var active_round: Control
 var river_art := Art.new("windmill",["places","cast"])
 var theatre_art := Art.new("workshop",["ws_hall","ws_projection","ws_props","players","mechanics","trinkets","practice","flash"])
 var tide_art := Art.new("tide",Tide.TILES+["tower","brass"])
 const NAMES := ["仓库推箱子","小镇拼图","木纹路牌","冰面雪橇","旧压印机","汉诺塔","铜斗分水","工坊道岔","景车调度","戏台捉迷藏","无声弹板",
-	"双猫浮桥","平分灯油","渡船难题","影子航标","闪光找不同","纸偶试演","排练找不同",
+	"双猫浮桥","平分灯油","渡船难题","消失的船影","闪光找不同","纸偶试演","排练找不同",
 	"经典三消","镜像三消","涨落潮三消","铜簧刻度","潮沙脚印","岔口水车"]
 const UNLOCK_CHAPTERS := [2,5,9,10,12,21,27,30,30,32,32,6,7,7,8,13,14,15,17,17,17,18,18,24]
 # Indexed by Generator.Kind. Mirror and tidal use classic wins only.
@@ -94,10 +93,10 @@ const HOSTS := [3,7,5,10,5,2,14,4,6,1,2,9,8,11,11,4,4,4,12,12,13,12,13,2]
 const BASIC := [K.BOX,K.PHOTO,K.HANOI,K.RAIN]
 const LEVELS := ["轻松","进阶","挑战"]
 const RULES := [
-	"滑动或用方向键把每只木箱推到圆环上。箱子只能推，不能拉。",
+	"点空地走过去，点身边的箱子推一格。也能滑动或按方向键，把箱子推到圆环上。",
 	"点两块交换位置。按住「看原图」可以对照完整图片。",
 	"交换木片，接通两枚铜钉。选中木片后可以左右翻面。",
-	"让两辆雪橇停在对应的圆印上。雪堆、岸边和另一辆车都能让它停下。",
+	"拖动雪橇或选中后滑动，让两辆雪橇停在各自的圆印上。",
 	"每根手柄带动两个字轮。让试印纸和寄存票完全相同。",
 	"把套板都移到右架。先点起点，再点落点。每次只移顶板，大板不能压小板。",
 	"拨动铜斗安排水路。水每经过一只斗，它就会翻向另一边。放水后可泄水复原。",
@@ -105,10 +104,10 @@ const RULES := [
 	"把景车按图排回主轨。每次只能移走靠近岔口的一辆。",
 	"选一间屋，挪动布景挡住三个孔的视线，再点这间屋躲好。",
 	"按脚下的点数横跳或竖跳，避开铃铛，跳到松果屋。",
-	"羊羊和喝喝要同时踩住两枚铜扣。试试走和跳各会让对方往哪儿走。",
+	"羊羊和喝喝要同时踩住两枚铜扣。左右短滑走，长滑跳。",
 	"把灯油平分给两盏灯。依次点出发罐和接油罐，倒到罐空或装满为止。",
 	"船上只有一个空位。别留下麻雀和谷袋独处，也别让铜猫吓到麻雀。",
-	"挪动桅杆和两片帆，换轨改变影子的大小，让船影贴合金线。",
+	"根据正面和侧面的影子，用手里的木块还原船上的模型。",
 	"快门响过，戏台悄悄变了。对照两幅画，点出不同的地方。",
 	"读出场线索，交换纸偶的位置，排好出场顺序。",
 	"在两张排练照里找出不同。放大后可以在同一位置切换原图和变化图。",
@@ -149,9 +148,8 @@ func _ready() -> void:
 	add_child(sound)
 	add_child(buttons)
 	add_child(pad)
-	pad_enabled = MenuView.device_has_touch()
-	pad.step.connect(_pad_step)
-	pad.alternate.connect(_pad_action)
+	pad.committed.connect(_board_input)
+	pad.preview_changed.connect(_board_preview)
 	_fit_collection()
 	buttons.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(journal)
@@ -180,6 +178,7 @@ func _resize_menu() -> void:
 
 
 func _fit_collection() -> void:
+	walk_path.clear()
 	pad.reset_input()
 	pad.hide()
 	menu_window = get_window().size
@@ -208,50 +207,40 @@ func _fit_board() -> void:
 
 
 func _uses_pad() -> bool:
-	return kind in [K.BOX,K.ICE,K.BRIDGE,K.SHADOW]
+	return kind in [K.BOX,K.ICE,K.BRIDGE]
 
 func _pad_toggle() -> void:
 	pad_enabled = not pad_enabled
 	_refresh()
 
 func _fit_pad() -> void:
-	var strip := MenuView.COMPACT_STRIP if Store.Platform.current.compact_controls(get_window()) else MenuView.STRIP_HEIGHT
-	# Use the puzzle safe area, not the walking HUD or its WeChat capsule exception.
-	Store.Platform.current.game_view(get_window(),548+strip,710,false)
-	jump_mode = false
-	match kind:
-		K.BOX: pad.setup(strip,"滑动一次走一步，松手移动","撤销")
-		K.ICE: pad.setup(strip,"滑动一次，雪橇滑行一次","换雪橇")
-		K.BRIDGE: pad.setup(strip,"左右滑移动，上滑切换跳，下滑切换走","切换到跳")
-		K.SHADOW: pad.setup(strip,"左右滑移动，上下滑换轨","换木片")
+	pad.setup(kind==K.BRIDGE)
 
-func _pad_step(i: int) -> void:
-	if active_round:
-		if kind not in [K.BRIDGE,K.SHADOW] or active_round.game.solved(): return
-		if kind==K.BRIDGE:
-			if i in [1,2]:
-				_set_jump(i==1)
-			else:
-				active_round._act((0 if jump_mode else 1) if i==0 else (3 if jump_mode else 2))
-		else:
-			if active_round.game.selected<0: active_round._select(0)
-			active_round._act([0,1,1,2][i])
-	elif playing and not _won():
-		if kind==K.BOX: _push(i)
-		elif kind==K.ICE: _act(i)
+func _board_preview(index: int) -> void:
+	if kind==K.BRIDGE and active_round:
+		active_round.preview_move(index)
+	elif kind==K.ICE:
+		queue_redraw()
 
-func _set_jump(enabled: bool) -> void:
-	jump_mode = enabled
-	pad.action.text = "切换到走" if enabled else "切换到跳"
+func _board_input(point: Vector2,index: int,tap: bool) -> void:
+	if kind==K.BRIDGE:
+		if active_round and not active_round.busy and not active_round.game.solved() and not tap:
+			active_round._act(index)
+		return
+	if not playing or _won(): return
+	if kind==K.BOX:
+		if tap: _walk_to(point)
+		else: _push(index)
+	elif kind==K.ICE:
+		_ice_input(point,index,tap)
 
-func _pad_action() -> void:
-	if active_round:
-		if kind==K.BRIDGE: _set_jump(not jump_mode)
-		elif kind==K.SHADOW and not active_round.game.solved():
-			active_round._select((active_round.game.selected+1)%3)
-	elif playing:
-		if kind==K.BOX and mill.history and not _won(): _tools(0)
-		elif kind==K.ICE and not _won(): _select(1-game.selected)
+func _walk_to(point: Vector2) -> void:
+	feedback = _warehouse_tap(mill,point,_push)
+	_refresh()
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	_walk_tick(delta)
 
 func _input(event: InputEvent) -> void:
 	if active_round:
@@ -328,7 +317,7 @@ func _assets() -> Art:
 		K.RAIN: return rain_art
 		K.POINTS,K.RAIL,K.HIDE,K.QUIET: return winter_art
 		K.CLASSIC,K.MIRROR,K.TIDAL: return tide_art
-		K.BRIDGE,K.OIL,K.FERRY,K.SHADOW: return river_art
+		K.BRIDGE,K.OIL,K.FERRY: return river_art
 		K.FLASH,K.CAST,K.COMPARE: return theatre_art
 	return null
 
@@ -337,10 +326,13 @@ func _launch_round() -> void:
 	if pad_enabled and _uses_pad(): _fit_pad()
 	var detail := Vector2i.ZERO
 	var cache := _assets()
-	if kind <= K.SHADOW:
+	if kind==K.SHADOW:
+		active_round = preload("res://game/arcade/ship_shadow.gd").new()
+		cache = Art.new("windmill",[])
+	elif kind < K.SHADOW:
 		active_round = Rounds.RiverRound.new()
 		active_round.standalone = true
-		detail.x = [Warehouse.Stage.BRIDGE,Warehouse.Stage.OIL,Warehouse.Stage.FERRY,Warehouse.Stage.SHADOW][kind-K.BRIDGE]
+		detail.x = [Warehouse.Stage.BRIDGE,Warehouse.Stage.OIL,Warehouse.Stage.FERRY][kind-K.BRIDGE]
 	elif kind <= K.COMPARE:
 		active_round = Rounds.TheatreRound.new()
 		active_round.standalone = true
@@ -482,6 +474,7 @@ func _new_round() -> void:
 	_restart()
 
 func _restart() -> void:
+	walk_path.clear()
 	pushes = 0
 	asked = false
 	preview = false
@@ -505,6 +498,7 @@ func _won() -> bool:
 	return mill.solved() if kind==K.BOX else game.solved()
 
 func _tools(i: int) -> void:
+	walk_path.clear()
 	if i==1:
 		Stats.restarts += 1
 		_restart()
@@ -522,6 +516,7 @@ func _tools(i: int) -> void:
 	else: super._tools(i)
 
 func _push(i: int) -> void:
+	walk_path.clear()
 	if _won(): return
 	var count := mill.history.size()
 	mill.move(Generator.STEPS[i])
@@ -594,6 +589,9 @@ func _difficulty_picker() -> void:
 
 
 func _refresh() -> void:
+	if playing and kind in [K.BOX,K.ICE] and _won():
+		pad.reset_input()
+		pad.hide()
 	for child in buttons.get_children():
 		buttons.remove_child(child)
 		child.queue_free()
@@ -718,10 +716,12 @@ func _draw() -> void:
 	_panel(Rect2(22,16,810,516),Color("#193b45f5"))
 	_panel(Rect2(844,16,416,516),PAPER)
 	match kind:
-		K.BOX: _warehouse_board(mill)
+		K.BOX: _warehouse_board(mill,_walk_offset())
 		K.PHOTO: _photo_board()
 		K.SIGN: _sign()
-		K.ICE: _pond()
+		K.ICE:
+			_pond()
+			_ice_preview(pad)
 		K.PRESS: _press()
 		K.HANOI: _draw_tower()
 	if _won():

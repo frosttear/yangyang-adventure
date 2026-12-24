@@ -23,7 +23,7 @@ const TEXT := [
 	"奶奶「两盏灯分一样多的油，小罐还得留着用呢。」\n\n先点倒出的罐，再点接油的罐。每次倒满或倒空。",
 	"透镜绑在舱底。羊羊每趟还能带一位乘客或一件货物。\n\n羊羊不在时，麻雀会偷吃谷子，发条猫会吓飞麻雀。",
 	"水獭「昨晚集市都亮灯了，还有条船绕了两圈才靠岸。」\n羊羊「今晚来得及吗？」\n水獭「来得及。帮我抱稳发条猫，别让它踩着快门线。」",
-	"选桅杆或帆，左右移动，让影子贴合金线。换到近轨，影子高度和离中线的距离都加倍。",
+	"拖动桅杆或帆，左右移动，上下换轨，让影子贴合金线。换到近轨，影子高度和离中线的距离都加倍。",
 	"灯光越过河面，黑黑举起柠檬软圈，像一轮小月亮。\n\n水獭带上发条猫，跟着羊羊走向小船。",
 	"水獭「黑黑，往中间挪挪。」\n黑黑「不挪。叔叔，过来呀，这儿是给你留的。」",
 	"水獭的爪子搭在了羊羊肩上。\n「洗五张吧。\n这回，我也要一张。」\n第二部分完"]
@@ -84,11 +84,13 @@ func _resume(detail: Vector2i) -> void:
 	_enter(detail.x, detail == Vector2i.ZERO)
 
 func _process(delta: float) -> void:
+	_walk_tick(delta)
 	if motion < 1.0:
 		motion = minf(1, motion + delta * 4.5)
 		queue_redraw()
 
 func _enter(stage: int, save := true) -> void:
+	walk_path.clear()
 	motion = 1.0
 	var stone := (walk as River)._stone() if walk is River and stage == S.VIEW else -1
 	if walk:
@@ -154,7 +156,18 @@ func _advance(target: int) -> void:
 		walk.hide()
 	_load_art(required, _enter.bind(target))
 
+func _board_commit(point: Vector2,index: int,tap: bool) -> void:
+	if busy or game.solved(): return
+	if game.stage in [S.TRAIN,S.STORE] and tap:
+		comment = _warehouse_tap(game,point,_act)
+		_refresh()
+	elif not tap: _act(index)
+
 func _refresh() -> void:
+	if shadow_finger!=-2: _cancel_drag()
+	if not standalone:
+		var interactive := not busy and album<0 and game.stage in [S.TRAIN,S.STORE,S.BRIDGE] and not game.solved()
+		_board_gestures(interactive,_board_commit,preview_move,game.stage==S.BRIDGE)
 	_layout_journal(not busy and album < 0 and game.stage != S.END, walk)
 	for b in buttons.get_children():
 		buttons.remove_child(b)
@@ -235,6 +248,7 @@ func _close_album(_i: int) -> void:
 	_refresh()
 
 func _tools(index: int) -> void:
+	walk_path.clear()
 	motion = 1.0
 	comment = ""
 	match index:
@@ -266,6 +280,7 @@ func _rotate_piece() -> void:
 	_refresh()
 
 func _act(i: int) -> void:
+	walk_path.clear()
 	comment = ""
 	var next := game.state.duplicate()
 	var effect := CLICK
@@ -317,7 +332,63 @@ func _countdown() -> void:
 	busy = false
 	_advance(S.END)
 
+var shadow_finger := -2
+var shadow_origin := Vector2.ZERO
+var shadow_preview := []
+
+func _cancel_drag() -> void:
+	shadow_finger = -2
+	shadow_preview.clear()
+	queue_redraw()
+
+func _shadow_shape(a: Array,i: int) -> PackedVector2Array:
+	var factor: int = 1+a[i+3]
+	var p := Vector2(427+54*a[i]*factor,401)
+	var top := p-Vector2(0,[3,4,2][i]*48*factor)
+	if i==0:
+		return PackedVector2Array([p-Vector2(7,0),top-Vector2(7,0),top+Vector2(7,0),p+Vector2(7,0),p-Vector2(7,0)])
+	return PackedVector2Array([p,top,p+Vector2(-130 if i==1 else 95,0),p])
+
+func _drag_shadow(event: InputEvent) -> void:
+	if journal.overlay.visible or busy or game.solved() or not is_visible_in_tree():
+		if shadow_finger!=-2: _cancel_drag()
+		return
+	if event.device==InputEvent.DEVICE_ID_EMULATION: return
+	var touch := event is InputEventScreenTouch or event is InputEventScreenDrag
+	if not touch and not (event is InputEventMouseButton or event is InputEventMouseMotion): return
+	if event is InputEventMouseButton and event.button_index!=MOUSE_BUTTON_LEFT: return
+	var button := event is InputEventMouseButton or event is InputEventScreenTouch
+	var id: int = event.index if touch else -1
+	var p := make_canvas_position_local(event.position)
+	if button and event.pressed and not event.canceled:
+		if shadow_finger!=-2: return
+		for i in [2,1,0]:
+			var shape := _shadow_shape(game.state,i)
+			if Geometry2D.is_point_in_polygon(p,shape) or (i==0 and Geometry2D.get_closest_point_to_segment(p,shape[0],shape[1]).distance_to(p)<22):
+				_select(i)
+				shadow_origin = p
+				shadow_finger = id
+				break
+	if id!=shadow_finger: return
+	get_viewport().set_input_as_handled()
+	var j := game.selected
+	var delta := p-shadow_origin
+	shadow_preview = game.state.duplicate()
+	if absf(delta.y)>absf(delta.x) and absf(delta.y)>42:
+		shadow_preview[j+3] = 1-game.state[j+3]
+	else:
+		var step := 54*(1+int(game.state[j+3]))
+		shadow_preview[j] = clampi(game.state[j]+roundi(delta.x/step),-2,2)
+	queue_redraw()
+	if button and (not event.pressed or event.canceled):
+		if not event.canceled and shadow_preview!=game.state:
+			game.record(shadow_preview.duplicate())
+			_play(LATCH if game.solved() else SLIDE)
+		_cancel_drag()
+		_refresh()
+
 func _input(event: InputEvent) -> void:
+	if game.stage==S.SHADOW: _drag_shadow(event)
 	if walk and album >= 0 and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_J,KEY_ESCAPE]:
 		get_viewport().set_input_as_handled()
 		_close_album(0)
@@ -337,12 +408,12 @@ func _input(event: InputEvent) -> void:
 func _tile(i: int) -> Rect2:
 	return Rect2(PHOTO.position + Vector2(i%4,i/4)*164, Vector2(164,164))
 
-func _portrait(index: int, center: Vector2, diameter: float) -> void:
-	draw_circle(center,diameter*0.5+4,Color("#926341"),true,-1,true)
-	draw_circle(center,diameter*0.5+1,Color.WHITE,true,-1,true)
+func _portrait(index: int, center: Vector2, diameter: float, alpha := 1.0) -> void:
+	draw_circle(center,diameter*0.5+4,Color(Color("#926341"),alpha),true,-1,true)
+	draw_circle(center,diameter*0.5+1,Color(Color.WHITE,alpha),true,-1,true)
 	var r := Rect2(center-Vector2.ONE*diameter*0.47,Vector2.ONE*diameter*0.94)
 	if index == 8:
-		draw_texture_rect(CAT,r,false)
+		draw_texture_rect(CAT,r,false,Color(Color.WHITE,alpha))
 	else:
 		var points := PackedVector2Array()
 		var uv := PackedVector2Array()
@@ -350,7 +421,7 @@ func _portrait(index: int, center: Vector2, diameter: float) -> void:
 			var d := Vector2.from_angle(TAU * step / 48.0)
 			points.append(center + diameter*0.5*d)
 			uv.append((Vector2(index%4,index/4) + Vector2.ONE*0.5 + d*0.5)/Vector2(4,2))
-		draw_polygon(points,PackedColorArray([Color.WHITE]),uv,art.textures["cast"])
+		draw_polygon(points,PackedColorArray([Color(Color.WHITE,alpha)]),uv,art.textures["cast"])
 
 func _landscape(place: int, area: Rect2) -> void:
 	var w := minf(1536,area.size.x/area.size.y*250)
@@ -420,7 +491,7 @@ func _scene(place: int) -> void:
 			if game.selected != -1:
 				draw_rect(_tile(game.selected).grow(-4),GOLD,false,8)
 		S.MAP: draw_texture_rect(art.textures["map"],PHOTO,false)
-		S.TRAIN,S.STORE: _warehouse_board(game)
+		S.TRAIN,S.STORE: _warehouse_board(game,_walk_offset())
 		S.VIEW:
 			draw_texture_rect(art.textures["view"],PHOTO,false)
 			var shift := Vector2((a[0]-2)*30,(a[1]-1)*22)
@@ -462,7 +533,22 @@ func _scene(place: int) -> void:
 func _instructions(s: int) -> String:
 	return TEXT[s]
 
+var landing := []
+
+func preview_move(index: int) -> void:
+	landing.clear()
+	if game.stage==S.BRIDGE and index>=0 and not busy and not game.solved():
+		landing = game.landing([-2,-1,1,2][index])
+	queue_redraw()
+
 func _bridge() -> void:
+	_draw_bridge()
+	for k in landing.size():
+		var p := Vector2(84+68*landing[k],170+207*k)
+		if landing[k]!=game.state[k]: _portrait(8 if k==0 else 0,p,76,0.55)
+		draw_circle(p,43,GOLD,false,4,true)
+
+func _draw_bridge() -> void:
 	_landscape(2,Rect2(36,32,782,482))
 	draw_rect(Rect2(36,32,782,482),Color("#153d4966"))
 	for k in 2:
@@ -524,14 +610,10 @@ func _shadows() -> void:
 	draw_line(Vector2(427,98),Vector2(427,420),Color("#bd835e"),2)
 	draw_colored_polygon(PackedVector2Array([Vector2(244,412),Vector2(628,412),Vector2(553,459),Vector2(312,459)]),INK)
 	for target in [false,true]:
-		var a := game.shadow_goal if target else game.state
+		var a := game.shadow_goal if target else (shadow_preview if shadow_preview else game.state)
 		for i in 3:
 			var factor: int = 1+a[i+3]
-			var p := Vector2(427+54*a[i]*factor,401)
-			var top := p-Vector2(0,[3,4,2][i]*48*factor)
-			var shape := PackedVector2Array([p,top, p+Vector2(-130 if i == 1 else 95,0),p])
-			if i == 0:
-				shape = PackedVector2Array([p-Vector2(7,0),top-Vector2(7,0),top+Vector2(7,0),p+Vector2(7,0),p-Vector2(7,0)])
+			var shape := _shadow_shape(a,i)
 			if target:
 				draw_polyline(shape,Color("#fff7c6"),6,true)
 			else:

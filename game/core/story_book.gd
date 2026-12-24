@@ -216,7 +216,7 @@ func _label(text: String, at: Vector2, width: float, font_size := 24, color := I
 
 const Warehouse := preload("res://game/levels/windmill/windmill_puzzles.gd")
 
-func _warehouse_board(game: Warehouse) -> void:
+func _warehouse_board(game: Warehouse, offset := Vector2.ZERO) -> void:
 	var a := game.state
 	for y in game.board.size():
 		for x in 8:
@@ -231,11 +231,77 @@ func _warehouse_board(game: Warehouse) -> void:
 			var goal := cell in game.goals
 			if goal:
 				draw_circle(c,24,TEAL,false,6,true)
-			if cell == a[0]:
-				draw_texture_rect(preload("res://assets/characters/idle_0.png"),r.grow(3),false)
-			elif cell in a:
+			if cell!=a[0] and cell in a:
 				_panel(r.grow(-4),TEAL if goal else Color("#aa542e"),6)
 				draw_rect(r.grow(-10),PAPER,false,3)
 				for sign_x in [-1,1]:
 					var d := Vector2(22*sign_x,22)
 					draw_line(c-d,c+d,PAPER,3,true)
+	var cell_id: int = a[0]
+	var cat := Vector2(145+cell_id%8*70,274+(cell_id/8-game.board.size()*0.5)*70)
+	draw_texture_rect(preload("res://assets/characters/idle_0.png"),Rect2(cat+offset,Vector2(69,69)).grow(3),false)
+
+var walk_path := []
+var walk_time := 0.0
+const Gestures := preload("res://game/arcade/arcade_pad.gd")
+var gestures: Gestures
+
+func _board_gestures(enabled: bool,commit: Callable,preview: Callable,bridge := false) -> void:
+	if not enabled:
+		if gestures:
+			gestures.reset_input()
+			gestures.hide()
+		return
+	if not gestures:
+		gestures = preload("res://game/arcade/arcade_pad.gd").new()
+		add_child(gestures)
+		gestures.committed.connect(commit)
+		gestures.preview_changed.connect(preview)
+		gestures.blocker = journal.overlay
+	gestures.setup(bridge)
+
+func _warehouse_tap(mill: Warehouse,point: Vector2,push: Callable) -> String:
+	var xy := ((point-Vector2(145,274-35*mill.board.size()))/70).floor()
+	if not Rect2(0,0,8,mill.board.size()).has_point(xy): return ""
+	var cell := int(xy.y*8+xy.x)
+	var start: int = mill.state[0]
+	if mill.wall(cell) or cell==start: return ""
+	if cell in mill.state:
+		var step := [-1,-8,8,1].find(cell-start)
+		if step>=0: push.call(step)
+		return ""
+	# Search floor cells only. Record the whole walk as one undoable action.
+	var queue := [start]
+	var parent := {start:-1}
+	while queue and not parent.has(cell):
+		var at: int = queue.pop_front()
+		for d in [-1,-8,8,1]:
+			var next: int = at+d
+			if parent.has(next) or mill.wall(next) or next in mill.state: continue
+			parent[next] = at
+			queue.append(next)
+	if not parent.has(cell):
+		return "这里走不过去。"
+	var next_state := mill.state.duplicate()
+	next_state[0] = cell
+	mill.record(next_state)
+	walk_path.clear()
+	while cell>=0:
+		walk_path.push_front(cell)
+		cell = parent[cell]
+	walk_time = 0
+	_play(CLICK)
+	return ""
+
+func _walk_tick(delta: float) -> void:
+	if not walk_path: return
+	walk_time += delta*minf(32,12+walk_path.size())
+	if walk_time>=walk_path.size()-1: walk_path.clear()
+	queue_redraw()
+
+func _walk_offset() -> Vector2:
+	if not walk_path: return Vector2.ZERO
+	var from: int = walk_path[int(walk_time)]
+	var to: int = walk_path[int(walk_time)+1]
+	var end: int = walk_path.back()
+	return 70*(Vector2(from%8,from/8).lerp(Vector2(to%8,to/8),fmod(walk_time,1))-Vector2(end%8,end/8))

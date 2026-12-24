@@ -537,6 +537,7 @@ func _close_opening() -> void:
 	opening_layer.queue_free()
 	opening_layer = null
 	hud_layer.show()
+	touch_controls.set_process_input(true)
 	if touch_controls.visible:
 		TouchControls.fit_game(get_window(), true)
 	journal.set_process_unhandled_key_input(true)

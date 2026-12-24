@@ -4,7 +4,7 @@ const DETAILS := [
 	["并肩过桥","错开脚步","交替配合"],
 	["整罐分配","来回调配","巧留余油"],
 	["最少 2 至 3 趟","最少 4 至 5 趟","最少 6 至 7 趟"],
-	["调整一块","调整两块","调整三块"],
+	["2×2 · 两块","3×3 · 三块","3×3 · 固定一块"],
 	["找 2 处","找 3 处","找 4 处"],
 	["直接位置","出场先后","间隔推理"],
 	["找 3 处","找 5 处","找 6 处"],
@@ -65,17 +65,7 @@ class RiverRound extends "res://game/levels/windmill/windmill.gd":
 			S.OIL:
 				game.capacity = JUGS[rank].pick_random()
 				game.initial_state = [game.capacity[0],0,0]
-			S.SHADOW:
-				game.shadow_goal = [0,-randi_range(1,2),randi_range(1,2),randi()%2,0,randi()%2]
-				game.initial_state = game.shadow_goal.duplicate()
-				var pieces := range(3)
-				pieces.shuffle()
-				for i in pieces.slice(0,rank+1):
-					game.initial_state[i] = clampi(game.shadow_goal[i]+[-2,-1,1,2].pick_random(),-2,2)
-					if i==1 and game.initial_state[i]==game.shadow_goal[i]: game.initial_state[i] = 0
-					if i!=1 and (rank==2 or game.initial_state[i]==game.shadow_goal[i] or randi()%2):
-						game.initial_state[i+3] ^= 1
-		return [game.lanes,game.bridge_goal,game.initial_state,game.capacity,game.shadow_goal]
+		return [game.lanes,game.bridge_goal,game.initial_state,game.capacity]
 
 	# Ferry crossings are reversible.
 	func _ferry_bank() -> Array:
@@ -99,6 +89,7 @@ class RiverRound extends "res://game/levels/windmill/windmill.gd":
 		return choices
 
 	func _instructions(s: int) -> String:
+		if s==S.BRIDGE: return "左右短滑走一格，长滑跳两格。金圈是落点，松手才走。遇到缺口就停下，两只猫要同时踩住铜扣。"
 		if s==S.FERRY: return "把麻雀、谷袋、铜猫都送到右岸。每趟最多带一样。羊羊不在时，麻雀不能和谷袋或铜猫留在一起。"
 		if s==S.OIL: return "大罐和中罐各留 %d 份，小罐倒空。先点倒出的罐，再点接油的罐，每次倒满或倒空。" % (game.capacity[0]/2)
 		return super._instructions(s)
@@ -109,7 +100,7 @@ class RiverRound extends "res://game/levels/windmill/windmill.gd":
 			return
 		comment = {S.BRIDGE:["看两排都有木板的地方，能一起落脚吗？","一只猫遇到缺口停下时，另一只还能走。","往回走时，也能让其中一只停下。试着换一只猫先走。"][rank],
 			S.OIL:["半罐灯油能装满几次小罐？","把小罐里的油倒回大罐，能给下一次留出多少地方？","如果小罐里只留一部分油，下一次能接多少？"][rank],
-			S.FERRY:"回程也能把乘客带回来。",S.SHADOW:"先看高度选轨道，再对准底边。"}[game.stage]
+			S.FERRY:"回程也能把乘客带回来。"}[game.stage]
 		_refresh()
 
 	func _prefetch(_stage: int) -> void:

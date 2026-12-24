@@ -80,6 +80,7 @@ func _next() -> void:
 	_enter(game.stage+1)
 
 func _refresh() -> void:
+	_board_gestures(game.stage in [S.FIRST,S.SECOND,S.LAST] and not game.solved(),_ice_input,_ice_redraw)
 	_layout_journal(not notes and game.stage != S.END, walk)
 	for b in buttons.get_children():
 		buttons.remove_child(b)
@@ -275,7 +276,31 @@ func _sign() -> void:
 		draw_circle(p,7,INK)
 	_label("铜钉之间的刻痕要连成一条线",Vector2(22,496),810,23,PAPER)
 
+func _sled_at(point: Vector2) -> int:
+	for i in 2:
+		if Rect2(_ice(game.state[i]),Vector2(66,66)).has_point(point): return i
+	return -1
+
+func _ice_redraw(_index: int) -> void:
+	queue_redraw()
+
+func _ice_input(point: Vector2,index: int,tap: bool) -> void:
+	var sled := _sled_at(point)
+	if sled>=0: _select(sled)
+	if not tap: _act(index)
+
+func _ice_preview(control: Gestures) -> void:
+	if not control or not control.visible or control.direction<0 or game.solved(): return
+	var sled := _sled_at(control.origin)
+	if sled<0: sled = game.selected
+	var stop: int = game.slide(game.state,sled,control.direction)[sled]
+	draw_circle(_ice(stop)+Vector2(33,33),30,GOLD,false,6,true)
+
 func _pond() -> void:
+	_paint_pond()
+	_ice_preview(gestures)
+
+func _paint_pond() -> void:
 	var goal := game.destination
 	_panel(Rect2(185,35,478,478),GOLD,10)
 	for i in 49:

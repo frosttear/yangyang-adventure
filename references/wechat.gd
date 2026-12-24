@@ -147,9 +147,52 @@ func run() -> void:
 	assert(current_scene.show_opening and root.has_node("MarketLoading"))
 	await create_timer(0.4).timeout
 	assert(not root.has_node("MarketLoading"))
+	await _enter_town()
+	current_scene.queue_free()
+	await process_frame
+	Save.save_checkpoint(Save.Checkpoint.PROLOGUE)
+	var before := Save.bytes()
+	title = load("res://game/ui/title_screen.tscn").instantiate()
+	root.add_child(title)
+	current_scene = title
+	title.replay_button.pressed.emit()
+	await process_frame
+	title.chapter_scroll.find_children("*","Button",true,false)[0].pressed.emit()
+	await scene_changed
+	await create_timer(0.4).timeout
+	assert(current_scene.replaying and current_scene.show_opening)
+	await _enter_town()
+	assert(Save.bytes() == before)
 	current_scene.queue_free()
 	await process_frame
 	OS.delay_msec(200)
 	await process_frame
 	print("WECHAT PASS")
 	quit()
+
+func _touch(point: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.position = point
+	event.pressed = down
+	root.push_input(event, true)
+
+func _enter_town() -> void:
+	var town = current_scene
+	var pad = town.touch_controls
+	assert(not pad.is_processing_input())
+	var enter = town.opening_layer.find_children("*","Button",true,false)[0]
+	assert(enter.text == "走进小镇")
+	enter.pressed.emit()
+	await process_frame
+	await process_frame
+	var origin := Vector2(0, pad._strip_bottom())
+	var right: Vector2 = origin + (pad.MOVE_CENTER + Vector2(48,0)) * pad._control_scale()
+	_touch(right, true)
+	assert(town.cat.touch_direction > 0)
+	_touch(right, false)
+	assert(town.cat.touch_direction == 0)
+	var journal: Vector2 = origin + pad._action_center(0) * pad._control_scale()
+	_touch(journal, true)
+	_touch(journal, false)
+	assert(town.journal.overlay.visible)
+	town.journal.toggle()
