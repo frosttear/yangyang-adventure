@@ -186,7 +186,7 @@
 		<div id="status-panel">
 			<div id="status-track"><progress id="status-progress" aria-label="加载进度"></progress></div>
 			<div id="status-line">
-				<span id="status-label" role="status">准备进入羊羊的童话世界</span>
+				<span id="status-label" role="status">羊羊正在梳理毛发…</span>
 				<span id="status-percent"></span>
 			</div>
 			<p id="status-notice" hidden></p>
@@ -394,7 +394,11 @@
 					const loaded = Math.min(100, Math.floor(100 * current / total));
 					percent.textContent = loaded + '%';
 					progress.parentElement.style.setProperty('--step', loaded + '%');
-					if (loaded === 100) label.textContent = '正在进入羊羊的童话世界';
+					const message = loaded >= 100 ? '准备好啦，跟羊羊出发吧！'
+						: loaded >= 80 ? '羊羊正在翻旅行手账…'
+						: loaded >= 65 ? '羊羊正把点心装进小挎包…'
+						: loaded >= 50 ? '羊羊伸了个大懒腰…' : '羊羊正在梳理毛发…';
+					if (label.textContent !== message) label.textContent = message;
 				},
 			}).then(() => { stopStorySlides(); status.remove(); }, showError);
 		})();

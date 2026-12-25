@@ -18,11 +18,11 @@ const Loader = vm.runInNewContext(code.replace('export default StoryLoader;', 'S
       previous = view._status()[1];
     }
     assert.equal(view.phase, 3);
-    assert.equal(view._status()[0], '正在恢复本地数据');
+    assert.equal(view._status()[0], '羊羊正在翻旅行手账…');
     assert(previous < .99);
     await view._presentHandoff();
     assert.equal(view.phase, 4);
-    assert.equal(view._status()[0], '正在打开主菜单');
+    assert.equal(view._status()[0], '准备好啦，跟羊羊出发吧！');
   }
   console.log('WECHAT LOADING PASS');
 })();

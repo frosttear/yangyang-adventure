@@ -105,7 +105,8 @@ func _required_art(_stage: int) -> Array:
 func _load_art(required: Array, ready_action: Callable) -> void:
 	var load_start := Time.get_ticks_msec()
 	busy = true
-	loading = "正在加载" + level_name
+	var line := preload("res://game/ui/loading_lines.gd").line(level_name)
+	loading = line
 	queue_redraw()
 	for b in buttons.get_children():
 		b.hide()
@@ -116,7 +117,7 @@ func _load_art(required: Array, ready_action: Callable) -> void:
 	art.start(self, required)
 	while art.pending > 0 and not art.textures.has_all(required):
 		var done := art.loaded_count(required)
-		loading = "正在加载%s  %d / %d" % [level_name, done, required.size()]
+		loading = "%s   %s  %d / %d" % [line, level_name, done, required.size()]
 		loading_progress.emit(done, required.size())
 		queue_redraw()
 		await art.updated

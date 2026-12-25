@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const FONT := preload("res://assets/ui/town-ui.otf")
+const Lines := preload("res://game/ui/loading_lines.gd")
 const TRACK := 384.0
 const FRAMES := [
 	preload("res://assets/characters/walk_0.png"),
@@ -40,12 +41,12 @@ func _ready() -> void:
 	shade.add_child(card)
 	card.size = Vector2(500,220)
 	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_KEEP_SIZE)
-	label.text = "正在加载石板集市…"
+	label.text = Lines.line("第一关")
 	label.add_theme_font_override("font", FONT)
-	label.add_theme_font_size_override("font_size", 30)
+	label.add_theme_font_size_override("font_size", 26)
 	label.add_theme_color_override("font_color", Color("#573225"))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.position = Vector2(0,137)
+	label.position = Vector2(0,128)
 	label.size.x = card.size.x
 	card.add_child(label)
 	var track := ColorRect.new()
@@ -69,12 +70,12 @@ func _progress(ratio: float) -> void:
 
 
 func show_progress(done: int, total: int) -> void:
-	label.text = "正在加载%s  %d / %d" % [book_name, done, total]
+	label.text = "%s\n%s  %d / %d" % [Lines.line(book_name), book_name, done, total]
 	_progress(float(done) / total)
 
 
 func prepare_section(section: String) -> void:
-	label.text = "正在打开%s…" % section
+	label.text = Lines.line(section)
 	# Menu scripts load synchronously. Present the card without a fake percentage.
 	fill.get_parent().self_modulate.a = 0
 	_progress(0.5)
@@ -86,7 +87,7 @@ func prepare_section(section: String) -> void:
 func prepare(book: int) -> void:
 	if book >= 0:
 		book_name = "第%s关" % "二三四五六七八"[book]
-		label.text = "正在准备%s…" % book_name
+		label.text = Lines.line(book_name)
 	# The single-threaded WebAssembly player must present before synchronous loads.
 	await get_tree().process_frame
 	await get_tree().process_frame

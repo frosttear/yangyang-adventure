@@ -67,14 +67,13 @@ class StoryLoader extends Loader {
   }
 
   _status() {
-    if (this.phase === 1) return ["准备进入羊羊的童话世界", this.download / 200];
+    if (this.phase === 1) return ["羊羊正在梳理毛发…", this.download / 200];
     if (this.phase === 2) {
-      if (this.prepared.has("engine")) return ["正在读取游戏资源", .65];
-      if (this.prepared.has("pack")) return ["正在启动游戏引擎", .65];
-      return ["正在准备游戏资源", .5];
+      if (this.prepared.has("engine") || this.prepared.has("pack")) return ["羊羊正把点心装进小挎包…", .65];
+      return ["羊羊伸了个大懒腰…", .5];
     }
-    if (this.phase === 3) return ["正在恢复本地数据", .8];
-    return ["正在打开主菜单", .9];
+    if (this.phase === 3) return ["羊羊正在翻旅行手账…", .8];
+    return ["准备好啦，跟羊羊出发吧！", .9];
   }
 
   // The base loader calls this before download and before engine initialization.
