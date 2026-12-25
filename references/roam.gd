@@ -20,7 +20,7 @@ func run() -> void:
 	assert(Save.save_checkpoint(Save.Checkpoint.WINDMILL,Vector2i(21,0)))
 	var before := Save.bytes()
 	var book := Walk.Store.new()
-	book.data.items = [84,85,99,106,110]
+	book.data.items = [84,85,99,106,110,116]
 	assert(book._commit(book.data))
 	title = TITLE.instantiate()
 	root.add_child(title)
@@ -66,6 +66,40 @@ func run() -> void:
 	scene._try_piece(99)
 	scene._equip()
 	assert(book.reload() and book.data.wear==99)
+	for id in range(84,92):
+		scene.cat.set_outfit([99,id,106,110,116])
+		var scarf = scene.cat.pieces.filter(func(piece): return piece.item==id)[0]
+		for sign_x in [1,-1]:
+			scene.cat.sprite.flip_h = sign_x<0
+			scene.cat._place_accessory()
+			scene.cat.velocity = Vector2(320*sign_x,0)
+			for tick in 45: scarf._process(1.0/30)
+			assert(scarf.tip.x*sign_x < -0.9)
+			scene.cat.velocity = Vector2.ZERO
+			for tick in 6: scarf._process(1.0/60)
+			assert(scarf.tip.y < scarf.drape.y)
+			for tick in 120: scarf._process(1.0/60)
+			assert(scarf.tip.y>0.9 and scarf.tip.distance_to(scarf.drape)<0.01)
+		assert((scarf.material!=null)==(id!=84))
+		for anim in scarf.POSES:
+			for frame in scarf.POSES[anim].size():
+				scarf.place(anim,frame,false)
+				var at_right: Vector2 = scarf.position
+				scarf.place(anim,frame,true)
+				assert(scarf.position==at_right*Vector2(-1,1))
+				assert(scarf.is_processing()==(anim!=&"photo"))
+				if anim!=&"photo":
+					assert(scarf.collar_width==scarf.COLLAR_WIDTH[anim][frame])
+				else:
+					var rest = scarf.tip
+					scene.cat.velocity = Vector2(320,0)
+					scarf._process(0.1)
+					assert(scarf.tip==rest and scarf.pose_index==frame)
+					scene.cat.velocity = Vector2.ZERO
+	scene.cat.set_outfit([99,92,106,110,116])
+	assert(scene.cat.pieces[3].material==null)
+	scene.cat.set_outfit([99,84,106,110,116])
+	scene.cat.sprite.flip_h = false
 	var at := scene.cat.position
 	scene._open(Walk.Mode.CAMERA)
 	scene._together()

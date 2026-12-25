@@ -194,7 +194,8 @@ func _draw(next: Dictionary, minimum: int) -> int:
 	for i in 3:
 		next.pity[i] = 0 if rank>=i+2 else next.pity[i]+1
 	var pool := []
-	for id in Catalog.REGULAR:
+	for id in Catalog.COUNT:
+		if id in Catalog.GIFTS: continue
 		if Catalog.rank(id)==rank: pool.append(id)
 	var item: int = pool[rng.randi_range(0,pool.size()-1)]
 	var dust := 0
@@ -223,7 +224,7 @@ func open(pack: int, day := today()) -> bool:
 	return _commit(next)
 
 func exchange(id: int) -> bool:
-	if id<0 or id>=Catalog.REGULAR or not reload() or id in data.items: return false
+	if id<0 or id>=Catalog.COUNT or id in Catalog.GIFTS or not reload() or id in data.items: return false
 	var cost: int = COST[Catalog.rank(id)]
 	if data.stars<cost: return false
 	var next := data.duplicate(true)

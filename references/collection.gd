@@ -61,9 +61,13 @@ func run() -> void:
 	assert(Store._valid(old) and old.outfit==[99])
 	assert(store.equip(84) and store.equip(108) and store.equip(112))
 	assert(store.reload() and store.data.outfit==[99,84,108,112])
+	assert(store.equip(116) and store.equip(119))
+	assert(store.reload() and store.data.outfit==[99,84,108,112,119])
+	assert(C.slot_ids(4)==[116,117,118,119])
 	const Transfer := preload("res://game/core/save_transfer.gd")
 	var saved := Transfer.current()
 	assert(Transfer.parse(Transfer.export_json(saved))==saved)
+	assert(store.equip(-1,119))
 	var invalid := store.data.duplicate(true)
 	invalid.outfit[0] = 85
 	assert(not Store._valid(invalid))

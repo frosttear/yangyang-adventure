@@ -465,9 +465,9 @@ func _book() -> void:
 				if id in store.data.outfit or id in store.data.new:
 					target = id
 					break
-			_button(left,C.SLOTS[i],Rect2(18+i*117,13,110,58),_select.bind(selected if i==part else target),Buttons.HONEY if i==part and set_index<0 else Buttons.TEAL)
+			_button(left,C.SLOTS[i],Rect2(18+i*96,13,90,58),_select.bind(selected if i==part else target),Buttons.HONEY if i==part and set_index<0 else Buttons.TEAL)
 		var ready := _set_reward()
-		_button(left,"套装" if ready<0 else "套装奖",Rect2(486,13,114,58),_show_set.bind(maxi(0,ready)),Buttons.HONEY if set_index>=0 or ready>=0 else Buttons.TEAL)
+		_button(left,"套装" if ready<0 else "套装奖",Rect2(498,13,104,58),_show_set.bind(maxi(0,ready)),Buttons.HONEY if set_index>=0 or ready>=0 else Buttons.TEAL)
 		if set_index>=0:
 			_sets()
 			return
@@ -501,7 +501,7 @@ func _book() -> void:
 		_art(right,selected,Rect2(26,74,568,222),wearable)
 	else:
 		_text(right,"?",Rect2(0,74,620,213),100,"#bb945e")
-	if not owned and selected>=C.REGULAR:
+	if not owned and selected in C.GIFTS:
 		var reason := "任一伙伴好感达到 8 时获得" if selected==114 else "12 月 21 日至 1 月 1 日完成每日委托"
 		_text(right,reason,Rect2(0,313,620,50),24,GREEN)
 		_text(right,"限定礼物  ·  不参与抽取与兑换",Rect2(0,375,620,48),22)

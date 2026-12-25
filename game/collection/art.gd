@@ -46,6 +46,9 @@ static func wear(parent: Control,id: int,box: Rect2,preview: bool,outfit: Array)
 		cat.play(&"walk")
 		_pose(cat)
 		return
+	elif id>=Accessory.Catalog.CLOTHES:
+		piece.scale *= 0.78
+		piece.position.x += 24*piece.scale.x
 	elif id>=106 and id<110:
 		piece.scale *= 1.6
 		piece.position.y -= 4*piece.scale.y

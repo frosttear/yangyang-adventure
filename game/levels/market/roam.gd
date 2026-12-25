@@ -299,7 +299,7 @@ func _dress(part: int) -> void:
 	shade.size = Vector2(606,445)
 	toolbar.add_child(shade)
 	for i in Store.Catalog.SLOTS.size():
-		_button(Store.Catalog.SLOTS[i],x+i*147,139,_dress.bind(i),i==part).position.y = 94
+		_button(Store.Catalog.SLOTS[i],x+i*117,111,_dress.bind(i),i==part).position.y = 94
 	var ids := Store.Catalog.slot_ids(part).filter(func(id): return id in wardrobe.data.items)
 	for i in ids.size():
 		var id: int = ids[i]
