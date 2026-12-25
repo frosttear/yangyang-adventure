@@ -16,6 +16,7 @@ func run() -> void:
 	var title = TITLE.instantiate()
 	root.add_child(title)
 	assert(title.roam_entry.disabled)
+	assert(title.roam_entry.get_combined_minimum_size().x<=184)
 	title.free()
 	assert(Save.save_checkpoint(Save.Checkpoint.WINDMILL,Vector2i(21,0)))
 	var before := Save.bytes()
@@ -26,6 +27,11 @@ func run() -> void:
 	root.add_child(title)
 	current_scene = title
 	assert(not title.roam_entry.disabled)
+	for button in [title.roam_entry,title.manage,title.season]:
+		if not button: continue
+		assert(button.get_theme_font("font")==title.album_entry.get_theme_font("font"))
+		assert(button.get_theme_font_size("font_size")==title.album_entry.get_theme_font_size("font_size"))
+		assert(button.get_combined_minimum_size().x<=184)
 	title.roam_entry.pressed.emit()
 	await scene_changed
 	var scene := current_scene as Walk

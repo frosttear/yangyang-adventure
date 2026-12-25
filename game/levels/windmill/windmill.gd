@@ -7,6 +7,7 @@ signal next_level
 const Puzzle := preload("res://game/levels/windmill/windmill_puzzles.gd")
 const S := Puzzle.Stage
 const CAT := preload("res://assets/characters/idle_0.png")
+const JARS := ["大罐","中罐","小罐"]
 const PHOTO := Rect2(102, 28, 656, 492)
 const TITLES := ["风雨过后", "散落的合照", "相框的背面", "磨坊观察窗", "消失的水路", "检修室", "三脚架的印子", "水边的快门线", "两只猫，一座桥", "渡口寄存处", "两盏迎客灯", "谁把船又划回来了", "灯塔上的朋友", "影子航标", "回到双拱桥", "都到齐了吗", "照片外的朋友"]
 const TEXT := [
@@ -217,7 +218,11 @@ func _refresh() -> void:
 			_row(["站起","蹲下"], _set_height, 285, game.state[1])
 		S.BRIDGE: _row(["←跳","←走","走→","跳→"], _act, 355)
 		S.OIL:
-			_row(["大罐","中罐","小罐"], _act, 355, game.selected)
+			_row(JARS, _act, 355, game.selected)
+			for i in JARS.size():
+				# Include the volume label and the jar name, even for a one-unit jar.
+				var hit := _jar_rect(i).grow_individual(25,55,25,40)
+				_button("",hit,_act.bind(i),false,true)
 			if not standalone: _button("回渡口", Rect2(55, 450, 165, 60), _advance.bind(S.QUAY))
 		S.FERRY:
 			_row(["空船","麻雀","谷袋","铜猫"], _act, 355)
@@ -285,7 +290,14 @@ func _act(i: int) -> void:
 	var next := game.state.duplicate()
 	var effect := CLICK
 	match game.stage:
-		S.PHOTO, S.OIL: game.pair(i)
+		S.PHOTO: game.pair(i)
+		S.OIL:
+			if game.selected<0 and game.state[i]==0:
+				comment = JARS[i]+"是空的，先点有油的罐。"
+			elif game.selected>=0 and game.selected!=i and game.state[i]==game.capacity[i]:
+				comment = JARS[i]+"已经满了，换个罐接油吧。"
+			else:
+				game.pair(i)
 		S.TRAIN, S.STORE:
 			game.move([-1,-8,8,1][i])
 			if game.state.slice(1) != next.slice(1):
@@ -470,7 +482,7 @@ func _draw() -> void:
 	draw_line(Vector2(874,133),Vector2(1230,133),Color("#cb9f6e"),2)
 	var body_bottom := 516.0
 	for child in buttons.get_children():
-		if child is Button and child.visible and child.position.x < 1232 and child.position.y >= 174:
+		if child is Button and child.visible and child.position.x >= 844 and child.position.x < 1232 and child.position.y >= 174:
 			body_bottom = minf(body_bottom,child.position.y-14)
 	var body_font := _body_font_size(body,360,body_bottom-174)
 	if not Faces.paint(self,art.textures,body,Vector2(871,174),360,body_font,INK):
@@ -573,19 +585,29 @@ func _draw_bridge() -> void:
 					pos.y -= sin(motion*PI)*(48 if abs(previous[k]-i)==2 else 13)
 				_portrait(8 if k == 0 else 0,pos,76)
 
+func _jar_rect(index: int) -> Rect2:
+	var height: int = game.capacity[index]*mini(38,305/game.capacity[0])
+	return Rect2(140+index*230,405-height,130,height)
+
 func _oil() -> void:
-	var unit := mini(38,305/game.capacity[0])
-	for i in 3:
-		var x := 140+i*230
-		var h: int = game.capacity[i]*unit
-		var fill: int = game.state[i]*unit
-		var r := Rect2(x,405-h,130,h)
+	for i in JARS.size():
+		var r := _jar_rect(i)
+		var unit: float = r.size.y/game.capacity[i]
+		var fill: float = game.state[i]*unit
+		var ink := GOLD if game.selected==i else PAPER
 		_panel(r,Color("#ffeacf33"))
-		draw_rect(Rect2(x,405-fill,130,fill),Color("#df9232"))
-		draw_rect(r,GOLD if game.selected == i else PAPER,false,5)
+		draw_rect(Rect2(r.position.x,r.end.y-fill,r.size.x,fill),Color("#df9232"))
+		draw_rect(r,ink,false,7 if game.selected==i else 5)
 		for t in game.capacity[i]:
-			draw_line(Vector2(x,405-t*unit),Vector2(x+23,405-t*unit),PAPER,3)
-		_label("%d / %d" % [game.state[i],game.capacity[i]],Vector2(x,385-h),130,28,PAPER)
+			var tick := Vector2(r.position.x,r.end.y-t*unit)
+			draw_line(tick,tick+Vector2(23,0),PAPER,3)
+		_label("%d / %d" % [game.state[i],game.capacity[i]],r.position-Vector2(0,20),r.size.x,28,ink)
+		_label(JARS[i],Vector2(r.position.x,r.end.y+32),r.size.x,23,ink)
+	if not game.solved():
+		var prompt := "点一下要倒出灯油的罐子"
+		if game.selected>=0:
+			prompt = "从%s倒出，点另一个罐接油。再点%s取消。" % [JARS[game.selected],JARS[game.selected]]
+		_label(prompt,Vector2(226,489),596,23,PAPER)
 
 func _ferry() -> void:
 	_landscape(2,Rect2(36,32,782,217))

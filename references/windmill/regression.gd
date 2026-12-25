@@ -51,6 +51,15 @@ func press(label):
 	print("missing ",label)
 	check(false)
 
+func tap_jar(i):
+	var center = w._jar_rect(i).get_center()
+	for down in [true,false]:
+		var event := InputEventMouseButton.new()
+		event.position = w.get_global_transform_with_canvas()*center
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		root.push_input(event,true)
+
 func run():
 	if wechat:
 		var wx := Platform.WeChat.new()
@@ -163,8 +172,20 @@ func run():
 	await frames(5)
 	await walk_to(1260)
 	w.walk.interact()
-	w._act(0)
-	w._act(1)
+	await render_stage()
+	tap_jar(2)
+	check(w.game.selected==-1 and w.game.history.is_empty())
+	tap_jar(0)
+	check(w.game.selected==0)
+	tap_jar(0)
+	check(w.game.selected==-1 and w.game.history.is_empty())
+	tap_jar(0)
+	tap_jar(1)
+	check(w.game.state==[3,5,0] and w.game.history.size()==1)
+	tap_jar(0)
+	tap_jar(1)
+	check(w.game.selected==0 and w.game.history.size()==1)
+	press("大罐")
 	press("回渡口")
 	await frames(4)
 	await walk_to(1260)

@@ -80,11 +80,11 @@ func _ready() -> void:
 	title_buttons.append(errands)
 	if not (Platform.current is Platform.WeChat) or OS.has_feature("wechat_save_debug"):
 		manage = _menu_button("存档管理")
-		manage.add_theme_font_size_override("font_size",25)
 		manage.pressed.connect(func(): load("res://game/ui/save_manager.gd").new().open(self,manage))
 	roam_entry = _menu_button("小镇漫游" if memories>0 else "通关集市后漫游")
 	roam_entry.disabled = memories<1
-	roam_entry.add_theme_font_size_override("font_size",25)
+	if roam_entry.disabled:
+		roam_entry.add_theme_font_size_override("font_size",25)
 	roam_entry.pressed.connect(_start_game.bind(ChapterSave.Checkpoint.MARKET_LIT,false,Vector2i.ZERO,true))
 	album_entry = _menu_button("旅行手账")
 	season = _menu_button("限时活动")

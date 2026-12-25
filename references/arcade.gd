@@ -95,6 +95,18 @@ func run() -> void:
 					var start: Array = board.game.state.duplicate()
 					board._tools(1)
 					assert(board.game.state==start)
+				if entry==G.Kind.OIL:
+					for jar in [0,2]:
+						for down in [true,false]:
+							var tap := InputEventScreenTouch.new()
+							tap.position = board.get_global_transform_with_canvas()*board._jar_rect(jar).get_center()
+							tap.pressed = down
+							root.push_input(tap,true)
+					var caps: Array = board.game.capacity
+					assert(board.game.state==[caps[0]-caps[2],0,caps[2]])
+					assert(board.game.history.size()==1 and board.game.selected==-1)
+					board._tools(0)
+					assert(board.game.state==[caps[0],0,0])
 				if entry==G.Kind.CAST:
 					assert(board.bits==7)
 					board._test(1)
