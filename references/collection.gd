@@ -107,6 +107,24 @@ func run() -> void:
 			assert(node.texture!=null)
 	ui._zoom()
 	ui._zoom()
+	ui._select(116)
+	for pose in Album.Art.PREVIEWS:
+		assert(ui.model.animation==pose[0])
+		if pose[1]<0:
+			assert(ui.model.is_playing() and ui.model.sprite_frames.get_animation_loop(pose[0]))
+		else:
+			assert(not ui.model.is_playing() and ui.model.frame==pose[1])
+		ui._turn()
+		assert(ui.model.flip_h==ui.preview_flip)
+		for piece in ui.model.get_children():
+			assert((piece.scale.x<0)==ui.preview_flip)
+		ui._change_pose(1)
+	assert(ui.preview_pose==0)
+	ui._change_pose(-2)
+	ui._select(84)
+	assert(ui.model.animation==&"photo" and ui.model.frame==5 and ui.model.flip_h)
+	ui._show_set(0)
+	assert(ui.model.frame==5 and ui.model.get_child_count()==4)
 	ui._navigate(4)
 	ui.queue_free()
 	await process_frame

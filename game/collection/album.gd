@@ -446,7 +446,7 @@ func _sets() -> void:
 		_button(left,label,Rect2(22,86+i*80,576,68),_show_set.bind(i),Buttons.HONEY if i==set_index else Buttons.TEAL)
 	_text(left,"集齐一套送一个金盒，每套可领一次。",Rect2(0,402,620,48),23,GREEN)
 	var parts: Array = Store.Visits.SETS[set_index].slice(1)
-	Art.wear(right,parts[3],Rect2(24,9,572,204),true,parts)
+	_preview(parts[3],Rect2(24,9,572,204),parts)
 	for i in parts.size(): _card(right,parts[i],Rect2(20+i*146,214,140,125))
 	var ready := Store.Visits.complete_set(store.data,set_index)
 	var paid: bool = (store.data.visits.sets & (1<<set_index))!=0
@@ -497,8 +497,10 @@ func _book() -> void:
 	var owned: bool = selected in store.data.items
 	var wearable := tab==2
 	_text(right,C.NAMES[selected]+"   ·   "+C.RANK[rank],Rect2(0,14,620,53),30,C.INK[rank])
-	if owned or wearable:
-		_art(right,selected,Rect2(26,74,568,222),wearable)
+	if wearable:
+		_preview(selected,Rect2(26,74,568,222),store.data.outfit)
+	elif owned:
+		_art(right,selected,Rect2(26,74,568,222))
 	else:
 		_text(right,"?",Rect2(0,74,620,213),100,"#bb945e")
 	if not owned and selected in C.GIFTS:
@@ -552,9 +554,35 @@ func _equip() -> void:
 	else: store.equip(selected)
 	_render()
 
-func _art(parent: Control,id: int,r: Rect2,preview := false) -> void:
+var preview_pose := 0
+var preview_flip := false
+var model: AnimatedSprite2D
+var pose_label: Label
+
+func _preview(id: int,box: Rect2,outfit: Array) -> void:
+	model = Art.fitting_room(right,id,box,outfit)
+	var y := box.get_center().y
+	_button(right,"上一姿势",Rect2(22,y-73,138,63),_change_pose.bind(-1))
+	_button(right,"下一姿势",Rect2(22,y+10,138,63),_change_pose.bind(1))
+	pose_label = _text(right,"",Rect2(451,y-76,162,68),24,GREEN)
+	_button(right,"转身",Rect2(462,y+10,136,63),_turn)
+	_change_pose(0)
+
+func _change_pose(delta: int) -> void:
+	preview_pose = posmod(preview_pose+delta,Art.PREVIEWS.size())
+	var pose: Array = Art.PREVIEWS[preview_pose]
+	pose_label.text = pose[2]+("
+动态" if pose[1]<0 else "
+定格")
+	Art.show_pose(model,preview_pose,preview_flip)
+
+func _turn() -> void:
+	preview_flip = not preview_flip
+	Art.show_pose(model,preview_pose,preview_flip)
+
+func _art(parent: Control,id: int,r: Rect2) -> void:
 	if C.slot(id)>=0:
-		Art.wear(parent,id,r,preview,store.data.outfit)
+		Art.wear(parent,id,r)
 		return
 	var path: String = Art.SOURCES[id] if id<84 else Art.PHOTOS[id-100]
 	var target := TextureRect.new()

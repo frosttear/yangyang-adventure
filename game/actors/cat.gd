@@ -46,6 +46,27 @@ var lantern_anchor := Node2D.new()
 var plank_anchor := Node2D.new()
 
 
+const PHOTO_POSES := [[&"idle",0,"站好"],[&"groom",0,"坐下"],[&"groom",2,"舔爪"],[&"swat",3,"挥爪"],
+	[&"photo",0,"歪头"],[&"photo",1,"招招手"],[&"photo",2,"伸懒腰"],
+	[&"photo",3,"打滚"],[&"photo",4,"趴下"],[&"photo",5,"睡觉"],
+	[&"groom",4,"眯眼笑"]]
+
+static func add_photo_frames(frames: SpriteFrames) -> void:
+	frames.add_animation(&"photo")
+	for i in 6:
+		var tile := AtlasTexture.new()
+		tile.atlas = preload("res://assets/characters/photo_poses.png")
+		tile.region = Rect2(i%3*250,i/3*210,250,210)
+		tile.filter_clip = true
+		frames.add_frame(&"photo",tile)
+
+static func add_loops(frames: SpriteFrames, preview := false) -> void:
+	# In place, the fifth walk frame repeats the extended paw just before wraparound.
+	add_animation(frames, &"idle", 6, 9.0, true, [23.0, 1.0, 1.0, 1.0, 1.0, 5.0])
+	add_animation(frames, &"groom", 6, 8.0, true, [9.0, 2.0, 2.0, 2.0, 2.0, 6.0])
+	add_animation(frames, &"walk", 4 if preview else 5, 11.0, true)
+	add_animation(frames, &"run", 5, 14.0, true)
+
 func _ready() -> void:
 	# Platform support should follow the center of the paws, not the full sprite.
 	rectangle.size = Vector2(BODY_WIDTH, BODY_HEIGHT)
@@ -54,10 +75,7 @@ func _ready() -> void:
 	add_child(shape)
 
 	sprite.sprite_frames = SpriteFrames.new()
-	add_animation(sprite.sprite_frames, &"idle", 6, 9.0, true, [23.0, 1.0, 1.0, 1.0, 1.0, 5.0])
-	add_animation(sprite.sprite_frames, &"groom", 6, 8.0, true, [9.0, 2.0, 2.0, 2.0, 2.0, 6.0])
-	add_animation(sprite.sprite_frames, &"walk", 5, 11.0, true)
-	add_animation(sprite.sprite_frames, &"run", 5, 14.0, true)
+	add_loops(sprite.sprite_frames)
 	add_animation(sprite.sprite_frames, &"jump", 6, 10.0, false)
 	add_animation(sprite.sprite_frames, &"swat", 6, 15.0, false)
 	add_animation(sprite.sprite_frames, &"crawl", 6, 10.0, true, [], "market/")

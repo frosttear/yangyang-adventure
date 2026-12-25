@@ -24,31 +24,44 @@ static func region(id: int) -> Rect2:
 	if id>=60 and id<=65: return [Rain.BUCKET,Rain.SPOOL,Rain.POLES,Rain.STEP,Rain.WINCH,Rain.AWNING][id-60]
 	return Rect2()
 
-static func wear(parent: Control,id: int,box: Rect2,preview: bool,outfit: Array) -> void:
+const Cat := preload("res://game/actors/cat.gd")
+const PREVIEWS := [[&"idle",-1,"待机"],[&"walk",-1,"走路"],[&"run",-1,"奔跑"],[&"groom",-1,"舔爪"]] + Cat.PHOTO_POSES
+
+static func fitting_room(parent: Control,id: int,box: Rect2,outfit: Array) -> AnimatedSprite2D:
+	var cat := AnimatedSprite2D.new()
+	cat.sprite_frames = SpriteFrames.new()
+	Cat.add_loops(cat.sprite_frames,true)
+	Cat.add_animation(cat.sprite_frames,&"swat",6,15.0,false)
+	Cat.add_photo_frames(cat.sprite_frames)
+	cat.position = box.get_center()
+	cat.scale = Vector2.ONE*minf(box.size.x/250,box.size.y/210)
+	parent.add_child(cat)
+	var fitting := Accessory.Catalog.fitted(outfit,id)
+	for part in fitting:
+		var layer := Accessory.new()
+		layer.item = part
+		layer.match_headwear(fitting)
+		cat.add_child(layer)
+	cat.frame_changed.connect(_pose.bind(cat))
+	return cat
+
+static func show_pose(cat: AnimatedSprite2D,index: int,flip: bool) -> void:
+	var pose: Array = PREVIEWS[index]
+	cat.flip_h = flip
+	if pose[1]<0:
+		cat.play(pose[0])
+	else:
+		cat.pause()
+		cat.animation = pose[0]
+		cat.set_frame_and_progress(pose[1],0.0)
+	_pose(cat)
+
+static func wear(parent: Control,id: int,box: Rect2) -> void:
 	var piece := Accessory.new()
 	piece.item = id
 	piece.position = box.get_center()
 	piece.scale = Vector2.ONE*minf(box.size.x/80,box.size.y/54)
-	if preview:
-		const Cat := preload("res://game/actors/cat.gd")
-		var cat := AnimatedSprite2D.new()
-		cat.sprite_frames = SpriteFrames.new()
-		Cat.add_animation(cat.sprite_frames,&"walk",5,6.0,true)
-		cat.position = piece.position
-		cat.scale = Vector2.ONE*minf(box.size.x/250,box.size.y/210)
-		parent.add_child(cat)
-		var fitting := Accessory.Catalog.fitted(outfit,id)
-		for part in fitting:
-			var layer := piece if part==id else Accessory.new()
-			layer.item = part
-			layer.match_headwear(fitting)
-			cat.add_child(layer)
-			layer.scale = Vector2.ONE
-		cat.frame_changed.connect(_pose.bind(cat))
-		cat.play(&"walk")
-		_pose(cat)
-		return
-	elif id>=Accessory.Catalog.CLOTHES:
+	if id>=Accessory.Catalog.CLOTHES:
 		piece.scale *= 0.78
 		piece.position.x += 24*piece.scale.x
 	elif id>=106 and id<110:
@@ -59,4 +72,4 @@ static func wear(parent: Control,id: int,box: Rect2,preview: bool,outfit: Array)
 
 static func _pose(cat: AnimatedSprite2D) -> void:
 	for piece in cat.get_children():
-		piece.place(cat.animation,cat.frame,false)
+		piece.place(cat.animation,cat.frame,cat.flip_h)

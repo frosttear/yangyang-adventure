@@ -12,10 +12,7 @@ const CHAT := {
 	Speaker.MOUSE:["你帮我看看，这个苹果够咱俩吃几天？","演完戏我就想吃苹果。台下咔嚓一声，我差点忘了词儿。"],
 	Speaker.MAPLE:["嘘，别踩那块板子。底下有只小鸟刚睡着。","往里挪半步。对，从这儿刚好看见整条街的灯。"]
 }
-const POSES := [[&"idle",0,"站好"],[&"groom",0,"坐下"],[&"groom",2,"舔爪"],[&"swat",3,"挥爪"],
-	[&"photo",0,"歪头"],[&"photo",1,"招招手"],[&"photo",2,"伸懒腰"],
-	[&"photo",3,"打滚"],[&"photo",4,"趴下"],[&"photo",5,"睡觉"],
-	[&"groom",4,"眯眼笑"]]
+const POSES := Cat.PHOTO_POSES
 var choosing_pose := false
 const MapArt := preload("res://game/levels/windmill/windmill_art.gd")
 const Bank := preload("res://game/levels/windmill/roam_bank.gd")
@@ -46,14 +43,7 @@ func _ready() -> void:
 	replaying = true
 	TouchControls.fit_game(get_window(),false)
 	super._ready()
-	var frames := cat.sprite.sprite_frames
-	frames.add_animation(&"photo")
-	for i in 6:
-		var tile := AtlasTexture.new()
-		tile.atlas = preload("res://assets/characters/photo_poses.png")
-		tile.region = Rect2(i%3*250,i/3*210,250,210)
-		tile.filter_clip = true
-		frames.add_frame(&"photo",tile)
+	Cat.add_photo_frames(cat.sprite.sprite_frames)
 	cat.position = Vector2(143,GROUND_Y)
 	chapter.maple.frame = 4
 	chapter.evening_tint.color = Color("#fff0de")
@@ -310,7 +300,7 @@ func _dress(part: int) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		for state in ["normal","hover","pressed","focus"]:
 			b.get_theme_stylebox(state).content_margin_right = 13
-		preload("res://game/collection/art.gd").wear(b,id,Rect2(4,6,72,49),false,[])
+		preload("res://game/collection/art.gd").wear(b,id,Rect2(4,6,72,49))
 	var clear := _button("全部取下",x,188,_try_piece.bind(-1))
 	clear.disabled = draft.is_empty()
 	clear.position.y = 450
