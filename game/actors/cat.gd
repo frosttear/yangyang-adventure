@@ -107,6 +107,7 @@ func set_outfit(ids: Array) -> void:
 		var part: Piece = pieces[i]
 		part.item = ids[ids.size()-1-i] if i<ids.size() else -1
 		part.visible = part.item>=0
+		part.match_headwear(ids)
 		part.queue_redraw()
 	_place_accessory()
 

@@ -184,6 +184,16 @@ func _seam(col: int,t: float) -> Vector2:
 	var tuck := taper*smoothstep(0.30,0.75,t)*(0.5 if pose_index>=0 else 1.0)
 	return Vector2(-75+col*28+shift*col/2,-46+88*t-lift-tuck)
 
+var paired_hat := -1
+
+func match_headwear(ids: Array) -> void:
+	paired_hat = -1
+	if item<96 or item>=100: return
+	for id in ids:
+		if id>=106 and id<110:
+			paired_hat = id
+			return
+
 func place(animation: StringName, frame: int, flip: bool) -> void:
 	if _is_scarf() and animation!=&"photo":
 		var width: float = COLLAR_WIDTH[animation][frame]
@@ -197,7 +207,7 @@ func place(animation: StringName, frame: int, flip: bool) -> void:
 			collar_width = width
 			queue_redraw()
 	var photo := frame if animation==&"photo" else -1
-	if photo>=0 and (_is_scarf() or item==116) and (scale.x<0)!=flip: queue_redraw()
+	if photo>=0 and (_is_scarf() or item>=110) and (scale.x<0)!=flip: queue_redraw()
 	if pose_index!=photo:
 		pose_index = photo
 		set_process(_is_scarf() and photo<0)
@@ -227,7 +237,7 @@ func place(animation: StringName, frame: int, flip: bool) -> void:
 	rotation = PHOTO_TILT[frame]*direction if animation==&"photo" and item<110 else 0.0
 	position = offset_for(item,animation,frame)*Vector2(direction,1)
 	scale = Vector2(direction,1)
-	z_index = 0 if item>=Catalog.CLOTHES else 1
+	z_index = 0 if item>=Catalog.CLOTHES else (1 if item>=110 else 2)
 	if item>=Catalog.CLOTHES:
 		var axis: Vector2 = offset_for(84,animation,frame)+Vector2(125,105)-WAIST[animation][frame]
 		rotation = axis.angle()*direction
@@ -239,7 +249,23 @@ func place(animation: StringName, frame: int, flip: bool) -> void:
 			rotation = fit.z*direction
 			scale = Vector2(direction*fit.w,0.85 if photo<4 else 0.74)
 	elif item>=110:
-		scale *= 0.78 if animation in [&"photo",&"crawl"] else 0.89
+		scale *= 0.75 if animation in [&"photo",&"crawl"] else 0.83
+		var anchors: Vector4 = SLING[animation][frame]
+		var end := Vector2(anchors.z-anchors.x,anchors.w-anchors.y)/scale.y
+		var back := Vector2(9,-BACK_DROP[animation][frame])/scale.y
+		if end!=strap_end or back!=strap_back:
+			strap_end = end
+			strap_back = back
+			queue_redraw()
+	elif item>=106:
+		if animation==&"groom": rotation = 0.12*direction
+		if animation==&"jump" and frame==1: scale *= 0.88
+	elif paired_hat>=0:
+		# Wear the crown as a pin on the free side of the hat.
+		z_index = 3
+		position = offset_for(paired_hat,animation,frame)*Vector2(direction,1)
+		position += Vector2(14*direction,-5 if paired_hat<108 else 4).rotated(rotation)
+		scale *= 0.43
 	elif _is_scarf() and photo>=0:
 		var fit: Rect2 = (KNIT if item<88 else BIB)[photo]
 		position = (fit.get_center()-Vector2(125,105))*Vector2(direction,1)
@@ -294,28 +320,65 @@ func _star(p: Vector2, radius: float) -> void:
 		points.append(p+Vector2.from_angle(i*PI/5-PI/2)*radius*(1 if i%2==0 else 0.5))
 	_shape(points,Color("#ffdc76"))
 
-func _ear() -> void:
-	draw_arc(Vector2(0,-3),5,0,TAU,16,EDGE,3,true)
-	draw_arc(Vector2(0,-3),5,0,TAU,16,Color("#efbd67"),1.5,true)
-	match item:
-		106:
-			for side in [-1,1]:
-				draw_line(Vector2.ZERO,Vector2(side*5,9),Color("#50703f"),2,true)
-				_gem(Vector2(side*5,10),Color("#e64843"),4.5)
-		107:
-			_shape([Vector2(0,0),Vector2(7,9),Vector2(0,17),Vector2(-7,9)],Color("#4cacc8"))
-			draw_line(Vector2(-3,8),Vector2(0,4),Color.WHITE,2,true)
-		108:
-			for i in 5: _gem(Vector2(0,4)+Vector2.from_angle(i*TAU/5)*6,Color("#fff7df"),3.6)
-			_gem(Vector2(0,4),Color("#ffbf36"),3.8)
-		109:
-			_star(Vector2(0,8),10)
+const HATS := preload("res://assets/characters/headwear.png")
+# Atlas coordinates before the mobile texture import size limit.
+const HAT_REGIONS := [
+	Rect2(43,151,544,365),Rect2(625,171,600,409),
+	Rect2(58,800,511,244),Rect2(673,800,507,246)]
+const HAT_RECTS := [
+	Rect2(-28,-27,52,35),Rect2(-33,-24,57,39),
+	Rect2(-34,-7,62,30),Rect2(-31,-8,60,29)]
+
+func _headwear() -> void:
+	var index := item-106
+	var src: Rect2 = HAT_REGIONS[index]
+	var ratio := HATS.get_size()/1254.0
+	var dest: Rect2 = HAT_RECTS[index]
+	if not get_parent() is AnimatedSprite2D:
+		dest.position = -dest.size/2
+	draw_texture_rect_region(HATS,dest,Rect2(src.position*ratio,src.size*ratio))
+
+# Bag centre and the top of the strap on the near shoulder, in sprite pixels.
+const SLING := {
+	&"idle":[Vector4(103,119,144,86),Vector4(103,117,145,84),Vector4(103,116,144,83),Vector4(103,117,144,84),Vector4(103,119,145,86),Vector4(103,116,144,83)],
+	&"walk":[Vector4(102,121,143,90),Vector4(102,124,142,94),Vector4(102,121,144,90),Vector4(102,124,143,94),Vector4(102,121,144,90)],
+	&"run":[Vector4(106,124,146,96),Vector4(101,125,141,98),Vector4(99,131,151,103),Vector4(110,120,151,93),Vector4(108,121,150,94)],
+	&"jump":[Vector4(109,132,142,95),Vector4(109,108,144,69),Vector4(107,117,146,83),Vector4(104,103,154,91),Vector4(114,118,156,101),Vector4(102,118,144,85)],
+	&"swat":[Vector4(103,119,144,86),Vector4(103,117,143,84),Vector4(104,120,146,92),Vector4(104,125,142,98),Vector4(103,119,143,88),Vector4(103,117,145,84)],
+	&"groom":[Vector4(107,136,140,98),Vector4(107,136,140,98),Vector4(107,136,140,98),Vector4(107,136,140,98),Vector4(107,136,140,98),Vector4(107,136,140,98)],
+	&"crawl":[Vector4(107,128,153,106),Vector4(107,127,153,105),Vector4(107,126,153,104),Vector4(107,129,153,107),Vector4(107,126,153,104),Vector4(107,129,153,107)],
+	&"photo":[Vector4(107,134,121,97),Vector4(96,134,112,98),Vector4(86,121,121,129),Vector4(95,138,140,151),Vector4(94,134,130,116),Vector4(85,137,123,120)]
+}
+# Vertical distance from the pouch to the curved back where the strap wraps away.
+const BACK_DROP := {
+	&"idle":[35,35,35,34,37,37], &"walk":[35,33,34,32,35],
+	&"run":[40,30,32,41,40], &"jump":[39,28,30,33,29,31],
+	&"swat":[36,37,34,35,30,36], &"groom":[37,37,37,37,37,37],
+	&"crawl":[39,41,39,40,38,40], &"photo":[33,33,32,-18,22,27]
+}
+var strap_end := Vector2.ZERO
+var strap_back := Vector2.ZERO
+
+func _strap() -> void:
+	for rear in [true,false]:
+		var path := PackedVector2Array()
+		var start := Vector2(-15 if rear else 15,10 if pose_index==3 else -10)
+		var end := strap_back if rear else strap_end
+		for i in 13:
+			var t := i/12.0
+			path.append(start.lerp(end,t)+Vector2(3,3)*sin(t*PI))
+		draw_polyline(path,EDGE,7,true)
+		draw_polyline(path,Color("#bd8050"),4.5,true)
+		draw_polyline(path,Color("#ffdc92"),1.2,true)
 
 func _bag() -> void:
 	var cloth := Color(["#bc7141","#63906b","#b94336","#344882","#bb6348","#457d9c"][item-110])
 	var trim := Color("#e6af65")
-	draw_polyline([Vector2(-10,-14),Vector2(-10,-22),Vector2(8,-22),Vector2(10,-13)],EDGE,6,true)
-	draw_polyline([Vector2(-10,-14),Vector2(-10,-22),Vector2(8,-22),Vector2(10,-13)],trim,3,true)
+	if get_parent() is AnimatedSprite2D:
+		_strap()
+	else:
+		draw_polyline([Vector2(-10,-14),Vector2(-10,-22),Vector2(8,-22),Vector2(10,-13)],EDGE,6,true)
+		draw_polyline([Vector2(-10,-14),Vector2(-10,-22),Vector2(8,-22),Vector2(10,-13)],trim,3,true)
 	_shape([Vector2(-22,-16),Vector2(19,-16),Vector2(22,12),Vector2(16,18),Vector2(-16,18),Vector2(-22,12)],cloth.darkened(0.14))
 	_shape([Vector2(-22,-16),Vector2(19,-16),Vector2(21,-5),Vector2(0,5),Vector2(-22,-4)],cloth.lightened(0.18))
 	draw_line(Vector2(-16,13),Vector2(15,13),trim,1.6,true)
@@ -427,10 +490,11 @@ func _draw() -> void:
 		_shirt()
 		return
 	if item>=106 and item<110:
-		_ear()
+		_headwear()
 		return
 	if item>=110 and item<Catalog.COUNT:
 		_bag()
+		if pose_index==3: _foreground()
 		return
 	if item<84 or item>=100: return
 	var n := item-84
@@ -453,10 +517,6 @@ func _draw() -> void:
 
 # Sprite-space anchors measured at the fur between the ears, and the collar.
 # Each frame stores head x/y and neck x/y independently of the mouth.
-# Photo frames have individual head, neck, ear and bag anchors in the 250×210 tile.
-const PHOTO_DETAILS := [
-	Vector4(116,54,107,121),Vector4(102,55,96,122),Vector4(123,111,87,113),
-	Vector4(147,55,115,147),Vector4(151,109,96,128),Vector4(135,120,89,135)]
 const PHOTO_TILT := [-0.23,-0.31,-0.12,0.45,0.06,0.31]
 const POSES := {
 	&"photo":[Vector4(136,45,139,92),Vector4(126,44,128,91),Vector4(150,105,142,150),
@@ -475,19 +535,14 @@ static func offset_for(id: int,animation: StringName,frame: int) -> Vector2:
 	var point := Vector2(pose.z,pose.w)
 	if id>=Catalog.CLOTHES: return point-Vector2(125,105)
 	if id>=110:
-		point += Vector2(-53,-3)
-		if animation==&"jump" and frame in [1,2]: point.y += 22
-		if animation==&"groom": point += Vector2(0,9)
-		elif animation==&"crawl": point += Vector2(-4,-12)
-		elif animation==&"run": point.y -= 7
+		var sling: Vector4 = SLING[animation][frame]
+		point = Vector2(sling.x,sling.y)
 	elif id>=106:
-		point = Vector2(pose.x-25,pose.y+7)
+		point = Vector2(pose.x-3,pose.y+1)
+		if animation==&"photo":
+			point += [Vector2(2,1),Vector2(2,1),Vector2.ZERO,Vector2(-2,18),Vector2(2,1),Vector2(-2,3)][frame]
 	elif id>=96:
 		point = Vector2(pose.x,pose.y+(5 if id<98 else 0))
 	elif id>=92:
 		point += Vector2(8,5)
-	if animation==&"photo":
-		var details: Vector4 = PHOTO_DETAILS[frame]
-		if id>=110: point = Vector2(details.z,details.w)
-		elif id>=106: point = Vector2(details.x,details.y)
 	return point-Vector2(125,105)

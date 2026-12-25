@@ -102,6 +102,25 @@ func run() -> void:
 					scarf._process(0.1)
 					assert(scarf.tip==rest and scarf.pose_index==frame)
 					scene.cat.velocity = Vector2.ZERO
+	# Check both facing directions and all frames, including rolling upside down.
+	for i in 6:
+		var hat_id := 106+i%4
+		scene.cat.set_outfit([99,hat_id,110+i])
+		var bag = scene.cat.pieces[0]
+		var hat = scene.cat.pieces[1]
+		var crown = scene.cat.pieces[2]
+		assert(crown.paired_hat==hat_id)
+		for anim in hat.POSES:
+			for frame in hat.POSES[anim].size():
+				for flip in [false,true]:
+					for layer in [bag,hat,crown]: layer.place(anim,frame,flip)
+					var side := Vector2(-1 if flip else 1,1)
+					var fit: Vector4 = bag.SLING[anim][frame]
+					var shoulder := (Vector2(fit.z,fit.w)-Vector2(125,105))*side
+					assert((bag.transform*bag.strap_end).is_equal_approx(shoulder))
+					assert(crown.z_index>hat.z_index and crown.position.distance_to(hat.position)<17)
+	scene.cat.set_outfit([99])
+	assert(scene.cat.accessory.paired_hat==-1)
 	scene.cat.set_outfit([99,92,106,110,116])
 	assert(scene.cat.pieces[3].material==null)
 	scene.cat.set_outfit([99,84,106,110,116])

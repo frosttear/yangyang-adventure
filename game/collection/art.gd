@@ -37,9 +37,11 @@ static func wear(parent: Control,id: int,box: Rect2,preview: bool,outfit: Array)
 		cat.position = piece.position
 		cat.scale = Vector2.ONE*minf(box.size.x/250,box.size.y/210)
 		parent.add_child(cat)
-		for part in Accessory.Catalog.fitted(outfit,id):
+		var fitting := Accessory.Catalog.fitted(outfit,id)
+		for part in fitting:
 			var layer := piece if part==id else Accessory.new()
 			layer.item = part
+			layer.match_headwear(fitting)
 			cat.add_child(layer)
 			layer.scale = Vector2.ONE
 		cat.frame_changed.connect(_pose.bind(cat))
@@ -50,8 +52,7 @@ static func wear(parent: Control,id: int,box: Rect2,preview: bool,outfit: Array)
 		piece.scale *= 0.78
 		piece.position.x += 24*piece.scale.x
 	elif id>=106 and id<110:
-		piece.scale *= 1.6
-		piece.position.y -= 4*piece.scale.y
+		piece.scale *= 1.12
 	elif id<88:
 		piece.position.x += 10*piece.scale.x
 	parent.add_child(piece)

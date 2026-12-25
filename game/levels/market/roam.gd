@@ -306,7 +306,7 @@ func _dress(part: int) -> void:
 		var b := _button(Store.Catalog.NAMES[id],x+i%3*196,188,_try_piece.bind(id),id in draft)
 		b.position.y = 169+i/3*69
 		b.size.y = 61
-		b.add_theme_font_size_override("font_size",22)
+		b.add_theme_font_size_override("font_size",20 if b.text.length()>4 else 22)
 		b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		for state in ["normal","hover","pressed","focus"]:
 			b.get_theme_stylebox(state).content_margin_right = 13
