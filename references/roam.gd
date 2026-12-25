@@ -70,7 +70,17 @@ func run() -> void:
 	scene._open(Walk.Mode.CAMERA)
 	scene._together()
 	scene._zoom(3)
-	for i in 4: scene._next_pose()
+	for i in range(4,10):
+		scene._pose_menu()
+		var tile = scene.toolbar.get_child(i+1)
+		assert(tile.text == Walk.POSES[i][2] and tile.icon)
+		tile.pressed.emit()
+		assert(scene.cat.sprite.animation == &"photo" and scene.cat.sprite.frame == i-4)
+		scene._turn()
+		assert(scene.pose == i and not scene.cat.sprite.is_playing())
+	scene._pose_menu()
+	scene.toolbar.get_child(0).pressed.emit()
+	assert(scene.pose==9 and not scene.choosing_pose)
 	scene._walk()
 	assert(scene.cat.position==at and scene.cat.is_physics_processing())
 	for step in [

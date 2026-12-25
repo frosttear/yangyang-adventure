@@ -7,6 +7,7 @@ var item := -1
 
 func place(animation: StringName, frame: int, flip: bool) -> void:
 	var direction := -1.0 if flip else 1.0
+	rotation = PHOTO_TILT[frame]*direction if animation==&"photo" and item<110 else 0.0
 	position = offset_for(item,animation,frame)*Vector2(direction,1)
 	scale = Vector2(direction,1)
 	if item>=110:
@@ -110,7 +111,14 @@ func _draw() -> void:
 
 # Sprite-space anchors measured at the fur between the ears, and the collar.
 # Each frame stores head x/y and neck x/y independently of the mouth.
+# Photo frames have individual head, neck, ear and bag anchors in the 250×210 tile.
+const PHOTO_DETAILS := [
+	Vector4(116,54,107,121),Vector4(102,55,96,122),Vector4(123,111,87,113),
+	Vector4(147,55,115,147),Vector4(151,109,96,128),Vector4(135,120,89,135)]
+const PHOTO_TILT := [-0.23,-0.31,-0.12,0.45,0.06,0.31]
 const POSES := {
+	&"photo":[Vector4(136,45,139,92),Vector4(126,44,128,91),Vector4(150,105,142,150),
+		Vector4(169,50,145,93),Vector4(164,103,160,148),Vector4(161,116,148,156)],
 	&"idle":[Vector4(183,53,165,105),Vector4(184,51,167,104),Vector4(180,50,163,103),Vector4(179,53,162,105),Vector4(183,51,166,104),Vector4(181,48,164,101)],
 	&"walk":[Vector4(179,63,163,113),Vector4(176,68,160,117),Vector4(183,63,166,112),Vector4(179,68,161,118),Vector4(183,63,166,112)],
 	&"run":[Vector4(184,76,164,122),Vector4(181,74,162,118),Vector4(195,82,174,125),Vector4(191,73,171,117),Vector4(193,73,173,118)],
@@ -135,4 +143,8 @@ static func offset_for(id: int,animation: StringName,frame: int) -> Vector2:
 		point = Vector2(pose.x,pose.y+(5 if id<98 else 0))
 	elif id>=92:
 		point += Vector2(8,5)
+	if animation==&"photo":
+		var details: Vector4 = PHOTO_DETAILS[frame]
+		if id>=110: point = Vector2(details.z,details.w)
+		elif id>=106: point = Vector2(details.x,details.y)
 	return point-Vector2(125,105)

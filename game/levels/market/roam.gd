@@ -12,7 +12,11 @@ const CHAT := {
 	Speaker.MOUSE:["你帮我看看，这个苹果够咱俩吃几天？","演完戏我就想吃苹果。台下咔嚓一声，我差点忘了词儿。"],
 	Speaker.MAPLE:["嘘，别踩那块板子。底下有只小鸟刚睡着。","往里挪半步。对，从这儿刚好看见整条街的灯。"]
 }
-const POSES := [[&"idle",0,"站好"],[&"groom",0,"坐下"],[&"groom",2,"舔爪"],[&"swat",3,"挥爪"],[&"groom",4,"眯眼笑"]]
+const POSES := [[&"idle",0,"站好"],[&"groom",0,"坐下"],[&"groom",2,"舔爪"],[&"swat",3,"挥爪"],
+	[&"photo",0,"歪头"],[&"photo",1,"招招手"],[&"photo",2,"伸懒腰"],
+	[&"photo",3,"打滚"],[&"photo",4,"趴下"],[&"photo",5,"睡觉"],
+	[&"groom",4,"眯眼笑"]]
+var choosing_pose := false
 const MapArt := preload("res://game/levels/windmill/windmill_art.gd")
 const Bank := preload("res://game/levels/windmill/roam_bank.gd")
 const Place := Bank.Place
@@ -42,6 +46,14 @@ func _ready() -> void:
 	replaying = true
 	TouchControls.fit_game(get_window(),false)
 	super._ready()
+	var frames := cat.sprite.sprite_frames
+	frames.add_animation(&"photo")
+	for i in 6:
+		var tile := AtlasTexture.new()
+		tile.atlas = preload("res://assets/characters/photo_poses.png")
+		tile.region = Rect2(i%3*250,i/3*210,250,210)
+		tile.filter_clip = true
+		frames.add_frame(&"photo",tile)
 	cat.position = Vector2(143,GROUND_Y)
 	chapter.maple.frame = 4
 	chapter.evening_tint.color = Color("#fff0de")
@@ -155,6 +167,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if busy: return
 	if event.is_action_pressed("ui_cancel"):
 		if mode==Mode.WALK: _home()
+		elif choosing_pose: _camera()
 		elif mode==Mode.DRESS: _cancel_dress()
 		else: _walk()
 		get_viewport().set_input_as_handled()
@@ -326,6 +339,7 @@ func _pose() -> void:
 	cat._place_accessory()
 
 func _camera() -> void:
+	choosing_pose = false
 	_pose()
 	var focus := cat.position-Vector2(0,40)
 	if bank and together:
@@ -333,7 +347,7 @@ func _camera() -> void:
 		focus.y -= 33 if bank.place==Place.DOCK else 12
 	_frame(minf(zoom,_zoom_limit()),focus)
 	_clear()
-	_button("姿势 · "+POSES[pose][2],58,188,_next_pose)
+	_button("姿势 · "+POSES[pose][2],58,188,_pose_menu)
 	_button("转身",258,120,_turn)
 	_button("缩小",390,110,_zoom.bind(-0.5)).disabled = zoom<=1
 	_button("放大",512,110,_zoom.bind(0.5)).disabled = zoom>=_zoom_limit()
@@ -348,10 +362,30 @@ func _camera() -> void:
 		_button("返回",1032,140,_walk)
 	_note(status)
 
-func _next_pose() -> void:
+func _pose_menu() -> void:
+	_clear()
+	choosing_pose = true
 	var id := Store.Visits.partner(_companion(guest)) if together else 0
 	var unlocked: bool = id>0 and wardrobe.data.visits.points[id-1]>=6
-	pose = (pose+1)%(POSES.size() if unlocked else POSES.size()-1)
+	_button("返回取景",1010,178,_camera)
+	var count := POSES.size() if unlocked else POSES.size()-1
+	for i in count:
+		var columns := 6 if unlocked else 5
+		var row := i/columns
+		var width := mini(columns,count-row*columns)
+		var x := 640-width*91+(i%columns)*182
+		var tile := _button(POSES[i][2],x,168,_select_pose.bind(i),i==pose)
+		tile.position.y = 98+row*189
+		tile.size.y = 176
+		tile.icon = cat.sprite.sprite_frames.get_frame_texture(POSES[i][0],POSES[i][1])
+		tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		tile.expand_icon = true
+		tile.add_theme_constant_override("icon_max_width",136)
+
+func _select_pose(index: int) -> void:
+	pose = index
+	status = ""
 	_camera()
 
 func _turn() -> void:
