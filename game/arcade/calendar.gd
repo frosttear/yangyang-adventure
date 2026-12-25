@@ -1,6 +1,7 @@
 extends Control
 
 signal finished
+const Victory := preload("res://game/arcade/celebration.gd")
 const Board := preload("res://game/arcade/calendar_board.gd")
 const Store := preload("res://game/collection/collection.gd")
 const FONT := preload("res://assets/ui/town-ui.otf")
@@ -232,6 +233,7 @@ func _place(i: int,pos: int) -> void:
 		won = true
 		note = "盖章成功！星屑 +5" if bonus else "拼好了，日历已盖章！"
 		_controls()
+		Victory.start(self,Victory.Style.PAW,(origin+Vector2(4,3.5)*step)/size)
 
 var month := 0
 func _marked(at: int) -> bool:
@@ -289,7 +291,7 @@ func _draw() -> void:
 	var width := 650 if columns==6 else 356
 	_text("%d 月 %d 日 · 周%s"%[d.month,d.day,"日一二三四五六"[d.weekday]],tools+Vector2(0,28),width,32)
 	_text(note,tools+Vector2(0,67),width,22,Color("ffd288"))
-	_text("拖动或点选摆放 · 点已放木块收回",tools+Vector2(0,102),width,20)
+	_text("选个新日期，或换个难度再拼" if won else "拖动或点选摆放 · 点已放木块收回",tools+Vector2(0,102),width,20)
 	if columns==3:
 		_text("羊羊的木头日历",Vector2(18,43),480,29)
 		_text("今日首次拼好可得 5 星屑",Vector2(510,43),345,21)

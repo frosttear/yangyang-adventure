@@ -36,8 +36,10 @@ func run():
 				page.layout(false)
 				assert(page.fixed.has(i))
 		assert(page.won and menu.rewards.reload())
+		assert(page.get_node("VictoryEffect").style==Arcade.Victory.Style.PAW)
 		assert(menu.rewards.data.stars==stars+5)
 		page._act(6)
+		assert(not page.has_node("VictoryEffect"))
 		await process_frame
 		page._select(page.day)
 	page._act(7)

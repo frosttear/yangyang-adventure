@@ -16,20 +16,35 @@ var old_level := 0
 func _today() -> int:
 	return Store.today()
 
+const Victory := preload("res://game/arcade/celebration.gd")
 var counted := false
+var celebrated := false
+
+func _celebrate() -> void:
+	if celebrated: return
+	celebrated = true
+	var style := Victory.Style.PAPER
+	match kind:
+		K.CLASSIC,K.MIRROR,K.TIDAL: style = Victory.Style.LIGHTS
+		K.PHOTO,K.FLASH,K.COMPARE,K.PRINTS,K.SHADOW,K.HIDE: style = Victory.Style.SPARKS
+		K.RAIN,K.OIL,K.FERRY,K.CHANNEL,K.SPRINGS: style = Victory.Style.WATER
+	Victory.start(self,style)
+
 
 func _round_started() -> void:
+	Victory.clear(self)
+	celebrated = false
 	counted = false
 	if not daily: Stats.plays += 1
 
 func _award() -> void:
-	if not daily and counted: return
+	if (not daily and counted) or (daily and daily.scored): return
+	_celebrate()
 	if kind==K.BOX and pushes==minimum_pushes and pushes>0:
 		rewards.earn("box")
 	if kind==K.HANOI and game.history.size()==Generator.hanoi_distance(initial,2):
 		rewards.earn("tower")
 	if daily:
-		if daily.scored: return
 		daily.scored = true
 		if daily.day!=_today():
 			daily_note = "已跨日，回委托页查看新题。"
@@ -290,6 +305,7 @@ func _check_date() -> void:
 		_daily_menu()
 
 func _daily_menu(second := false) -> void:
+	Victory.clear(self)
 	if not daily:
 		history_view = false
 		old_kind = kind
@@ -372,6 +388,7 @@ func _launch_round() -> void:
 	if not active_round is Tide: active_round.begin(detail,cache)
 
 func _close_round() -> void:
+	Victory.clear(self)
 	active_round.queue_free()
 	active_round = null
 	_fit_collection()
@@ -380,6 +397,7 @@ func _close_round() -> void:
 	else: _refresh()
 
 func _gallery() -> void:
+	Victory.clear(self)
 	if winter:
 		winter.hide()
 		winter.queue_free()

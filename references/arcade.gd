@@ -25,10 +25,14 @@ func run() -> void:
 	assert(not empty._assets() and not empty._difficulty_open(1))
 	empty._new_round()
 	empty._award()
+	var effect := empty.get_node("VictoryEffect")
+	assert(effect.style==Arcade.Victory.Style.SPARKS and effect.mouse_filter==Control.MOUSE_FILTER_IGNORE)
 	empty._award()
+	assert(empty.get_node("VictoryEffect")==effect)
 	assert(empty.rewards.data.park==1)
 	var blue: int = empty.rewards.data.blue
 	empty._gallery()
+	assert(not empty.has_node("VictoryEffect"))
 	empty._tab(1)
 	empty._choose_kind(G.Kind.MIRROR)
 	empty._new_round()
@@ -36,7 +40,9 @@ func run() -> void:
 	empty.kind = G.Kind.CLASSIC
 	for n in range(1,11):
 		empty._round_started()
+		assert(not empty.has_node("VictoryEffect"))
 		empty._award()
+		assert(empty.get_node("VictoryEffect").style==Arcade.Victory.Style.LIGHTS)
 		assert(empty._unlocked(G.Kind.MIRROR)==(n>=5))
 		assert(empty._unlocked(G.Kind.TIDAL)==(n>=10))
 	assert(empty.rewards.reload() and empty.rewards.data.blue==blue and empty.rewards.data.park==11)
