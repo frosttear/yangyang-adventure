@@ -168,6 +168,10 @@ func _art_updated() -> void:
 
 func _resize_menu() -> void:
 	if not is_inside_tree() or menu_window == get_window().size: return
+	if active_round is Calendar:
+		_fit_collection()
+		active_round.layout(vertical_menu)
+		return
 	if playing or active_round:
 		menu_window = get_window().size
 		if pad_enabled and _uses_pad(): _fit_pad()
@@ -540,9 +544,9 @@ func _tile_rect(i: int) -> Rect2:
 	var extent := PHOTO_RECT.size / Vector2(photo_size)
 	return Rect2(PHOTO_RECT.position + Vector2(i%photo_size.x,i/photo_size.x)*extent,extent)
 
-func _category(caption: String, x: int, index: int) -> void:
+func _category(caption: String, index: int) -> void:
 	var selected := page == index
-	var area := Rect2(372 if index else 36,108,312,70) if vertical_menu else Rect2(x,24,210,64)
+	var area := Rect2(250 if index else 36,108,204,70) if vertical_menu else Rect2(430 if index else 265,24,157,64)
 	_button(caption,area,_tab.bind(index))
 	var tab := buttons.get_child(-1) as Button
 	if vertical_menu: tab.add_theme_font_size_override("font_size",29)
@@ -602,11 +606,12 @@ func _refresh() -> void:
 		if daily:
 			_daily_controls()
 			return
+		_button("木头日历",Rect2(470,108,214,70) if vertical_menu else Rect2(598,24,181,65),_calendar)
 		_button("每日委托",Rect2(266 if vertical_menu else 797,24,180,65),_daily_menu,true)
 		var start_area := Rect2(info_offset+Vector2(868,408),Vector2(364,70))
 		_button("返回主菜单",Rect2(460 if vertical_menu else 991,28,224,62),_title)
-		_category("第 1–4 关",346,0)
-		_category("第 5–8 关",566,1)
+		_category("第 1–4 关",0)
+		_category("第 5–8 关",1)
 		for slot in PAGES[page].size():
 			var i: int = PAGES[page][slot]
 			var text: String = NAMES[i]
@@ -682,12 +687,13 @@ func _draw() -> void:
 	if vertical_menu: extent.x = extent.y*backdrop.get_width()/backdrop.get_height()
 	draw_texture_rect(backdrop,Rect2((size-extent)/2,extent),false)
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#261917bb"))
+	if active_round is Calendar: return
 	if not playing:
 		draw_set_transform(buttons.position,0,buttons.scale)
 		if daily:
 			_draw_daily()
 			return
-		_label("小游戏乐园",Vector2(22,76),230 if vertical_menu else 310,40,PAPER)
+		_label("小游戏乐园",Vector2(22,76),230,40,PAPER)
 		draw_set_transform(buttons.position+info_offset*buttons.scale,0,buttons.scale)
 		_panel(Rect2(608,114,650,382),PAPER)
 		if _unlocked(kind):
@@ -851,6 +857,7 @@ func _daily_controls() -> void:
 		return
 	if Store.Platform.current.has_rank():
 		_button("好友排行",Rect2(55 if vertical_menu else 470,140 if vertical_menu else 25,186,63),_open_rank)
+	_button("木头日历",Rect2(470,138,200,63) if vertical_menu else Rect2(780,25,196,63),_calendar)
 	_button("返回主菜单" if direct_daily else "回乐园",Rect2(472 if vertical_menu else 1000,25,202,63),_leave_daily)
 	var pos := Vector2(120,574) if vertical_menu else Vector2(55,416)
 	if history_view:
@@ -886,8 +893,6 @@ func _draw_daily() -> void:
 	if ranking:
 		_draw_rank()
 		return
-	if Store.Platform.current.has_rank():
-		_label("打开时同步本周正式成绩",Vector2(250,181) if vertical_menu else Vector2(662,66),321,22,PAPER)
 	var i := daily.weekday
 	_label("伙伴委托" if direct_daily else "每日委托",Vector2(36,74),228,40,PAPER)
 	_label(Daily.date_label(daily.day),Vector2(265,74),170,30,GOLD)
@@ -989,3 +994,16 @@ func _draw_rank() -> void:
 	_label(rule,Vector2(35,153) if vertical_menu else Vector2(421,60),650 if vertical_menu else 630,23,PAPER)
 	_panel(_rank_area(),PAPER)
 	_label("好友榜暂不可用，请刷新" if rank_failed else "正在读取好友成绩…",_rank_area().get_center()+Vector2(-250,10),500,26,TEAL)
+
+const Calendar := preload("res://game/arcade/calendar.gd")
+
+func _calendar() -> void:
+	for child in buttons.get_children():
+		buttons.remove_child(child)
+		child.queue_free()
+	active_round = Calendar.new()
+	active_round.store = rewards
+	active_round.finished.connect(_close_round,CONNECT_ONE_SHOT)
+	buttons.add_child(active_round)
+	queue_redraw()
+	active_round.layout(vertical_menu)
