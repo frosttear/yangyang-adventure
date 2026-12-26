@@ -42,6 +42,19 @@ func run():
 		assert(not page.has_node("VictoryEffect"))
 		await process_frame
 		page._select(page.day)
+	page._act(6)
+	page._browse(Time.get_unix_time_from_datetime_dict({"year":2024,"month":2,"day":29})/86400)
+	for year in [1,1900,1969,2000,2024,2100,9999]:
+		page._years(year/20*20)
+		assert(page.year_page<=year and page.year_page+20>year)
+		page._choose_year(year)
+		var date := Time.get_date_dict_from_unix_time(page.month*86400)
+		assert(date.year==year and date.month==2 and date.day==1)
+		assert(page.get_child_count()==(34 if year in [2000,2024] else 33))
+	var today := Arcade.Store.today()
+	assert(menu.rewards.win(today,true,false,-1))
+	assert(menu.rewards.reload() and page._marked(-1) and not page._marked(-366))
+	assert(menu.rewards.data.stars==stars+5)
 	page._act(7)
 	await process_frame
 	assert(not menu.active_round)

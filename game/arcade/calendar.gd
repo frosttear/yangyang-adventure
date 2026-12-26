@@ -236,6 +236,29 @@ func _place(i: int,pos: int) -> void:
 		Victory.start(self,Victory.Style.PAW,(origin+Vector2(4,3.5)*step)/size)
 
 var month := 0
+var year_page := -1
+
+func _years(first: int) -> void:
+	year_page = clampi(first,0,9980)
+	_controls()
+
+func _choose_year(year: int) -> void:
+	var d := Time.get_date_dict_from_unix_time(month*86400)
+	# Browse from the first so a leap day never rolls into March.
+	_browse(Time.get_unix_time_from_datetime_dict({"year":year,"month":d.month,"day":1})/86400)
+
+func _year_grid(left: Vector2,d: Dictionary) -> void:
+	for i in 20:
+		var year := year_page+i
+		if year==0: continue
+		_button(str(year),Rect2(left+Vector2(i%5*127,i/5*80),Vector2(119,70)),_choose_year.bind(year),year==d.year)
+	for i in 4:
+		var offset: int = [-100,-20,20,100][i]
+		_button(["前100年","前20年","后20年","后100年"][i],Rect2(left+Vector2(i*160,-75),Vector2(150,60)),_years.bind(year_page+offset))
+		get_child(-1).disabled = (offset<0 and year_page==0) or (offset>0 and year_page==9980)
+	_button("今年",Rect2(left+Vector2(300,335),Vector2(150,60)),_choose_year.bind(Time.get_date_dict_from_unix_time(Store.today()*86400).year))
+	_button("返回",Rect2(left+Vector2(470,335),Vector2(150,60)),_browse.bind(month))
+
 func _marked(at: int) -> bool:
 	var d := Time.get_date_dict_from_unix_time(at*86400)
 	return bool(int(store.data.calendar.get(str(d.year*100+d.month),0)) & (1<<(d.day-1)))
@@ -249,6 +272,7 @@ func _select(at: int) -> void:
 		_reset()
 
 func _browse(at: int) -> void:
+	year_page = -1
 	month = at
 	_controls()
 
@@ -257,13 +281,19 @@ func _month() -> void:
 	var first: int = month-d.day+1
 	var center := size/2
 	var left := center-Vector2(315,165)
+	if year_page>=0:
+		_year_grid(left,d)
+		return
+	_button("%d 年 · 选年份"%d.year,Rect2(left+Vector2(158,-75),Vector2(203,60)),_years.bind(d.year/20*20))
 	var n := 0
 	while Time.get_date_dict_from_unix_time((first+n)*86400).month==d.month:
 		var at: int = first+n
 		_button(str(n+1),Rect2(left+Vector2(n%7*90,n/7*65),Vector2(82,58)),_select.bind(at),_marked(at))
 		n += 1
 	_button("上个月",Rect2(left+Vector2(0,-75),Vector2(145,60)),_browse.bind(first-1))
+	get_child(-1).disabled = d.year==1 and d.month==1
 	_button("下个月",Rect2(left+Vector2(475,-75),Vector2(145,60)),_browse.bind(first+n))
+	get_child(-1).disabled = d.year==9999 and d.month==12
 	_button("今天",Rect2(left+Vector2(300,335),Vector2(150,60)),_select.bind(Store.today()))
 	_button("返回",Rect2(left+Vector2(470,335),Vector2(150,60)),_select.bind(day))
 
@@ -284,12 +314,15 @@ func _draw() -> void:
 		draw_rect(box,Color("dea56d"),false,3)
 	if picker:
 		var d := Time.get_date_dict_from_unix_time(month*86400)
-		_text("%d 年 %d 月"%[d.year,d.month],size/2+Vector2(-145,-197),290,32)
+		if year_page>=0:
+			_text("选择年份 · 保留 %d 月"%d.month,size/2+Vector2(-315,212),290,23)
+			return
+		_text("%d 月"%d.month,size/2+Vector2(52,-199),102,29)
 		_text("金色为已盖章日期",size/2+Vector2(-315,212),290,25)
 		return
 	var d := Time.get_date_dict_from_unix_time(day*86400)
 	var width := 650 if columns==6 else 356
-	_text("%d 月 %d 日 · 周%s"%[d.month,d.day,"日一二三四五六"[d.weekday]],tools+Vector2(0,28),width,32)
+	_text("%d 年 %d 月 %d 日 · 周%s"%[d.year,d.month,d.day,"日一二三四五六"[d.weekday]],tools+Vector2(0,28),width,26)
 	_text(note,tools+Vector2(0,67),width,22,Color("ffd288"))
 	_text("选个新日期，或换个难度再拼" if won else "拖动或点选摆放 · 点已放木块收回",tools+Vector2(0,102),width,20)
 	if columns==3:

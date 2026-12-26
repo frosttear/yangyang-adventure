@@ -165,10 +165,10 @@ func sync() -> bool:
 	next.ends = maxi(ends,next.ends)
 	return _commit(next)
 
-func win(day := today(), count_round := false, classic := false, stamp := -1) -> bool:
+func win(day := today(), count_round := false, classic := false, stamp: Variant = null) -> bool:
 	if not reload() or day<data.wins or (day==data.wins and not count_round): return false
 	var next := data.duplicate(true)
-	if stamp>=0:
+	if stamp!=null:
 		var d := Time.get_date_dict_from_unix_time(stamp*86400)
 		var key := str(d.year*100+d.month)
 		var mask: int = 1<<(d.day-1)
