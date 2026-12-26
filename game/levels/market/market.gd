@@ -575,6 +575,8 @@ func _turn_lantern_reflector() -> void:
 func _light_market(animate_guest: bool) -> void:
 	night = Night.LIT
 	street_lantern.show()
+	# The mouse has left the rooftop hatch for the lit lane.
+	mouse.hide()
 	lantern_guest_pending = animate_guest
 	if not animate_guest:
 		lantern_guest.show()

@@ -36,6 +36,7 @@ func run() -> void:
 	await scene_changed
 	var scene := current_scene as Walk
 	assert(scene and scene.chapter.gate_open)
+	assert(scene.chapter.lantern_guest.visible and not scene.chapter.mouse.visible)
 	for i in 6: await physics_frame
 	scene._interact()
 	assert(scene.dialogue_name.text=="仔仔")

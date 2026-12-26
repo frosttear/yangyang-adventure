@@ -18,6 +18,25 @@ func run():
 	for level in [1,2,0]:
 		page.level = level
 		page._reset()
+		assert(page.fixed.is_empty() and page.hint.is_empty() and page.board.result.is_empty())
+		if level==0:
+			for vertical in [true,false]:
+				page.layout(vertical)
+				assert(page.origin.y+page.board.grid.y*page.step+16<page.tray.y if vertical else page.origin.x+page.board.grid.x*page.step+16<page.tray.x)
+				assert(page._slot(7).end.y<page.tools.y if vertical else page._slot(7).end.x<page.tools.x)
+			var tested := false
+			for moves in page.board.options.values():
+				for move in moves:
+					if move[1]&page.board.target or page.board.solve({move[0]:move}): continue
+					page.shapes[move[0]] = move[3]
+					page._place(move[0],move[2]+move[3][0])
+					assert(page.note.contains("撤销") and page.hint.is_empty())
+					page._act(2)
+					assert(page.fixed.is_empty())
+					tested = true
+					break
+				if tested: break
+			assert(tested)
 		page._act(3)
 		page._act(3)
 		assert(page.hint)

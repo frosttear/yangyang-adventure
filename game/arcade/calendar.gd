@@ -22,6 +22,8 @@ var tray: Vector2
 var tools: Vector2
 var step: int
 var columns: int
+var vertical := false
+var pitch := 110
 var start := Vector2.ZERO
 var pointer := Vector2.ZERO
 var dragging := false
@@ -30,36 +32,44 @@ var grab := 0
 var won := false
 var picker := false
 
-func layout(vertical: bool) -> void:
+func layout(portrait: bool) -> void:
 	size = get_parent().size
-	origin = Vector2(40,14) if vertical else Vector2(18,66)
-	step = 80 if vertical else 60
-	tray = Vector2(30,590) if vertical else Vector2(518,68)
-	columns = 6 if vertical else 3
-	tools = Vector2(30,826) if vertical else Vector2(872,80)
+	vertical = portrait
 	held = -1
 	dragging = false
 	if not board: _reset()
 	else: _controls()
 
+func _fit_puzzle() -> void:
+	var mini := level==0
+	step = (90 if vertical else 68) if mini else (80 if vertical else 60)
+	var space := Vector2(640,560) if vertical else Vector2(480,420)
+	origin = Vector2(40,14) if vertical else Vector2(18,66)
+	if mini:
+		origin += (space-board.grid*step)/2
+		if vertical: origin.y = 24
+	columns = (4 if vertical else 2) if mini else (6 if vertical else 3)
+	pitch = 155 if mini and vertical else 110
+	tray = Vector2(30,590) if vertical else Vector2(518,68)
+	if mini: tray += Vector2(20,-90) if vertical else Vector2(55,0)
+	tools = Vector2(30,826) if vertical else Vector2(872,80)
+
 func _reset() -> void:
-	board = Board.new(level==2)
+	board = Board.new(level)
 	board.date(Time.get_date_dict_from_unix_time(day*86400))
-	shapes = Board.PIECES.duplicate(true)
+	shapes = board.pieces.duplicate(true)
 	fixed.clear()
 	undo.clear()
 	won = false
 	selected = -1
 	picker = false
-	if level==0 and board.solve({}):
-		for i in [0,3,5]: fixed[i] = board.result[i]
 	_changed()
 	_controls()
 
 func _changed() -> void:
 	hint = []
 	checked = false
-	note = "只露出金色的月、日和星期" if level==2 else "拼满木板，只露出金色日期"
+	note = ["只露出金色的 %d 日，拼满其余格子"%Time.get_date_dict_from_unix_time(day*86400).day,"拼满木板，只露出金色日期","只露出金色的月、日和星期"][level]
 	queue_redraw()
 
 func _button(title: String,rect: Rect2,action: Callable,accent := false) -> void:
@@ -74,6 +84,7 @@ func _button(title: String,rect: Rect2,action: Callable,accent := false) -> void
 	add_child(b)
 
 func _controls() -> void:
+	_fit_puzzle()
 	for b in get_children():
 		remove_child(b)
 		b.queue_free()
@@ -81,7 +92,7 @@ func _controls() -> void:
 	if picker:
 		_month()
 		return
-	var wide := columns==6
+	var wide := vertical
 	var actions := ["旋转","翻面","撤销","提示","重来","难度 · "+["入门","普通","挑战"][level],"选日期","返回"]
 	for i in actions.size():
 		var cols := 4 if wide else 2
@@ -136,18 +147,15 @@ func _help() -> void:
 		note = "已转好，点描边处放下"
 
 func _slot(i: int) -> Rect2:
-	return Rect2(tray+Vector2(i%columns*110,i/columns*110),Vector2(104,104))
+	return Rect2(tray+Vector2(i%columns,i/columns)*pitch,Vector2.ONE*(pitch-6))
 
 func _cell(pos: int) -> Vector2:
 	return origin+Vector2(pos%8,pos/8)*step
 
 func _at(point: Vector2) -> int:
 	var v := ((point-origin)/step).floor()
-	if v.x<0 or v.x>=8 or v.y<0 or v.y>=7: return -1
+	if v.x<0 or v.x>=board.grid.x or v.y<0 or v.y>=board.grid.y: return -1
 	return int(v.x+8*v.y)
-
-func _locked(i: int) -> bool:
-	return level==0 and i in [0,3,5]
 
 func _gui_input(e: InputEvent) -> void:
 	if won or picker: return
@@ -169,10 +177,6 @@ func _gui_input(e: InputEvent) -> void:
 		if not board.cells.has(pos): return
 		for i in fixed:
 			if fixed[i][1] & (1<<pos):
-				if _locked(i):
-					note = "入门的三块已固定"
-					queue_redraw()
-					return
 				held = i
 				grab = pos-fixed[i][2]
 				shapes[i] = fixed[i][3]
@@ -197,7 +201,7 @@ func _gui_input(e: InputEvent) -> void:
 
 func _drop_point(point: Vector2) -> Vector2:
 	# Fade out the finger offset near the last row so it stays reachable.
-	var bottom := origin.y+step*(6.5 if level==2 else 5.5)
+	var bottom := origin.y+step*(board.grid.y-0.5)
 	return point-Vector2(0,clampf((bottom-point.y)*0.5,0,step))
 
 func _candidate(i: int,pos: int) -> Array:
@@ -224,6 +228,8 @@ func _place(i: int,pos: int) -> void:
 	fixed[i] = move
 	selected = -1
 	_changed()
+	if level==0 and fixed.size()<board.count and not board.solve(fixed):
+		note = "这样会拼不完，试试撤销"
 	if fixed.size()==board.count:
 		var today := Store.today()
 		var bonus := day==today and not _marked(day)
@@ -233,7 +239,7 @@ func _place(i: int,pos: int) -> void:
 		won = true
 		note = "盖章成功！星屑 +5" if bonus else "拼好了，日历已盖章！"
 		_controls()
-		Victory.start(self,Victory.Style.PAW,(origin+Vector2(4,3.5)*step)/size)
+		Victory.start(self,Victory.Style.PAW,(origin+board.grid*step/2)/size)
 
 var month := 0
 var year_page := -1
@@ -308,7 +314,7 @@ func _block(p: Vector2,w: int,i: int) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("362115d9"))
-	for box in [Rect2(origin-Vector2.ONE*8,Vector2(8,7 if level==2 else 6)*step+Vector2.ONE*14),Rect2(tray-Vector2.ONE*8,Vector2(columns,12/columns)*110+Vector2.ONE*10)]:
+	for box in [Rect2(origin-Vector2.ONE*8,board.grid*step+Vector2.ONE*14),Rect2(tray-Vector2.ONE*8,Vector2(columns,2 if vertical else 4)*pitch+Vector2.ONE*10)]:
 		if picker: break
 		draw_rect(box,Color("91613f"))
 		draw_rect(box,Color("dea56d"),false,3)
@@ -321,11 +327,11 @@ func _draw() -> void:
 		_text("金色为已盖章日期",size/2+Vector2(-315,212),290,25)
 		return
 	var d := Time.get_date_dict_from_unix_time(day*86400)
-	var width := 650 if columns==6 else 356
+	var width := 650 if vertical else 356
 	_text("%d 年 %d 月 %d 日 · 周%s"%[d.year,d.month,d.day,"日一二三四五六"[d.weekday]],tools+Vector2(0,28),width,26)
 	_text(note,tools+Vector2(0,67),width,22,Color("ffd288"))
 	_text("选个新日期，或换个难度再拼" if won else "拖动或点选摆放 · 点已放木块收回",tools+Vector2(0,102),width,20)
-	if columns==3:
+	if not vertical:
 		_text("羊羊的木头日历",Vector2(18,43),480,29)
 		_text("今日首次拼好可得 5 星屑",Vector2(510,43),345,21)
 	else:
@@ -349,7 +355,8 @@ func _draw() -> void:
 		if selected==i: draw_rect(slot,Color("ffd477"),false,4)
 		var extent := Vector2.ZERO
 		for p in shapes[i]: extent = extent.max(Vector2(p%8,p/8)+Vector2.ONE)
-		for p in shapes[i]: _block(slot.get_center()-extent*12+Vector2(p%8,p/8)*24,24,i)
+		var tile := 34 if pitch>110 else 24
+		for p in shapes[i]: _block(slot.get_center()+(Vector2(p%8,p/8)-extent/2)*tile,tile,i)
 	var outline := hint
 	if dragging:
 		var point := _drop_point(pointer)

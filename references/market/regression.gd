@@ -330,12 +330,15 @@ func run() -> void:
 	await tap(&"swat")
 	await frames(30)
 	if not require(chapter.reflector_step == 1 and not chapter.street_lantern.visible, "Wall side of reflector leaves the lane dark"): return
+	if not require(chapter.mouse.visible and not chapter.lantern_guest.visible, "Mouse stays upstairs until the lane lights up"): return
 	await tap(&"swat")
 	await frames(30)
 	if not require(chapter.night == chapter.Night.LIT and chapter.street_lantern.visible, "Aim light at the entrance"): return
+	if not require(not chapter.mouse.visible and chapter.lantern_guest_pending, "Mouse leaves the hatch before entering the street"): return
 	await walk_to(Market.ROOF_X + 1160)
 	await tap(&"interact")
 	if not require(chapter.lantern_guest.visible and chapter.lantern_guest.flip_h, "The first guest faces the direction of travel"): return
+	if not require(not chapter.mouse.visible, "No second mouse remains at the hatch"): return
 	await walk_to(chapter.PANDA.x)
 	await tap(&"interact")
 	if not require(town.journal.tasks[chapter.LANTERN].completed and Save.load_checkpoint() == Save.Checkpoint.MARKET_LIT, "Finish and save chapter four"): return

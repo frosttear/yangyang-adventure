@@ -2,6 +2,12 @@ extends RefCounted
 
 # Eight columns. The first two rows are months, followed by days and optional weekdays.
 const PIECES := [[0,1,2,8,9],[0,1,2,9],[0,1,2,8],[0,1,8,9],[0,1,9,10],[0,1,2,3],[0,1,2,8],[0,1,2,9],[0,1,8],[0,1,2,8,9],[0,1,8],[0,1,2]]
+# Keep the eight-bit row stride for all layouts.
+const BEGINNER := [[0,1,2,8,9],[0,1,2,8,9],[0,1,2,8],[0,1,2,8],[0,1,2,9],[0,1,8],[0,1,8],[0,1]]
+var grid := Vector2(8,6)
+var mini := false
+var dates := []
+var pieces: Array
 var cells := {}
 var options := {}
 var target := 0
@@ -23,15 +29,25 @@ static func turn(shape: Array, flip: bool) -> Array:
 	out.sort()
 	return out
 
-func _init(hard := false):
-	count = 12 if hard else 10
-	for i in 12: cells[1+i%6+8*(i/6)] = str(i+1)+"月"
-	for i in 31: cells[16+i] = str(i+1)
-	if hard:
+func _init(level := 1):
+	pieces = [BEGINNER,PIECES.slice(0,10),PIECES][level]
+	count = pieces.size()
+	mini = level==0
+	if mini:
+		grid = Vector2(7,5)
+		for row in 5:
+			for x in (range(1,6) if row in [0,4] else range(7)):
+				dates.append(row*8+x)
+	else:
+		for i in 12: cells[1+i%6+8*(i/6)] = str(i+1)+"月"
+		dates = range(16,47)
+	for i in 31: cells[dates[i]] = str(i+1)
+	if level==2:
+		grid.y = 7
 		for i in 7: cells[48+i] = "周"+"日一二三四五六"[i]
 	for pos in cells: options[pos] = []
 	for i in count:
-		var shape: Array = PIECES[i]
+		var shape: Array = pieces[i]
 		var seen := []
 		for k in 8:
 			shape = turn(shape,k==4)
@@ -47,9 +63,11 @@ func _init(hard := false):
 				if mask: options[base+shape[0]].append([i,mask,base,shape])
 
 func date(d: Dictionary) -> void:
+	target = 1<<dates[d.day-1]
+	if mini: return
 	var m: int = d.month-1
-	target = (1<<(1+m%6+8*(m/6))) | (1<<(15+d.day))
-	if count==12:
+	target |= 1<<(1+m%6+8*(m/6))
+	if cells.has(48):
 		# Start with Monday when Sunday-first would strand a single corner.
 		var start := 1 if (d.day==25 and d.weekday==1) or (d.day==31 and d.weekday==5) else 0
 		for i in 7: cells[48+i] = "周"+"日一二三四五六"[(i+start)%7]
